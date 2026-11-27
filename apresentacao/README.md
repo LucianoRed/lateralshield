@@ -1,6 +1,11 @@
-# Apresentação do LateralShield
+# Apresentações do LateralShield
 
-Deck de apresentação do projeto, em um único arquivo: [index.html](index.html). Abra no navegador; não há dependências além das fontes do Google Fonts.
+| Deck | Para quem | Arquivo |
+|---|---|---|
+| Apresentação do projeto | Comunidade e quem vai contribuir | [index.html](index.html) |
+| Proposta de trabalho | Cliente que vai decidir pela avaliação | [cliente/index.html](cliente/index.html), com [roteiro e pendências](cliente/README.md) |
+
+O restante desta página trata do deck do projeto, em um único arquivo: [index.html](index.html). Abra no navegador; não há dependências além das fontes do Google Fonts.
 
 Navegação: setas ← →, clique ou swipe. Nos slides com estágios, → avança o estágio antes de trocar de slide. O menu "Ir para" no rodapé salta para qualquer slide.
 

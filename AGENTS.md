@@ -6,6 +6,8 @@ Instruções para agentes de IA (Claude Code, Codex, Cursor, Copilot e similares
 
 O LateralShield é um framework aberto de segurança pragmática, **especializado em tecnologias Red Hat**: OpenShift, RHEL, JBoss EAP e Ansible Automation Platform. Reúne controles de alto impacto e baixa complexidade (princípio 80/20) organizados em três pilares — **prevenir, conter, detectar** — com foco em dificultar a movimentação lateral. É uma iniciativa comunitária independente, não um produto oficial nem suportado pela Red Hat.
 
+**Nome dentro da Red Hat.** Por enquanto, dentro da Red Hat o projeto se chama **RH Shield** (registrado em 27/11/2026). Use esse nome no material para clientes, como [apresentacao/cliente/](apresentacao/cliente/README.md). No repositório, no catálogo, no Mission Control e nos identificadores dos controles (`LS-…`) o nome continua LateralShield. O nome é provisório: confirme com o colaborador antes de espalhá-lo por outros arquivos.
+
 Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia.md](docs/metodologia.md) e [docs/modelo-de-ameaca.md](docs/modelo-de-ameaca.md).
 
 ## Mapa do repositório
@@ -23,7 +25,7 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
 | `scripts/catalogo.py` | Valida controles e gera o índice | Fonte da verdade das regras de metadados |
 | `mission-control/` | Painel de avaliação: página, API em PHP e manifesto do OpenShift | Segue `mission-control/README.md` |
 | `mission-control/web/data.js`, `mission-control/openshift/mission-control.yaml` | Dados da página e manifesto pronto para `oc apply` | **Gerados por `scripts/mission_control.py`. Nunca edite à mão** |
-| `apresentacao/` | Deck HTML de apresentação do projeto | Atualize os números quando o catálogo ou o roadmap mudarem |
+| `apresentacao/` | Decks HTML: o do projeto e, em `cliente/`, a proposta de trabalho para clientes | Atualize os números quando o catálogo ou o roadmap mudarem |
 | `app-vulneravel-demo/` | Aplicação deliberadamente vulnerável, alvo de teste | Fora do catálogo. Veja a seção própria e `app-vulneravel-demo/README.md` |
 
 ## Regras que não se negociam
