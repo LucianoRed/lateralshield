@@ -1174,8 +1174,8 @@ AllowTcpForwarding no</pre>
     </div>
   </section>
 
-  <!-- ISOLAMENTO DO HOST EM TRÊS FASES (LS-RHEL-008; aqui, a variante com iptables do controle, com IPs de documentação;
-       não testada em laboratório. O controle traz também a implementação com firewalld e nftables) -->
+  <!-- ISOLAMENTO DO HOST EM TRÊS FASES (LS-RHEL-008: uma política por fase, resumida das políticas de exemplo do controle,
+       com IPs de documentação. Não testado em laboratório) -->
   <section class="slide">
     <div class="slide-header">
       <div class="brand"><svg class="rh-logo" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><use href="#rh-logo-sym"/></svg></div>
@@ -1184,41 +1184,44 @@ AllowTcpForwarding no</pre>
     <div class="slide-body">
       <span class="eyebrow">Isolamento do host</span>
       <h2 class="slide-title">Isolar o servidor <em>em três fases</em></h2>
-      <p class="lead">Contenção do sistema operacional inteiro, não só do SSH: <b>LS-RHEL-008</b>. Cada fase só começa quando a anterior não traz surpresa.</p>
+      <p class="lead">Contenção do sistema operacional inteiro, não só do SSH. Cada fase é uma política curta: <b>LS-RHEL-008</b>.</p>
       <div class="fases">
         <div class="fase">
-          <div class="benefit"><span class="pill">Fase 1 · Enxergar</span><h4>Varredura vira registro</h4><p>Conexão a porta sem serviço é registrada. Nada é bloqueado ainda.</p></div>
-          <div class="codebox" aria-label="Fase 1: registrar conexões a portas sem serviço">
-<pre><span class="c"># só registra, não bloqueia: 22 e 443 são os serviços ativos deste servidor</span>
-iptables -I INPUT -p tcp --syn -m multiport ! --dports <b>22,443</b> \
-  -m limit --limit 20/min -j LOG --log-prefix "LS-VARREDURA: "</pre>
+          <div class="benefit"><span class="pill">Fase 1 · Observar</span><h4>Nada é bloqueado</h4><p>O inesperado vira registro. É o mapa de quem fala com quem.</p></div>
+          <div class="codebox" aria-label="Política da fase 1: observar">
+<pre>ir_fw:
+  mode: <b>observe</b>
+  inbound:                                 <span class="c"># tráfego esperado, sem registro</span>
+    - {proto: tcp, ports: [8080, 8443]}
+<span class="c"># todo o resto passa e é registrado: IR1-IN-NEW (entrada) e IR1-OUT-NEW (saída)</span></pre>
           </div>
         </div>
         <div class="fase">
-          <div class="benefit"><span class="pill">Fase 2 · Fechar a entrada</span><h4>Só as portas dos serviços ativos</h4><p>O resto é descartado e registrado. SSH só do bastion.</p></div>
-          <div class="codebox" aria-label="Fase 2: aceitar entrada só nas portas dos serviços ativos">
-<pre>iptables -A INPUT -i lo -j ACCEPT
-iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-iptables -A INPUT -p tcp -s <b>192.0.2.10</b> --dport 22 -j ACCEPT     <span class="c"># SSH só do bastion</span>
-iptables -A INPUT -p tcp --dport <b>443</b> -j ACCEPT                  <span class="c"># serviço ativo</span>
-iptables -A INPUT -m limit --limit 20/min -j LOG --log-prefix "LS-ENTRADA-NEGADA: "
-iptables -A INPUT -j DROP</pre>
+          <div class="benefit"><span class="pill">Fase 2 · Proteger a entrada</span><h4>Só as portas dos serviços ativos</h4><p>E só das origens legítimas. A saída segue livre e registrada.</p></div>
+          <div class="codebox" aria-label="Política da fase 2: proteger a entrada">
+<pre>ir_fw:
+  mode: <b>protect_in</b>
+  audit: true                                                    <span class="c"># primeiro só registra; depois, false</span>
+  inbound:
+    - {proto: tcp, ports: [8080, 8443], sources: [<b>192.0.2.16/28</b>]}     <span class="c"># balanceador</span>
+    - {proto: tcp, ports: [22], sources: [<b>192.0.2.10</b>]}                <span class="c"># bastion</span>
+<span class="c"># fora da lista: recusado e registrado como IR2-IN-DENY</span></pre>
           </div>
         </div>
         <div class="fase">
-          <div class="benefit"><span class="pill">Fase 3 · Fechar a saída</span><h4>Só redes e hosts mapeados</h4><p>Invadido, o servidor não alcança os vizinhos. Antes do DROP, uma rodada só com o LOG.</p></div>
-          <div class="codebox" aria-label="Fase 3: permitir saída só para redes e hosts mapeados">
-<pre>iptables -A OUTPUT -o lo -j ACCEPT
-iptables -A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-iptables -A OUTPUT -d <b>198.51.100.53</b> -p udp --dport 53 -j ACCEPT    <span class="c"># DNS</span>
-iptables -A OUTPUT -d <b>198.51.100.20</b> -p tcp --dport 514 -j ACCEPT   <span class="c"># syslog central</span>
-iptables -A OUTPUT -d <b>203.0.113.0/24</b> -p tcp --dport 5432 -j ACCEPT <span class="c"># rede dos bancos</span>
-iptables -A OUTPUT -m limit --limit 20/min -j LOG --log-prefix "LS-SAIDA-NEGADA: "
-iptables -A OUTPUT -j DROP                                         <span class="c"># só depois de observar o LOG</span></pre>
+          <div class="benefit"><span class="pill">Fase 3 · Restringir a saída</span><h4>Só redes e hosts mapeados</h4><p>Invadido, o servidor não alcança os vizinhos nem a internet.</p></div>
+          <div class="codebox" aria-label="Política da fase 3: restringir a saída">
+<pre>ir_fw:
+  mode: <b>restrict_out</b>
+  outbound:
+    - {proto: udp, ports: [53], destinations: [<b>198.51.100.2</b>], log: false}   <span class="c"># DNS</span>
+    - {proto: tcp, ports: [1521], destinations: [<b>203.0.113.0/25</b>]}           <span class="c"># banco de dados</span>
+    - {proto: tcp, ports: [389, 636], destinations: [<b>198.51.100.10</b>]}        <span class="c"># LDAP</span>
+<span class="c"># fora da lista: recusado e registrado como IR3-OUT-DENY, com o usuário do processo</span></pre>
           </div>
         </div>
       </div>
-      <p class="note">Regras só em memória: um reboot desfaz até a validação. No RHEL 8 e 9 o controle usa firewalld e nftables, com as mesmas três fases; não misture as ferramentas.</p>
+      <p class="note">Cada política vira regras iptables em duas chains próprias: as outras regras do servidor não mudam, e o isolamento se desfaz sem tocar nelas.</p>
     </div>
   </section>
 

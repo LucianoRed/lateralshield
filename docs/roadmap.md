@@ -54,6 +54,7 @@ Os candidatos desta fase já foram escritos e estão no catálogo. Não há cand
 
 - Role Ansible de avaliação por controle, com saída consolidada em relatório único.
 - Roles de aplicação com modo de observação e reversão para cada controle `validado`.
+- Role que traduz a política de isolamento do LS-RHEL-008 em regras e a aplica com validação e rollback automático.
 - Empacotamento como coleção Ansible e exemplos de job templates para o AAP.
 - Execução periódica da avaliação para detectar regressão de configuração.
 
