@@ -30,7 +30,6 @@ Controles candidatos, ainda não escritos. Os candidatos que já viraram control
 
 | Candidato | Pilar |
 |---|---|
-| Filtro de saída no host para serviços que não precisam iniciar conexões | Conter |
 | Inventário e remoção de chaves SSH privadas em servidores | Conter |
 | Senhas locais únicas por servidor e HBAC com Identity Management | Conter |
 | Auditoria de conexões SSH de servidor para servidor | Detectar |

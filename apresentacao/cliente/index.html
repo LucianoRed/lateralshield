@@ -841,6 +841,15 @@
   .codebox pre .c{color:var(--ink-3)}
   .codebox pre b{color:#F6C445;font-weight:600}
   @media (max-width:900px){.anat2{grid-template-columns:minmax(0,1fr)}.codebox{min-width:0}.codebox pre{font-size:12px}}
+  /* isolamento do host em três fases: resumo da fase à esquerda, regras à direita */
+  .fases{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+  .fase{display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,1.65fr);gap:16px;align-items:stretch}
+  .fase .benefit{padding:12px 18px;display:flex;flex-direction:column;justify-content:center}
+  .fase .benefit .pill{align-self:flex-start}
+  .fase .benefit p{font-size:15px;line-height:1.35}
+  .fase .codebox{padding:10px 18px 12px;justify-content:center;min-width:0}
+  .fase .codebox pre{font-size:13px;line-height:1.5}
+  @media (max-width:900px){.fase{grid-template-columns:minmax(0,1fr)}.fase .codebox pre{font-size:11px}}
   /* slide de impacto "O escudo" */
   .ws{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:40px;align-items:center}
   .ws-art{width:100%;max-height:62vh;overflow:visible}
@@ -1082,7 +1091,7 @@
     </div>
   </section>
 
-  <!-- CRITÉRIO 80/20 (a matriz de impacto e esforço da metodologia) -->
+  <!-- CRITÉRIO 80/20 (a matriz de impacto e esforço da metodologia; no deck, "impacto" aparece como benefício) -->
   <section class="slide">
     <div class="slide-header">
       <div class="brand"><svg class="rh-logo" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><use href="#rh-logo-sym"/></svg></div>
@@ -1091,12 +1100,12 @@
     <div class="slide-body">
       <span class="eyebrow">Critério 80/20</span>
       <h2 class="slide-title">Só entra o que <em>rende muito e custa pouco</em></h2>
-      <p class="lead">Duas notas por controle definem a prioridade: P1 a P3.</p>
+      <p class="lead">Benefício e esforço de cada controle definem a prioridade: P1 a P3.</p>
       <div class="sav">
         <div class="sav-h"><span></span><span class="hi">Esforço baixo</span><span>Esforço médio</span><span>Esforço alto</span></div>
-        <div class="sav-r"><div class="lab"><b>IMPACTO</b>Alto</div><span class="hi">P1</span><span>P2</span><span><i class="pill">exceção</i></span></div>
-        <div class="sav-r"><div class="lab"><b>IMPACTO</b>Médio</div><span class="hi">P2</span><span>P3</span><span><i class="pill">fora</i></span></div>
-        <div class="sav-r"><div class="lab"><b>IMPACTO</b>Baixo</div><span class="hi">P3</span><span><i class="pill">fora</i></span><span><i class="pill">fora</i></span></div>
+        <div class="sav-r"><div class="lab"><b>BENEFÍCIO</b>Alto</div><span class="hi">P1</span><span>P2</span><span><i class="pill">exceção</i></span></div>
+        <div class="sav-r"><div class="lab"><b>BENEFÍCIO</b>Médio</div><span class="hi">P2</span><span>P3</span><span><i class="pill">fora</i></span></div>
+        <div class="sav-r"><div class="lab"><b>BENEFÍCIO</b>Baixo</div><span class="hi">P3</span><span><i class="pill">fora</i></span><span><i class="pill">fora</i></span></div>
       </div>
       <div class="facts">
         <div class="fact"><b class="red">20</b><span>controles P1: por eles começamos</span></div>
@@ -1162,6 +1171,54 @@ AllowTcpForwarding no</pre>
         </div>
       </div>
       <p class="note">Todo controle traz também como avaliar sem alterar nada, como implementar, validar e desfazer, e que alerta ele gera.</p>
+    </div>
+  </section>
+
+  <!-- ISOLAMENTO DO HOST EM TRÊS FASES (LS-RHEL-008; aqui, a variante com iptables do controle, com IPs de documentação;
+       não testada em laboratório. O controle traz também a implementação com firewalld e nftables) -->
+  <section class="slide">
+    <div class="slide-header">
+      <div class="brand"><svg class="rh-logo" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><use href="#rh-logo-sym"/></svg></div>
+      <div class="slide-kicker">RH Shield · <b>Isolamento do host</b></div>
+    </div>
+    <div class="slide-body">
+      <span class="eyebrow">Isolamento do host</span>
+      <h2 class="slide-title">Isolar o servidor <em>em três fases</em></h2>
+      <p class="lead">Contenção do sistema operacional inteiro, não só do SSH: <b>LS-RHEL-008</b>. Cada fase só começa quando a anterior não traz surpresa.</p>
+      <div class="fases">
+        <div class="fase">
+          <div class="benefit"><span class="pill">Fase 1 · Enxergar</span><h4>Varredura vira registro</h4><p>Conexão a porta sem serviço é registrada. Nada é bloqueado ainda.</p></div>
+          <div class="codebox" aria-label="Fase 1: registrar conexões a portas sem serviço">
+<pre><span class="c"># só registra, não bloqueia: 22 e 443 são os serviços ativos deste servidor</span>
+iptables -I INPUT -p tcp --syn -m multiport ! --dports <b>22,443</b> \
+  -m limit --limit 20/min -j LOG --log-prefix "LS-VARREDURA: "</pre>
+          </div>
+        </div>
+        <div class="fase">
+          <div class="benefit"><span class="pill">Fase 2 · Fechar a entrada</span><h4>Só as portas dos serviços ativos</h4><p>O resto é descartado e registrado. SSH só do bastion.</p></div>
+          <div class="codebox" aria-label="Fase 2: aceitar entrada só nas portas dos serviços ativos">
+<pre>iptables -A INPUT -i lo -j ACCEPT
+iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A INPUT -p tcp -s <b>192.0.2.10</b> --dport 22 -j ACCEPT     <span class="c"># SSH só do bastion</span>
+iptables -A INPUT -p tcp --dport <b>443</b> -j ACCEPT                  <span class="c"># serviço ativo</span>
+iptables -A INPUT -m limit --limit 20/min -j LOG --log-prefix "LS-ENTRADA-NEGADA: "
+iptables -A INPUT -j DROP</pre>
+          </div>
+        </div>
+        <div class="fase">
+          <div class="benefit"><span class="pill">Fase 3 · Fechar a saída</span><h4>Só redes e hosts mapeados</h4><p>Invadido, o servidor não alcança os vizinhos. Antes do DROP, uma rodada só com o LOG.</p></div>
+          <div class="codebox" aria-label="Fase 3: permitir saída só para redes e hosts mapeados">
+<pre>iptables -A OUTPUT -o lo -j ACCEPT
+iptables -A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A OUTPUT -d <b>198.51.100.53</b> -p udp --dport 53 -j ACCEPT    <span class="c"># DNS</span>
+iptables -A OUTPUT -d <b>198.51.100.20</b> -p tcp --dport 514 -j ACCEPT   <span class="c"># syslog central</span>
+iptables -A OUTPUT -d <b>203.0.113.0/24</b> -p tcp --dport 5432 -j ACCEPT <span class="c"># rede dos bancos</span>
+iptables -A OUTPUT -m limit --limit 20/min -j LOG --log-prefix "LS-SAIDA-NEGADA: "
+iptables -A OUTPUT -j DROP                                         <span class="c"># só depois de observar o LOG</span></pre>
+          </div>
+        </div>
+      </div>
+      <p class="note">Regras só em memória: um reboot desfaz até a validação. No RHEL 8 e 9 o controle usa firewalld e nftables, com as mesmas três fases; não misture as ferramentas.</p>
     </div>
   </section>
 

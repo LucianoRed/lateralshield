@@ -87,7 +87,7 @@ Ficam fora do escopo: ataques físicos, comprometimento da cadeia de suprimentos
 | SSH livre entre servidores | [LS-RHEL-001](../catalogo/rhel/LS-RHEL-001-ssh-somente-de-origens-administrativas.md), [LS-RHEL-007](../catalogo/rhel/LS-RHEL-007-ssh-por-chave-ou-mfa-e-allowgroups.md) |
 | Root direto, contas compartilhadas e `sudo` amplo | [LS-RHEL-004](../catalogo/rhel/LS-RHEL-004-sem-login-de-root.md), [LS-RHEL-005](../catalogo/rhel/LS-RHEL-005-sudo-de-menor-privilegio.md) |
 | Serviço invadido sem confinamento no host | [LS-RHEL-006](../catalogo/rhel/LS-RHEL-006-selinux-em-enforcing.md), [LS-RHEL-010](../catalogo/rhel/LS-RHEL-010-core-dumps-e-ptrace.md) |
-| Portas abertas além do necessário e host usado como roteador | [LS-RHEL-008](../catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md), [LS-RHEL-011](../catalogo/rhel/LS-RHEL-011-parametros-de-rede-do-kernel.md) |
+| Portas abertas além do necessário, saída irrestrita do host e host usado como roteador | [LS-RHEL-008](../catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md), [LS-RHEL-011](../catalogo/rhel/LS-RHEL-011-parametros-de-rede-do-kernel.md) |
 | Invasor apaga os logs do host invadido | [LS-RHEL-002](../catalogo/rhel/LS-RHEL-002-syslog-central.md) |
 | Ações privilegiadas e troca de binários passam despercebidas | [LS-RHEL-003](../catalogo/rhel/LS-RHEL-003-auditd-identidade-sudo-e-modulos.md), [LS-RHEL-009](../catalogo/rhel/LS-RHEL-009-uso-de-sudo-registrado-e-revisado.md), [LS-RHEL-012](../catalogo/rhel/LS-RHEL-012-integridade-de-arquivos-com-aide.md) |
 | Chave da automação aceita de qualquer origem | [LS-AAP-001](../catalogo/aap/LS-AAP-001-chave-de-automacao-restrita.md) |

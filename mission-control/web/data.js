@@ -327,18 +327,18 @@ window.LS_DADOS = {
   },
   {
    "id": "LS-RHEL-008",
-   "titulo": "Liberar no firewalld somente os serviços e portas necessários",
+   "titulo": "Isolar o servidor no firewall do host, com entrada e saída só para o necessário",
    "tecnologia": "rhel",
    "pilar": "conter",
    "impacto": "alto",
    "esforco": "medio",
    "prioridade": 2,
-   "versoes": "RHEL 7, 8 e 9",
+   "versoes": "RHEL 7, 8 e 9 (fase 3 com firewalld exige firewalld 0.9 ou mais recente; no RHEL 7, variante com iptables)",
    "status": "rascunho",
    "arquivo": "catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md",
-   "problema": "Em redes internas, o firewall do host costuma estar desligado ou aberto demais: \"já existe firewall no perímetro\". O resultado é que todo serviço que escuta em um servidor — banco de dados, console de administração, agente de monitoramento, porta de depuração esquecida — fica acessível a qualquer outro servidor do mesmo segmento.",
-   "beneficio": "Um servidor invadido passa a enxergar, em cada vizinho, apenas as portas que aquele vizinho realmente oferece a ele. Serviços internos, como banco de dados e consoles, deixam de responder a quem não é cliente legítimo, mesmo estando no mesmo segmento de rede.",
-   "avaliacao": "```bash\nsystemctl is-active firewalld\nfirewall-cmd --get-default-zone\nfirewall-cmd --get-active-zones\nfirewall-cmd --list-all-zones | grep -A14 '(active)'\nss -tulnp\n```\n\nIndicadores de exposição:\n\n- firewalld inativo, sem outro filtro no host: **sem contenção**.\n- Interface na zona `trusted`, ou zona com `target: ACCEPT`: tudo é aceito.\n- Serviços ou portas liberados sem `sources`, para algo que só alguns clientes usam.\n- Porta liberada no firewall sem nenhum processo escutando nela (compare com `ss`): regra obsoleta.\n- Serviços padrão que ninguém usa, como `cockpit` e `dhcpv6-client` na zona `public`.\n- Processo escutando em todas as interfaces (`0.0.0.0` ou `[::]`) quando só atende conexões locais."
+   "problema": "Em redes internas, o firewall do host costuma estar desligado ou aberto demais, porque \"já existe firewall no perímetro\". O perímetro, porém, não enxerga o tráfego entre dois servidores do mesmo segmento: todo serviço que escuta em um servidor fica acessível a qualquer vizinho, e o servidor pode iniciar conexões para qualquer destino. Quem invade um servidor usa as duas coisas para se mover.",
+   "beneficio": "O servidor fica isolado no próprio sistema operacional, em três fases: a varredura vinda de um vizinho invadido deixa rastro; só as portas dos serviços ativos respondem, e só aos clientes legítimos; e, se ele for invadido, só alcança os destinos mapeados. Continua vulnerável, mas deixa de ser trampolim.",
+   "avaliacao": "Somente leitura. Estado do firewall:\n\n```bash\nsystemctl is-active firewalld\nfirewall-cmd --version\nfirewall-cmd --get-default-zone\nfirewall-cmd --get-active-zones\nfirewall-cmd --list-all-zones | grep -A14 '(active)'\nfirewall-cmd --get-log-denied\nfirewall-cmd --get-policies        # firewalld 0.9 ou mais recente\nnft list ruleset | head -50        # RHEL 8 e 9; no RHEL 7: iptables -S\n```\n\nO que o servidor oferece (entrada) e com quem ele fala (saída):\n\n```bash\nss -tulnp                          # portas em escuta e processos\nss -tnp state established          # conexões abertas agora, nos dois sentidos\n```\n\nIndicadores de exposição:\n\n- firewalld inativo, sem outro filtro no host: **sem contenção**, nem de entrada nem de saída.\n- Interface na zona `trusted`, ou zona com `target: ACCEPT`: tudo é aceito.\n- `LogDenied` em `off`: as negações acontecem sem deixar rastro.\n- Serviços ou portas liberados sem `sources`, para algo que só alguns clientes usam.\n- Porta liberada no firewall sem nenhum processo escutando nela (compare com `ss -tulnp`): regra obsoleta.\n- Serviços padrão que ninguém usa, como `cockpit` e `dhcpv6-client` na zona `public`.\n- Processo escutando em todas as interfaces (`0.0.0.0` ou `[::]`) quando só atende conexões locais.\n- Nenhuma política com `HOST` como zona de entrada (`firewall-cmd --info-policy=<nome>`): a saída é livre. É o padrão do firewalld."
   },
   {
    "id": "LS-RHEL-009",
@@ -1387,7 +1387,7 @@ window.LS_DADOS = {
     ]
    },
    {
-    "caminho": "Portas abertas além do necessário e host usado como roteador",
+    "caminho": "Portas abertas além do necessário, saída irrestrita do host e host usado como roteador",
     "controles": [
      "LS-RHEL-008",
      "LS-RHEL-011"

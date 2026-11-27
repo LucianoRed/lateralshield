@@ -33,7 +33,7 @@ Controles do LateralShield para tecnologias Red Hat. A prioridade segue o filtro
 | [LS-RHEL-005](rhel/LS-RHEL-005-sudo-de-menor-privilegio.md) | Aplicar sudo de menor privilégio | conter | alto | medio | 2 | rascunho |
 | [LS-RHEL-006](rhel/LS-RHEL-006-selinux-em-enforcing.md) | Manter o SELinux em modo enforcing | conter | alto | medio | 2 | rascunho |
 | [LS-RHEL-007](rhel/LS-RHEL-007-ssh-por-chave-ou-mfa-e-allowgroups.md) | Exigir chave ou MFA no SSH e restringir o acesso com AllowGroups | conter | alto | medio | 2 | rascunho |
-| [LS-RHEL-008](rhel/LS-RHEL-008-firewalld-somente-o-necessario.md) | Liberar no firewalld somente os serviços e portas necessários | conter | alto | medio | 2 | rascunho |
+| [LS-RHEL-008](rhel/LS-RHEL-008-firewalld-somente-o-necessario.md) | Isolar o servidor no firewall do host, com entrada e saída só para o necessário | conter | alto | medio | 2 | rascunho |
 | [LS-RHEL-009](rhel/LS-RHEL-009-uso-de-sudo-registrado-e-revisado.md) | Registrar e revisar o uso de sudo | detectar | medio | baixo | 2 | rascunho |
 | [LS-RHEL-010](rhel/LS-RHEL-010-core-dumps-e-ptrace.md) | Desabilitar core dumps e restringir o ptrace | conter | medio | baixo | 2 | rascunho |
 | [LS-RHEL-011](rhel/LS-RHEL-011-parametros-de-rede-do-kernel.md) | Endurecer os parâmetros de rede do kernel | conter | medio | baixo | 2 | rascunho |

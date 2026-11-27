@@ -15,24 +15,25 @@ O deck não traz preço, comparação com produtos nem posicionamento comercial,
 | 3 | O problema | A resposta à pergunta, em três estágios. 1: o alvo principal está protegido e a tentativa direta na porta pública é bloqueada. 2: o invasor testa a porta pública dos alvos secundários; dois bloqueiam, um cede, e pela porta interna dele chega ao alvo principal por trás. 3: com contenção, as portas internas deixam de abrir para o vizinho, o alvo fica fora de alcance e a tentativa vira alerta |
 | 4 | O escudo | O slide de impacto, logo depois do problema. Dizer a frase do título e deixar a animação falar: os ataques chegam e param no escudo. Hardening proativo, nas soluções Red Hat que o cliente já usa, em dias, com o melhor retorno por hora de trabalho. Os quatro termos de baixo (proativo, rápido, melhor ROI, sem custo) são o resumo do resto da apresentação. O logotipo da Red Hat fica no centro do escudo |
 | 5 | Objetivos | Prevenir, conter e detectar, em 40 controles espalhados pelas quatro tecnologias: RHEL, OpenShift, JBoss EAP e Ansible Automation Platform. Conter é o que costuma estar abandonado: bom perímetro e rede interna plana |
-| 6 | Critério 80/20 | **O slide central.** Cada controle recebe uma nota de impacto e uma de esforço. Metade do catálogo é prioridade 1, e nada de esforço alto entra |
+| 6 | Critério 80/20 | **O slide central.** Cada controle recebe uma nota de benefício e uma de esforço; benefício baixo com esforço médio ou alto nem entra no catálogo. No slide, "benefício" é o que a metodologia chama de impacto. Metade do catálogo é prioridade 1, e nada de esforço alto entra |
 | 7 | Esforço baixo | Os quatro critérios práticos da metodologia: recurso nativo, 0 ou 1 reinício, observação antes do bloqueio, reversão em um comando |
 | 8 | Cada controle | Todo controle do catálogo diz qual é o problema, qual o benefício e o que é preciso para aplicar. Exemplo real: LS-RHEL-001, SSH só de origens administrativas. À direita, os comandos do firewalld e o arquivo do sshd, tirados da seção Implementação do controle: mostrar que é recurso nativo e que o primeiro passo é reversível com um reload. Fechar lembrando que cada um traz também avaliação, implementação, validação, reversão e o alerta que gera |
-| 9 | Prazo | Um ciclo: horas para avaliar, porque é só leitura; dias para observar e aplicar os controles de prioridade 1; depois verificar e recomeçar, porque a configuração de segurança se degrada com o tempo |
-| 10 | Seu esforço | O cliente dá acesso de leitura, uma conversa de 20 perguntas e uma decisão. O resto fica do nosso lado |
-| 11 | O que você recebe | O Mission Control mostra cada caminho do invasor, aberto ou fechado, e gera o plano de ação e o relatório |
-| 12 | As pessoas | Segundo slide de impacto. Depois de mostrar o que se protege na tecnologia, virar para as pessoas: o elo mais frágil é humano, e a IA tornou o golpe mais convincente (e-mail sem erro, deepfake) e mais barato de escalar. A proposta é oferecer workshops práticos, um por produto (RHEL, OpenShift, JBoss EAP e Ansible), também sem custo. Não citar números: o slide não traz estatística |
-| 13 | Limites | Dizer antes que o cliente pergunte: não impede toda invasão, não é certificação, não é produto |
-| 14 | Encerramento | Três pedidos: data da avaliação, ponto focal e acesso de leitura |
+| 9 | Isolamento do host | O isolamento do servidor em três fases, cada uma só depois que a anterior não traz surpresa. 1: enxergar, registrando conexões a portas sem serviço, sem bloquear nada. 2: fechar a entrada, aceitando só as portas dos serviços ativos (SSH só do bastion). 3: fechar a saída, permitindo só redes e hosts mapeados (DNS, syslog central, bancos), com uma rodada só de LOG antes do DROP. É o LS-RHEL-008: contenção do sistema operacional inteiro, não só do SSH. Os exemplos são a variante com iptables do controle; no RHEL 8 e 9 o controle usa firewalld e nftables |
+| 10 | Prazo | Um ciclo: horas para avaliar, porque é só leitura; dias para observar e aplicar os controles de prioridade 1; depois verificar e recomeçar, porque a configuração de segurança se degrada com o tempo |
+| 11 | Seu esforço | O cliente dá acesso de leitura, uma conversa de 20 perguntas e uma decisão. O resto fica do nosso lado |
+| 12 | O que você recebe | O Mission Control mostra cada caminho do invasor, aberto ou fechado, e gera o plano de ação e o relatório |
+| 13 | As pessoas | Segundo slide de impacto. Depois de mostrar o que se protege na tecnologia, virar para as pessoas: o elo mais frágil é humano, e a IA tornou o golpe mais convincente (e-mail sem erro, deepfake) e mais barato de escalar. A proposta é oferecer workshops práticos, um por produto (RHEL, OpenShift, JBoss EAP e Ansible), também sem custo. Não citar números: o slide não traz estatística |
+| 14 | Limites | Dizer antes que o cliente pergunte: não impede toda invasão, não é certificação, não é produto |
+| 15 | Encerramento | Três pedidos: data da avaliação, ponto focal e acesso de leitura |
 
 ## Pendências antes de apresentar
 
-- **Nome e aviso da capa**: o deck chama o trabalho de "RH Shield", põe o logotipo da Red Hat no escudo e diz que é sem custo, mas a capa mantém o aviso "Iniciativa comunitária independente · não é produto oficial Red Hat" e o slide 13 diz "Não é produto". Decida qual mensagem vale e alinhe os três pontos. Confirme também o uso do nome e da marca com quem responde por eles.
+- **Nome e aviso da capa**: o deck chama o trabalho de "RH Shield", põe o logotipo da Red Hat no escudo e diz que é sem custo, mas a capa mantém o aviso "Iniciativa comunitária independente · não é produto oficial Red Hat" e o slide 14 diz "Não é produto". Decida qual mensagem vale e alinhe os três pontos. Confirme também o uso do nome e da marca com quem responde por eles.
 
 - **Cliente e data**: a capa mostra "Cliente e data a definir". Troque pelo que couber em uma reunião real, sem versionar nome de cliente: este repositório é público.
-- **Prazo (slide 9)**: "horas" e "dias" são estimativa. O catálogo não traz tempos medidos, e os controles ainda estão em rascunho. Ajuste ao tamanho do ambiente ou mantenha a etiqueta de estimativa.
-- **Workshops (slide 12)**: o slide oferece um workshop por produto, sem custo, com um tema sugerido para cada um (RHEL: acesso, sudo e SSH; OpenShift: RBAC e Secrets; JBoss EAP: consoles e credenciais; Ansible: chaves de automação). Os temas são sugestão, tirada dos controles do catálogo, e o slide não diz formato, duração nem público. Defina antes de apresentar, ou esteja pronto para responder.
-- **Divisão do trabalho (slide 10)**: a coluna "Nosso lado" pressupõe que a equipe que apresenta executa a avaliação e prepara os controles. Ajuste ao que for combinado.
+- **Prazo (slide 10)**: "horas" e "dias" são estimativa. O catálogo não traz tempos medidos, e os controles ainda estão em rascunho. Ajuste ao tamanho do ambiente ou mantenha a etiqueta de estimativa.
+- **Workshops (slide 13)**: o slide oferece um workshop por produto, sem custo, com um tema sugerido para cada um (RHEL: acesso, sudo e SSH; OpenShift: RBAC e Secrets; JBoss EAP: consoles e credenciais; Ansible: chaves de automação). Os temas são sugestão, tirada dos controles do catálogo, e o slide não diz formato, duração nem público. Defina antes de apresentar, ou esteja pronto para responder.
+- **Divisão do trabalho (slide 11)**: a coluna "Nosso lado" pressupõe que a equipe que apresenta executa a avaliação e prepara os controles. Ajuste ao que for combinado.
 
 ## Fontes do slide 2
 
@@ -40,9 +41,9 @@ Os números do cenário vêm de relatórios públicos, citados como fonte e não
 
 | Número | O que é | Fonte |
 |---|---|---|
-| 29 min, 27 s e 65% | Tempo médio de 2025 entre o acesso inicial e a movimentação lateral em ataques de crime digital, o caso mais rápido observado e a redução em relação a 2024 | CrowdStrike, Global Threat Report 2026, pela [ITPro](https://www.itpro.com/security/crowdstrike-says-ai-is-officially-supercharging-cyber-attacks-average-breakout-times-hit-just-29-minutes-in-2025-65-percent-faster-than-in-2024-and-some-attacks-take-just-seconds) |
-| 80–90% e ≈ 30 | Parcela das operações executada pelo agente de IA e número de organizações visadas na campanha de espionagem detectada em setembro de 2025 | [Relatório da Anthropic](https://assets.anthropic.com/m/ec212e6566a0d47/original/Disrupting-the-first-reported-AI-orchestrated-cyber-espionage-campaign.pdf) de novembro de 2025, pelo [The Register](https://www.theregister.com/2025/11/13/chinese_spies_claude_attacks/) |
-| 17 organizações | Operação de extorsão de dados conduzida por uma pessoa com um agente de código | [Relatório da Anthropic](https://www.anthropic.com/news/detecting-countering-misuse-aug-2025) de agosto de 2025 |
+| 30 min, 27 s e 65% | Tempo médio de 2025 entre o acesso inicial e a movimentação lateral em ataques de crime digital, o caso mais rápido observado e a redução em relação a 2024 | CrowdStrike, Global Threat Report 2026, pela [ITPro](https://www.itpro.com/security/crowdstrike-says-ai-is-officially-supercharging-cyber-attacks-average-breakout-times-hit-just-29-minutes-in-2025-65-percent-faster-than-in-2024-and-some-attacks-take-just-seconds) |
+| 81–90% e ≈ 30 | Parcela das operações executada pelo agente de IA e número de organizações visadas na campanha de espionagem detectada em setembro de 2025 | [Relatório da Anthropic](https://assets.anthropic.com/m/ec212e6566a0d47/original/Disrupting-the-first-reported-AI-orchestrated-cyber-espionage-campaign.pdf) de novembro de 2025, pelo [The Register](https://www.theregister.com/2025/11/13/chinese_spies_claude_attacks/) |
+| 18 organizações | Operação de extorsão de dados conduzida por uma pessoa com um agente de código | [Relatório da Anthropic](https://www.anthropic.com/news/detecting-countering-misuse-aug-2025) de agosto de 2025 |
 
 - A média varia conforme o fornecedor e o método: outro relatório de 2026, da ReliaQuest, fala em 34 minutos. Diga "cerca de meia hora" se alguém contestar o número exato.
 - O relatório de novembro de 2025 foi questionado por pesquisadores por não trazer indicadores de comprometimento ([BleepingComputer](https://www.bleepingcomputer.com/news/security/anthropic-claims-of-claude-ai-automated-cyberattacks-met-with-doubt/amp/)). Apresente como "segundo o relatório".
@@ -51,9 +52,9 @@ Os números do cenário vêm de relatórios públicos, citados como fonte e não
 
 ## Cuidados com a mensagem
 
-- **80/20 é critério de entrada, não estatística.** Não prometa "80% do risco". O único número de resultado do trabalho é o do slide 11: na simulação do Mission Control, os 20 controles de prioridade 1 deixam 10 dos 21 caminhos do modelo de ameaça mitigados ou com alerta.
+- **80/20 é critério de entrada, não estatística.** Não prometa "80% do risco". O único número de resultado do trabalho é o do slide 12: na simulação do Mission Control, os 20 controles de prioridade 1 deixam 10 dos 21 caminhos do modelo de ameaça mitigados ou com alerta.
 - **Esse número é do modelo, não do ambiente.** O slide marca "simulação" e a nota repete. No trabalho real, o painel mostra a situação registrada na avaliação.
-- **O slide 13 fica.** O catálogo está em validação de laboratório, e é isso que justifica observar, homologar e testar a reversão antes da produção.
+- **O slide 14 fica.** O catálogo está em validação de laboratório, e é isso que justifica observar, homologar e testar a reversão antes da produção.
 
 ## Manutenção
 
@@ -66,16 +67,17 @@ Os números vêm do catálogo e dos documentos. Atualize o deck quando eles muda
 | 6 | 20 de prioridade 1, 20 de prioridade 2, 0 de esforço alto | impacto e esforço de cada controle, pela matriz de [docs/metodologia.md](../../docs/metodologia.md) |
 | 7 | Critérios de esforço baixo | [docs/metodologia.md](../../docs/metodologia.md) |
 | 8 | Exemplo LS-RHEL-001: problema, benefício, pré-requisitos, comandos e arquivo de configuração (IPs da faixa de documentação 192.0.2.0/24) | [catalogo/rhel/LS-RHEL-001](../../catalogo/rhel/LS-RHEL-001-ssh-somente-de-origens-administrativas.md), seções Problema, Benefício, Pré-requisitos e Implementação |
-| 10 | 20 perguntas | [docs/avaliacao-de-processos.md](../../docs/avaliacao-de-processos.md) |
-| 11 | 10 de 21 caminhos | [Mission Control](../../mission-control/README.md), topologia de ataque, botão "Com a prioridade 1 aplicada" |
+| 9 | Regras iptables das três fases (IPs das faixas de documentação 192.0.2.0/24, 198.51.100.0/24 e 203.0.113.0/24). **Não testadas em laboratório.** É a variante com iptables do LS-RHEL-008, que descreve as três fases e traz também a implementação com firewalld e nftables para RHEL 8 e 9 | [catalogo/rhel/LS-RHEL-008](../../catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md) |
+| 11 | 20 perguntas | [docs/avaliacao-de-processos.md](../../docs/avaliacao-de-processos.md) |
+| 12 | 10 de 21 caminhos | [Mission Control](../../mission-control/README.md), topologia de ataque, botão "Com a prioridade 1 aplicada" |
 
-- A imagem do slide 11 é uma captura da topologia de ataque do Mission Control em modo local, na simulação "Com a prioridade 1 aplicada", recortada nas faixas de JBoss EAP e OpenShift e embutida no HTML. Para refazer: abra `mission-control/web/index.html#topologia`, escolha a simulação, capture a tela e troque o `src` da imagem.
+- A imagem do slide 12 é uma captura da topologia de ataque do Mission Control em modo local, na simulação "Com a prioridade 1 aplicada", recortada nas faixas de JBoss EAP e OpenShift e embutida no HTML. Para refazer: abra `mission-control/web/index.html#topologia`, escolha a simulação, capture a tela e troque o `src` da imagem.
 - O diagrama do slide 3 é próprio deste deck e mostra o caminho pelo vizinho: alvos secundários com porta pública e porta interna, escudo verde para o que foi bloqueado e círculo vermelho para o que foi invadido. Essas marcas usam cores próprias, fora da conversão de cores do template. O [deck do projeto](../index.html) tem uma versão mais simples, em dois estágios.
-- O layout segue o template "Red Hat moderno": um slide, uma ideia; pouco texto. O CSS e o JavaScript são os do template; as adições, no fim do `<style>`, são as regras `.split.recebe` e `.shot` (imagem do slide 11), `.techs` e `.tech` (tecnologias do slide 5), `.anat2`, `.anat-lados` e `.codebox` (exemplo do slide 8), `.ws` e as classes `.ws-*` (slides de impacto 4 e 12) e as do ícone de informação do slide 2 (`.info` e `.tip`). O ícone é um `<button>`, que a navegação do template já ignora: clicar nele não avança o slide.
+- O layout segue o template "Red Hat moderno": um slide, uma ideia; pouco texto. O CSS e o JavaScript são os do template; as adições, no fim do `<style>`, são as regras `.split.recebe` e `.shot` (imagem do slide 12), `.techs` e `.tech` (tecnologias do slide 5), `.anat2`, `.anat-lados` e `.codebox` (exemplo do slide 8), `.fases` e `.fase` (isolamento do slide 9), `.ws` e as classes `.ws-*` (slides de impacto 4 e 13) e as do ícone de informação do slide 2 (`.info` e `.tip`). O ícone é um `<button>`, que a navegação do template já ignora: clicar nele não avança o slide.
 
 ## Estado
 
-Conferido no Chrome, em 1600×900, slide a slide e nos três estágios do slide 3. No celular (390×844) foram conferidos os slides 2, 3, 4, 5, 6, 8 e 10. O diagrama do slide 3 foi desenhado para projetor: no celular ele aparece inteiro, mas os rótulos ficam pequenos. A descrição dos blocos do slide 2 foi conferida forçando a exibição por CSS, nas três posições do desktop e no celular; o gesto real de passar o mouse ou tocar não foi exercitado em um navegador aberto. Não foi conferido em projetor, em Firefox nem em Safari.
+Conferido no Chrome, em 1600×900, slide a slide e nos três estágios do slide 3. No celular (390×844) foram conferidos os slides 2, 3, 4, 5, 6, 8, 9 e 11. O diagrama do slide 3 foi desenhado para projetor: no celular ele aparece inteiro, mas os rótulos ficam pequenos. A descrição dos blocos do slide 2 foi conferida forçando a exibição por CSS, nas três posições do desktop e no celular; o gesto real de passar o mouse ou tocar não foi exercitado em um navegador aberto. Não foi conferido em projetor, em Firefox nem em Safari.
 
 ## Marca
 
