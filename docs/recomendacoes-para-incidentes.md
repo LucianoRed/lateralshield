@@ -25,6 +25,7 @@ Três diferenças em relação ao catálogo:
 | [Aceitar entrada apenas do Brasil](#aceitar-entrada-apenas-do-brasil-no-perímetro) | Menos origens conseguem alcançar os serviços publicados | Reduz ruído |
 | [Fechar interfaces administrativas expostas](#fechar-interfaces-administrativas-expostas-à-internet) | Administração só por VPN ou rede administrativa | Contém |
 | [Restringir a saída para a internet](#restringir-a-saída-dos-servidores-para-a-internet) | Dificulta comando remoto e saída de dados | Contém |
+| [Proxy reverso à frente da aplicação vulnerável](#proteger-a-aplicação-vulnerável-com-um-proxy-reverso) | A falha conhecida deixa de ser alcançável enquanto a correção não vem | Contém |
 | [Isolar sem desligar](#isolar-o-componente-suspeito-sem-desligá-lo) | O componente suspeito para de alcançar os vizinhos e a evidência é mantida | Contém |
 | [Preservar evidências](#preservar-evidências-antes-de-limpar) | A investigação continua possível depois da limpeza | — |
 | [Trocar credenciais na ordem certa](#trocar-credenciais-na-ordem-certa) | Credenciais expostas deixam de valer | Contém |
@@ -70,6 +71,32 @@ Três diferenças em relação ao catálogo:
 **Cuidados.** Atualizações de pacotes, consultas a serviços externos, envio de e-mail e validação de certificados podem parar. Aplicar primeiro em modo de registro, se o tempo permitir, para conhecer o tráfego legítimo.
 
 **Como desfazer.** Remover a regra de negação. Para tornar o controle permanente e mais fino, por processo, veja [LS-JBOSS-002](../catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md).
+
+### Proteger a aplicação vulnerável com um proxy reverso
+
+**Quando usar.** A falha explorada está em uma aplicação que não será corrigida no tempo do incidente: legado que ninguém mais atualiza, versão sem suporte, correção que depende de fornecedor ou que ainda está em teste. E tirar a aplicação do ar não é uma opção.
+
+**O que fazer.** Colocar um proxy reverso entre os clientes e a aplicação e negar nele as requisições que alcançam a falha, registrando o que for negado. É uma correção virtual: a aplicação continua vulnerável, mas a falha deixa de ser alcançável por aquele caminho.
+
+- **Aproveitar o que já existe.** Se já há um Apache httpd à frente da aplicação, como o balanceador do JBoss EAP, a regra entra nele, sem servidor novo. O Apache httpd do RHEL e o do Red Hat JBoss Core Services trazem o `mod_proxy`, o `mod_rewrite` e o ModSecurity (no RHEL, pacotes `mod_security` e `mod_security_crs`).
+- **Fazer do proxy o único caminho.** A aplicação passa a aceitar conexões apenas do proxy, pelo firewall do host ([LS-RHEL-008](../catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md)) ou, no OpenShift, por `NetworkPolicy` ([LS-OCP-002](../catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)). Sem isso, quem conhece o endereço da aplicação contorna o proxy.
+- **Começar pela regra mais simples.** Negar o caminho, o método ou o parâmetro vulnerável. Se a parte vulnerável não é usada (console esquecido, tela de administração, funcionalidade aposentada), negar por inteiro: uma regra de `mod_rewrite` ou de acesso por caminho resolve.
+- **Inspecionar o conteúdo só quando for preciso.** Se a falha está em uma funcionalidade em uso e depende do conteúdo da requisição (corpo, cabeçalhos, parâmetros), usar o ModSecurity com uma regra específica para a falha. O conjunto de regras genéricas (`mod_security_crs`) é complemento, não substituto.
+- **Observar antes de bloquear, se o tempo permitir.** O ModSecurity tem um modo que só registra (`SecRuleEngine DetectionOnly`), útil para medir os falsos positivos antes de negar.
+- **Mandar os logs para o destino central.** O log de acesso e o log de auditoria do proxy seguem para o syslog central ([LS-RHEL-002](../catalogo/rhel/LS-RHEL-002-syslog-central.md)). As requisições negadas mostram quem continua tentando; a mesma busca nos logs antigos mostra desde quando a falha vem sendo explorada.
+- **No OpenShift,** o proxy é um `Deployment` à frente do `Service` da aplicação, e a `Route` passa a apontar para ele.
+
+**Cuidados.**
+
+- **Não corrige a falha.** A aplicação continua vulnerável para quem a alcança por outro caminho: um vizinho já comprometido, a rede interna, uma segunda rota esquecida.
+- **Não remove quem já entrou.** Se a falha já foi explorada, o servidor é tratado como comprometido: [isolar](#isolar-o-componente-suspeito-sem-desligá-lo), [preservar evidências](#preservar-evidências-antes-de-limpar) e [trocar credenciais](#trocar-credenciais-na-ordem-certa) continuam necessários.
+- **Regra que reconhece o ataque pode ser contornada.** Variações de codificação e de formato escapam de padrões de texto. Negar o caminho inteiro é mais confiável do que tentar distinguir a requisição maliciosa da legítima.
+- **Falsos positivos.** Regras genéricas bloqueiam uso legítimo, sobretudo em aplicações antigas. Tenha um canal para o usuário reclamar e registre cada exceção criada.
+- **TLS e endereço de origem mudam.** Para inspecionar, o proxy precisa terminar o TLS, e o certificado e a chave passam a existir nele. A aplicação passa a ver o endereço do proxy, não o do cliente: logs e regras por endereço na aplicação precisam considerar isso.
+- **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.
+- **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.
+
+**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra. O controle permanente equivalente ainda é candidato no [roadmap](roadmap.md).
 
 ## Contenção e evidências
 
@@ -196,4 +223,5 @@ Depois, rodar as avaliações do catálogo nos componentes envolvidos: o caminho
 - [NIST SP 800-61 Rev. 3 — Incident Response Recommendations and Considerations for Cybersecurity Risk Management](https://csrc.nist.gov/pubs/sp/800/61/r3/final)
 - [CERT.br — Centro de Estudos, Resposta e Tratamento de Incidentes de Segurança no Brasil](https://www.cert.br/)
 - [LACNIC — estatísticas de alocação de endereços por país](https://ftp.lacnic.net/pub/stats/lacnic/)
+- [Red Hat JBoss Core Services — ModSecurity Guide](https://docs.redhat.com/en/documentation/red_hat_jboss_core_services/2.4.57/html-single/red_hat_jboss_core_services_modsecurity_guide/red_hat_jboss_core_services_modsecurity_guide)
 - [Metodologia do LateralShield](metodologia.md) e [modelo de ameaça](modelo-de-ameaca.md)

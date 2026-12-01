@@ -83,7 +83,7 @@ Três avisos:
 
 | # | Verificação | O que registrar | Por que importa |
 |---|---|---|---|
-| 30 | O ponto de entrada foi fechado? | Falha corrigida, serviço retirado ou caminho contido, e como isso foi conferido | Sem isso, o invasor volta pelo mesmo caminho |
+| 30 | O ponto de entrada foi fechado? | Falha corrigida, serviço retirado ou caminho contido, e como isso foi conferido | Sem isso, o invasor volta pelo mesmo caminho. Se a correção não sai a tempo, [um proxy reverso à frente da aplicação](recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso) nega as requisições que alcançam a falha |
 | 31 | As credenciais ao alcance foram trocadas, depois da contenção e começando pelas de maior alcance? | Lista das credenciais, ordem da troca e sessões encerradas | [Trocar credenciais na ordem certa](recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa): trocar a senha enquanto o invasor ainda lê o arquivo só entrega a senha nova |
 | 32 | Foi procurado o que o invasor deixou para voltar? | Contas e chaves SSH novas, tarefas agendadas, regras de `sudo`, permissões e service accounts criadas no cluster, workloads desconhecidos e alterações em projetos e credenciais do Ansible Automation Platform | Um acesso esquecido desfaz todo o trabalho de contenção |
 | 33 | Os componentes comprometidos serão reconstruídos a partir de fonte confiável? | De onde vem a reconstrução: imagem, automação ou mídia de instalação, e quem conferiu a origem | Não há como provar que um sistema invadido com privilégio de administrador foi limpo por completo |
