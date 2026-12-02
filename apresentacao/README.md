@@ -4,6 +4,7 @@
 |---|---|---|
 | Apresentação do projeto | Comunidade e quem vai contribuir | [index.html](index.html) |
 | Proposta de trabalho | Cliente que vai decidir pela avaliação | [cliente/index.html](cliente/index.html), com [roteiro e pendências](cliente/README.md) |
+| Repasse | TAMs e Consultores que vão executar o projeto em clientes | [repasse/index.html](repasse/index.html), com [roteiro e pendências](repasse/README.md) |
 
 O restante desta página trata do deck do projeto, em um único arquivo: [index.html](index.html). Abra no navegador; não há dependências além das fontes do Google Fonts.
 

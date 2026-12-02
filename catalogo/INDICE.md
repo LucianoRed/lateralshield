@@ -47,6 +47,7 @@ Controles do LateralShield para tecnologias Red Hat. A prioridade segue o filtro
 | [LS-JBOSS-002](jboss-eap/LS-JBOSS-002-egress-por-usuario.md) | Limitar as conexões de saída do processo JBoss ao estritamente necessário | conter | alto | baixo | 1 | rascunho |
 | [LS-JBOSS-003](jboss-eap/LS-JBOSS-003-auditoria-de-processos.md) | Auditar a execução de processos pelo usuário do JBoss | detectar | alto | baixo | 1 | rascunho |
 | [LS-JBOSS-004](jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md) | Enviar os logs do JBoss EAP para um syslog central | detectar | alto | baixo | 1 | rascunho |
+| [LS-JBOSS-005](jboss-eap/LS-JBOSS-005-jvm-sem-execucao-de-programas.md) | Impedir que a JVM do JBoss execute shell e outros programas do sistema | conter | alto | medio | 2 | rascunho |
 
 ## Red Hat Ansible Automation Platform
 

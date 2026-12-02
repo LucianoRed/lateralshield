@@ -461,6 +461,21 @@ window.LS_DADOS = {
    "avaliacao": "```bash\ngrep -rEsh 'imfile|server\\.log' /etc/rsyslog.conf /etc/rsyslog.d/ || echo \"rsyslog não lê o log do JBoss\"\n```\n\nNo EAP 6 e 7, verifique também se há um handler de syslog configurado:\n\n```bash\n$JBOSS_HOME/bin/jboss-cli.sh --connect --command='/subsystem=logging:read-children-names(child-type=syslog-handler)'\n```\n\nSem leitura pelo rsyslog e sem handler de syslog, o log do JBoss existe apenas no servidor: **sem detecção central**."
   },
   {
+   "id": "LS-JBOSS-005",
+   "titulo": "Impedir que a JVM do JBoss execute shell e outros programas do sistema",
+   "tecnologia": "jboss-eap",
+   "pilar": "conter",
+   "impacto": "alto",
+   "esforco": "medio",
+   "prioridade": 2,
+   "versoes": "JBoss EAP 7.x e 8.x sobre RHEL 8 (8.6 ou superior) e RHEL 9",
+   "status": "rascunho",
+   "arquivo": "catalogo/jboss-eap/LS-JBOSS-005-jvm-sem-execucao-de-programas.md",
+   "problema": "Quem explora um JBoss quase sempre passa a executar programas do sistema operacional a partir da JVM: um shell, `id`, `curl`, `wget`, `ssh`. É assim que o invasor reconhece o host, baixa ferramentas e parte para os vizinhos. Um servidor de aplicação saudável, depois de iniciado, raramente executa qualquer programa.",
+   "beneficio": "A falha que dá execução de comandos no JBoss deixa de entregar um shell. As cargas mais comuns, que chamam um interpretador ou uma ferramenta de rede, falham no primeiro passo, e o invasor fica restrito ao que consegue fazer por dentro da própria JVM.",
+   "avaliacao": "Descubra o usuário, o UID e o diretório do JDK em uso:\n\n```bash\nps -o user=,pid=,cmd= -C java | grep -i jboss\nreadlink -f /proc/$(pgrep -o -u jboss java)/exe\n```\n\nO segundo comando devolve o caminho real da JVM, por exemplo um diretório abaixo de `/usr/lib/jvm/`. Anote o diretório: a regra usa esse prefixo.\n\nVerifique se há bloqueio:\n\n```bash\nsystemctl is-active fapolicyd\nfapolicyd-cli --list | grep -E 'perm=execute.*uid='\n```\n\n- `fapolicyd` inativo, ou nenhuma regra com o UID do JBoss: a JVM executa qualquer programa do host, **exposto**.\n- Regra com `allow_log`: em observação, ainda sem bloqueio.\n- Regra com `deny_log` ou `deny_audit`, com o UID e o diretório corretos: controle ativo.\n\nVeja também o que a JVM executa hoje, pela auditoria do LS-JBOSS-003. Tudo o que aparecer fora da partida do serviço precisa ser entendido antes do bloqueio:\n\n```bash\nausearch -k ls_jboss_exec -i --start this-month | grep -o 'exe=[^ ]*' | sort | uniq -c\n```"
+  },
+  {
    "id": "LS-AAP-001",
    "titulo": "Restringir a chave de automação aos nós de execução do AAP",
    "tecnologia": "aap",
@@ -1388,6 +1403,12 @@ window.LS_DADOS = {
     "caminho": "Saída irrestrita do JBoss",
     "controles": [
      "LS-JBOSS-002"
+    ]
+   },
+   {
+    "caminho": "JBoss invadido executa shell e ferramentas do host",
+    "controles": [
+     "LS-JBOSS-005"
     ]
    },
    {

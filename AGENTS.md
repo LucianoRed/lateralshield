@@ -25,7 +25,7 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
 | `scripts/catalogo.py` | Valida controles e gera o índice | Fonte da verdade das regras de metadados |
 | `mission-control/` | Painel de avaliação: página, API em PHP e manifesto do OpenShift | Segue `mission-control/README.md` |
 | `mission-control/web/data.js`, `mission-control/openshift/mission-control.yaml` | Dados da página e manifesto pronto para `oc apply` | **Gerados por `scripts/mission_control.py`. Nunca edite à mão** |
-| `apresentacao/` | Decks HTML: o do projeto e, em `cliente/`, a proposta de trabalho para clientes | Atualize os números quando o catálogo ou o roadmap mudarem |
+| `apresentacao/` | Decks HTML: o do projeto, em `cliente/` a proposta de trabalho para clientes e, em `repasse/`, o repasse para TAMs e Consultores | Atualize os números quando o catálogo ou o roadmap mudarem |
 | `app-vulneravel-demo/` | Aplicação deliberadamente vulnerável, alvo de teste | Fora do catálogo. Veja a seção própria e `app-vulneravel-demo/README.md` |
 
 ## Regras que não se negociam

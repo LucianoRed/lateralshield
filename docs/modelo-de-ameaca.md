@@ -27,6 +27,7 @@ Ficam fora do escopo: ataques físicos, comprometimento da cadeia de suprimentos
 ### A partir de um JBoss EAP invadido
 
 - O processo Java pode abrir conexões para **qualquer destino** da rede interna, quando só precisa do banco de dados e de poucas integrações.
+- O processo Java pode executar **qualquer programa** do host (shell, `curl`, `ssh`), quando um servidor de aplicação em operação quase nunca executa algum.
 - Senhas de datasource em texto claro nos arquivos `standalone.xml` / `domain.xml` / `*-ds.xml`.
 - Chaves SSH e arquivos de credenciais legíveis pelo usuário do serviço.
 - Interfaces de gerenciamento de **outros** JBoss acessíveis pela rede (9990, 9999, consoles JMX do EAP 5).
@@ -79,6 +80,7 @@ Ficam fora do escopo: ataques físicos, comprometimento da cadeia de suprimentos
 | Caminho | Controles |
 |---|---|
 | Saída irrestrita do JBoss | [LS-JBOSS-002](../catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md) |
+| JBoss invadido executa shell e ferramentas do host | [LS-JBOSS-005](../catalogo/jboss-eap/LS-JBOSS-005-jvm-sem-execucao-de-programas.md) |
 | Interfaces de gerenciamento do JBoss expostas | [LS-JBOSS-001](../catalogo/jboss-eap/LS-JBOSS-001-interfaces-de-gerenciamento.md) |
 | Invasão do JBoss passa despercebida | [LS-JBOSS-003](../catalogo/jboss-eap/LS-JBOSS-003-auditoria-de-processos.md), [LS-JBOSS-004](../catalogo/jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md) |
 | Ponto de entrada pela web não fica registrado | [LS-OCP-003](../catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md) |

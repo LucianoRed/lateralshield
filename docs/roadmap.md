@@ -11,7 +11,7 @@ O roadmap segue o escopo do projeto: OpenShift, RHEL, JBoss EAP e Ansible Automa
 - [x] Segunda leva do AAP (gateway, tokens, segredos em playbooks, TLS no PostgreSQL, assinatura no hub): 45 controles em `rascunho` no total.
 - [x] Validação automática do catálogo e geração do índice.
 - [x] Primeira automação Ansible: avaliação de RHEL/JBoss e OpenShift, aplicação do LS-JBOSS-002.
-- [ ] Validar em laboratório os 45 controles e promovê-los a `validado`, registrando versões testadas.
+- [ ] Validar em laboratório os 46 controles e promovê-los a `validado`, registrando versões testadas.
 
 ## Fase 1 — Controles de prioridade 1
 

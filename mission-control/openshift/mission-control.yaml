@@ -1192,33 +1192,34 @@ data:
       // Os caminhos e os controles de cada um vêm do modelo de ameaça (D.ameacas). Aqui fica só o desenho:
       // cada linha da tabela é ligada, por um dos seus controles, a uma aresta (bloqueio) ou a um sinal em um nó (detecção).
       const TOPO = {
-        w: 1160, h: 886, alt: 36,
-        zonas: [['JBoss EAP', 16, 146], ['OpenShift', 160, 446], ['RHEL', 460, 694], ['Ansible Automation Platform', 708, 870]],
+        w: 1160, h: 938, alt: 36,
+        zonas: [['JBoss EAP', 16, 198], ['OpenShift', 212, 498], ['RHEL', 512, 746], ['Ansible Automation Platform', 760, 922]],
         // nó: [x do centro, y do centro, largura, rótulo, 'e' quando é ponto de entrada]
         nos: {
-          jboss: [290, 84, 190, 'JBoss EAP legado', 'e'],
-          pod: [290, 306, 190, 'Pod de aplicação', 'e'],
-          conta: [290, 410, 190, 'Conta do OpenShift', 'e'],
-          rhel: [290, 580, 190, 'Servidor RHEL', 'e'],
-          automacao: [290, 776, 190, 'Conta ou chave do AAP', 'e'],
+          jboss: [290, 110, 190, 'JBoss EAP legado', 'e'],
+          pod: [290, 358, 190, 'Pod de aplicação', 'e'],
+          conta: [290, 462, 190, 'Conta do OpenShift', 'e'],
+          rhel: [290, 632, 190, 'Servidor RHEL', 'e'],
+          automacao: [290, 828, 190, 'Conta ou chave do AAP', 'e'],
           consoles: [660, 58, 230, 'Consoles de outros JBoss'],
           rede: [660, 110, 230, 'Rede interna além do banco'],
-          mcs: [660, 202, 230, 'Machine Config Server'],
-          pods: [660, 254, 230, 'Outros pods e namespaces'],
-          no: [660, 306, 230, 'Nó do OpenShift'],
-          secrets: [660, 358, 230, 'Secrets e API do cluster'],
-          plano: [660, 410, 230, 'Plano de controle'],
-          ssh: [660, 502, 230, 'Outros servidores por SSH'],
-          root: [660, 554, 230, 'Root no servidor'],
-          processos: [660, 606, 230, 'Outros processos do host'],
-          redes: [660, 658, 230, 'Outras portas e redes'],
-          gerenciados: [660, 750, 230, 'Servidores gerenciados'],
-          aap: [660, 802, 230, 'Ansible Automation Platform'],
-          credenciais: [1040, 776, 200, 'Credenciais guardadas'],
-          ambientes: [1040, 836, 200, 'Todos os ambientes']
+          comandos: [660, 162, 230, 'Shell e ferramentas do host'],
+          mcs: [660, 254, 230, 'Machine Config Server'],
+          pods: [660, 306, 230, 'Outros pods e namespaces'],
+          no: [660, 358, 230, 'Nó do OpenShift'],
+          secrets: [660, 410, 230, 'Secrets e API do cluster'],
+          plano: [660, 462, 230, 'Plano de controle'],
+          ssh: [660, 554, 230, 'Outros servidores por SSH'],
+          root: [660, 606, 230, 'Root no servidor'],
+          processos: [660, 658, 230, 'Outros processos do host'],
+          redes: [660, 710, 230, 'Outras portas e redes'],
+          gerenciados: [660, 802, 230, 'Servidores gerenciados'],
+          aap: [660, 854, 230, 'Ansible Automation Platform'],
+          credenciais: [1040, 828, 200, 'Credenciais guardadas'],
+          ambientes: [1040, 888, 200, 'Todos os ambientes']
         },
         arestas: {
-          'LS-JBOSS-001': ['jboss', 'consoles'], 'LS-JBOSS-002': ['jboss', 'rede'], 'LS-OCP-001': ['jboss', 'mcs'],
+          'LS-JBOSS-001': ['jboss', 'consoles'], 'LS-JBOSS-002': ['jboss', 'rede'], 'LS-JBOSS-005': ['jboss', 'comandos'], 'LS-OCP-001': ['jboss', 'mcs'],
           'LS-OCP-002': ['pod', 'pods'], 'LS-OCP-008': ['pod', 'no'], 'LS-OCP-010': ['pod', 'secrets'], 'LS-OCP-004': ['conta', 'plano'],
           'LS-RHEL-001': ['rhel', 'ssh'], 'LS-RHEL-004': ['rhel', 'root'], 'LS-RHEL-006': ['rhel', 'processos'], 'LS-RHEL-008': ['rhel', 'redes'],
           'LS-AAP-001': ['automacao', 'gerenciados'], 'LS-AAP-002': ['automacao', 'aap'], 'LS-AAP-004': ['aap', 'credenciais'], 'LS-AAP-009': ['aap', 'ambientes'],
@@ -3377,6 +3378,21 @@ data:
        "avaliacao": "```bash\ngrep -rEsh 'imfile|server\\.log' /etc/rsyslog.conf /etc/rsyslog.d/ || echo \"rsyslog não lê o log do JBoss\"\n```\n\nNo EAP 6 e 7, verifique também se há um handler de syslog configurado:\n\n```bash\n$JBOSS_HOME/bin/jboss-cli.sh --connect --command='/subsystem=logging:read-children-names(child-type=syslog-handler)'\n```\n\nSem leitura pelo rsyslog e sem handler de syslog, o log do JBoss existe apenas no servidor: **sem detecção central**."
       },
       {
+       "id": "LS-JBOSS-005",
+       "titulo": "Impedir que a JVM do JBoss execute shell e outros programas do sistema",
+       "tecnologia": "jboss-eap",
+       "pilar": "conter",
+       "impacto": "alto",
+       "esforco": "medio",
+       "prioridade": 2,
+       "versoes": "JBoss EAP 7.x e 8.x sobre RHEL 8 (8.6 ou superior) e RHEL 9",
+       "status": "rascunho",
+       "arquivo": "catalogo/jboss-eap/LS-JBOSS-005-jvm-sem-execucao-de-programas.md",
+       "problema": "Quem explora um JBoss quase sempre passa a executar programas do sistema operacional a partir da JVM: um shell, `id`, `curl`, `wget`, `ssh`. É assim que o invasor reconhece o host, baixa ferramentas e parte para os vizinhos. Um servidor de aplicação saudável, depois de iniciado, raramente executa qualquer programa.",
+       "beneficio": "A falha que dá execução de comandos no JBoss deixa de entregar um shell. As cargas mais comuns, que chamam um interpretador ou uma ferramenta de rede, falham no primeiro passo, e o invasor fica restrito ao que consegue fazer por dentro da própria JVM.",
+       "avaliacao": "Descubra o usuário, o UID e o diretório do JDK em uso:\n\n```bash\nps -o user=,pid=,cmd= -C java | grep -i jboss\nreadlink -f /proc/$(pgrep -o -u jboss java)/exe\n```\n\nO segundo comando devolve o caminho real da JVM, por exemplo um diretório abaixo de `/usr/lib/jvm/`. Anote o diretório: a regra usa esse prefixo.\n\nVerifique se há bloqueio:\n\n```bash\nsystemctl is-active fapolicyd\nfapolicyd-cli --list | grep -E 'perm=execute.*uid='\n```\n\n- `fapolicyd` inativo, ou nenhuma regra com o UID do JBoss: a JVM executa qualquer programa do host, **exposto**.\n- Regra com `allow_log`: em observação, ainda sem bloqueio.\n- Regra com `deny_log` ou `deny_audit`, com o UID e o diretório corretos: controle ativo.\n\nVeja também o que a JVM executa hoje, pela auditoria do LS-JBOSS-003. Tudo o que aparecer fora da partida do serviço precisa ser entendido antes do bloqueio:\n\n```bash\nausearch -k ls_jboss_exec -i --start this-month | grep -o 'exe=[^ ]*' | sort | uniq -c\n```"
+      },
+      {
        "id": "LS-AAP-001",
        "titulo": "Restringir a chave de automação aos nós de execução do AAP",
        "tecnologia": "aap",
@@ -4304,6 +4320,12 @@ data:
         "caminho": "Saída irrestrita do JBoss",
         "controles": [
          "LS-JBOSS-002"
+        ]
+       },
+       {
+        "caminho": "JBoss invadido executa shell e ferramentas do host",
+        "controles": [
+         "LS-JBOSS-005"
         ]
        },
        {

@@ -87,6 +87,8 @@ augenrules --load
 
 Alerte para qualquer evento `ls_jboss_exec` fora da janela de partida do serviço. Prioridade máxima quando o executável for um interpretador ou ferramenta de rede: `sh`, `bash`, `python`, `perl`, `curl`, `wget`, `nc`, `ssh`, `scp`.
 
+Em RHEL 8 e 9, o [LS-JBOSS-005](LS-JBOSS-005-jvm-sem-execucao-de-programas.md) vai além do alerta e bloqueia a execução de programas pela JVM. Esta regra continua valendo como linha de base e como registro das tentativas.
+
 A combinação deste alerta com uma conexão bloqueada pelo [LS-JBOSS-002](LS-JBOSS-002-egress-por-usuario.md) no mesmo servidor é, na prática, confirmação de comprometimento.
 
 ## Referências
