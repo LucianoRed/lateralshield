@@ -53,6 +53,8 @@ A seção tem duas abas. **Guia de crise** é o checklist: cada item recebe uma 
 
 ## Três formas de usar
 
+> Para subir e testar rapidamente na sua máquina com Podman ou Docker (via build local ou imagem do Quay.io), veja [EXECUTAR-LOCAL.md](EXECUTAR-LOCAL.md).
+
 ### 1. Abrir o arquivo no navegador
 
 Abra [web/index.html](web/index.html). Não há build nem servidor. As respostas ficam guardadas **só naquele navegador**. O relatório sai pela impressão do navegador ("Salvar como PDF") e a planilha em CSV. O arquivo JSON exportado pode ser importado depois em uma instalação com servidor.

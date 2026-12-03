@@ -20,11 +20,18 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validar configurações do Quay.io
+        id: config
+        env:
+          QUAY_NS: ${{ vars.QUAY_NAMESPACE || secrets.QUAY_NAMESPACE }}
         run: |
-          if [ -z "${{ vars.QUAY_NAMESPACE }}" ]; then
-            echo "Erro: defina a variável QUAY_NAMESPACE nas configurações do repositório." >&2
+          if [ -z "$QUAY_NS" ]; then
+            echo "Erro: defina QUAY_NAMESPACE como Variable ou Secret nas configurações do repositório." >&2
             exit 1
           fi
+          echo "namespace=$QUAY_NS" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar QEMU
+        uses: docker/setup-qemu-action@v3
 
       - name: Configurar Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -40,7 +47,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: quay.io/${{ vars.QUAY_NAMESPACE }}/mission-control
+          images: quay.io/${{ steps.config.outputs.namespace }}/mission-control
           tags: |
             type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
@@ -50,6 +57,7 @@ jobs:
         with:
           context: mission-control
           file: mission-control/Containerfile
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
