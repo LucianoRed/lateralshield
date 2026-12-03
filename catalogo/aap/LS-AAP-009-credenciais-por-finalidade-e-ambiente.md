@@ -3,7 +3,8 @@ id: LS-AAP-009
 titulo: Separar as credenciais por finalidade e ambiente
 tecnologia: aap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: medio
 versoes: Ansible Automation Platform 2.x; hosts gerenciados RHEL 7, 8 e 9
 status: rascunho

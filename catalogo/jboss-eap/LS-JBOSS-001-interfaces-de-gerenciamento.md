@@ -3,7 +3,8 @@ id: LS-JBOSS-001
 titulo: Fechar as interfaces de gerenciamento do JBoss EAP para a rede
 tecnologia: jboss-eap
 pilar: prevenir
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: JBoss EAP 5.x, 6.x, 7.x
 status: rascunho

@@ -3,7 +3,8 @@ id: LS-RHEL-003
 titulo: Auditar identidade, sudo e módulos de kernel com o auditd
 tecnologia: rhel
 pilar: detectar
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: RHEL 7, 8 e 9
 status: rascunho

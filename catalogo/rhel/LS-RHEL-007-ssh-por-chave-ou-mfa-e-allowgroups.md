@@ -3,7 +3,8 @@ id: LS-RHEL-007
 titulo: Exigir chave ou MFA no SSH e restringir o acesso com AllowGroups
 tecnologia: rhel
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: RHEL 7, 8 e 9
 status: rascunho

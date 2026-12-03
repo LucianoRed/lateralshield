@@ -3,7 +3,8 @@ id: LS-AAP-016
 titulo: Assinar e aprovar conteúdo no private automation hub
 tecnologia: aap
 pilar: prevenir
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: Ansible Automation Platform 2.5 ou superior com private automation hub
 status: rascunho

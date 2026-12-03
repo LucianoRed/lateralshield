@@ -3,7 +3,8 @@ id: LS-AAP-006
 titulo: Guardar as senhas do inventário de instalação em Ansible Vault
 tecnologia: aap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: Ansible Automation Platform 2.4 e 2.5 ou superior, instalação RPM e em contêiner
 status: rascunho

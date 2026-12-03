@@ -3,7 +3,8 @@ id: LS-OCP-006
 titulo: Enviar o log de auditoria da API para fora do cluster
 tecnologia: openshift
 pilar: detectar
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: OpenShift 4.x com o operador Red Hat OpenShift Logging 5.x ou 6.x
 status: rascunho

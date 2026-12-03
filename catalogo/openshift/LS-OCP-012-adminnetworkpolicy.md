@@ -3,8 +3,9 @@ id: LS-OCP-012
 titulo: Aplicar AdminNetworkPolicy para regras que o tenant não sobrescreve
 tecnologia: openshift
 pilar: conter
-impacto: alto
-esforco: medio
+beneficio: alto
+impacto: medio
+esforco: baixo
 versoes: OpenShift 4.16 ou superior com OVN-Kubernetes
 status: rascunho
 ---

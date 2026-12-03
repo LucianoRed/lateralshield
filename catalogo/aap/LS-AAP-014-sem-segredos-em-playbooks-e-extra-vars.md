@@ -3,7 +3,8 @@ id: LS-AAP-014
 titulo: Eliminar segredos de playbooks e extra_vars
 tecnologia: aap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: medio
 versoes: Ansible Automation Platform 2.4 e 2.5 ou superior
 status: rascunho

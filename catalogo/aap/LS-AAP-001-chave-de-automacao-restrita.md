@@ -3,7 +3,8 @@ id: LS-AAP-001
 titulo: Restringir a chave de automação aos nós de execução do AAP
 tecnologia: aap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: Ansible Automation Platform 2.x; hosts gerenciados RHEL 7, 8 e 9
 status: rascunho

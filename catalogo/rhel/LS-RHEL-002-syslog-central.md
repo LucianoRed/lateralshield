@@ -3,7 +3,8 @@ id: LS-RHEL-002
 titulo: Encaminhar os logs do sistema para um syslog central
 tecnologia: rhel
 pilar: detectar
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: RHEL 7, 8 e 9
 status: rascunho

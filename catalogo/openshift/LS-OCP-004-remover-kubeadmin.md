@@ -3,7 +3,8 @@ id: LS-OCP-004
 titulo: Remover o usuário kubeadmin
 tecnologia: openshift
 pilar: prevenir
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: OpenShift 4.x
 status: rascunho

@@ -3,7 +3,8 @@ id: LS-RHEL-006
 titulo: Manter o SELinux em modo enforcing
 tecnologia: rhel
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: RHEL 7, 8 e 9
 status: rascunho

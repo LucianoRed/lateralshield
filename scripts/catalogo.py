@@ -21,20 +21,36 @@ TECNOLOGIAS = {
 }
 VALORES = {
     "pilar": ["prevenir", "conter", "detectar"],
-    "impacto": ["alto", "medio", "baixo"],
+    "beneficio": ["alto", "medio", "baixo"],
+    "impacto": ["baixo", "medio", "alto"],
     "esforco": ["baixo", "medio", "alto"],
     "status": ["rascunho", "validado", "em-producao"],
 }
-CAMPOS = ["id", "titulo", "tecnologia", "pilar", "impacto", "esforco", "versoes", "status"]
+CAMPOS = ["id", "titulo", "tecnologia", "pilar", "beneficio", "impacto", "esforco", "versoes", "status"]
 SECOES = [
     "Problema", "Benefício", "Pré-requisitos", "Avaliação", "Implementação", "Validação",
     "Reversão", "Impacto operacional", "Detecção", "Referências",
 ]
-# Prioridade 80/20 definida em docs/metodologia.md
+# Prioridade 80/20 definida em docs/metodologia.md. São três notas por controle:
+#   beneficio  quanto o controle protege (quanto maior, melhor);
+#   impacto    o que a implantação pode quebrar ou mudar na rotina (quanto menor, melhor);
+#   esforco    trabalho e complexidade de implantar e manter (quanto menor, melhor).
+# O custo de implantação é a pior das duas últimas, e a prioridade sai de (beneficio, custo).
+NIVEIS = ["baixo", "medio", "alto"]
 PRIORIDADE = {
     ("alto", "baixo"): 1, ("alto", "medio"): 2, ("medio", "baixo"): 2,
     ("medio", "medio"): 3, ("baixo", "baixo"): 3,
 }
+
+
+def custo(meta):
+    """Custo de implantação: a pior nota entre impacto e esforço."""
+    return max(meta["impacto"], meta["esforco"], key=NIVEIS.index)
+
+
+def prioridade(meta):
+    """Prioridade 1 a 3, ou None quando a combinação fica fora do catálogo."""
+    return PRIORIDADE.get((meta["beneficio"], custo(meta)))
 
 
 def ler_controle(caminho):
@@ -72,8 +88,11 @@ def ler_controle(caminho):
     for secao in SECOES:
         if secao not in titulos:
             erros.append(f"seção ausente: {secao}")
-    if PRIORIDADE.get((meta.get("impacto"), meta.get("esforco"))) is None and not erros:
-        erros.append("combinação de impacto e esforço fora do filtro 80/20")
+    if not erros and prioridade(meta) is None:
+        erros.append(
+            f"fora do filtro 80/20: benefício {meta['beneficio']} com custo de implantação {custo(meta)} "
+            f"(impacto {meta['impacto']}, esforço {meta['esforco']})"
+        )
     return meta, erros
 
 
@@ -86,6 +105,11 @@ def gerar_indice(controles):
         "Controles do LateralShield para tecnologias Red Hat. "
         "A prioridade segue o filtro 80/20 da [metodologia](../docs/metodologia.md).",
         "",
+        "Cada controle tem três notas. **Benefício** é quanto ele protege: quanto maior, melhor. "
+        "**Impacto** é o que a implantação pode quebrar ou mudar na rotina, e **Esforço** é o trabalho "
+        "de implantar e manter: nos dois, quanto menor, melhor. A prioridade sai do benefício e do "
+        "custo de implantação, que é a pior nota entre impacto e esforço.",
+        "",
     ]
     for tec, (nome, _) in TECNOLOGIAS.items():
         itens = sorted((c for c in controles if c[0]["tecnologia"] == tec), key=lambda c: c[0]["id"])
@@ -94,15 +118,15 @@ def gerar_indice(controles):
             linhas += ["Nenhum controle publicado ainda.", ""]
             continue
         linhas += [
-            "| Controle | Título | Pilar | Impacto | Esforço | Prioridade | Status |",
-            "|---|---|---|---|---|---|---|",
+            "| Controle | Título | Pilar | Benefício | Impacto | Esforço | Prioridade | Status |",
+            "|---|---|---|---|---|---|---|---|",
         ]
         for meta, caminho in itens:
-            prioridade = PRIORIDADE[(meta["impacto"], meta["esforco"])]
             link = caminho.relative_to(CATALOGO).as_posix()
             linhas.append(
                 f"| [{meta['id']}]({link}) | {meta['titulo']} | {meta['pilar']} | "
-                f"{meta['impacto']} | {meta['esforco']} | {prioridade} | {meta['status']} |"
+                f"{meta['beneficio']} | {meta['impacto']} | {meta['esforco']} | "
+                f"{prioridade(meta)} | {meta['status']} |"
             )
         linhas.append("")
     return "\n".join(linhas)

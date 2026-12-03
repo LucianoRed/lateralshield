@@ -4,7 +4,7 @@ Instruções para agentes de IA (Claude Code, Codex, Cursor, Copilot e similares
 
 ## O projeto em um parágrafo
 
-O LateralShield é um framework aberto de segurança pragmática, **especializado em tecnologias Red Hat**: OpenShift, RHEL, JBoss EAP e Ansible Automation Platform. Reúne controles de alto impacto e baixa complexidade (princípio 80/20) organizados em três pilares — **prevenir, conter, detectar** — com foco em dificultar a movimentação lateral. Um quarto pilar, **mitigar**, não tem controles: é uma lista viva das CVEs críticas da Red Hat que afetam essas tecnologias. É uma iniciativa comunitária independente, não um produto oficial nem suportado pela Red Hat.
+O LateralShield é um framework aberto de segurança pragmática, **especializado em tecnologias Red Hat**: OpenShift, RHEL, JBoss EAP e Ansible Automation Platform. Reúne controles de alto benefício e baixa complexidade (princípio 80/20) organizados em três pilares — **prevenir, conter, detectar** — com foco em dificultar a movimentação lateral. Um quarto pilar, **mitigar**, não tem controles: é uma lista viva das CVEs críticas da Red Hat que afetam essas tecnologias. É uma iniciativa comunitária independente, não um produto oficial nem suportado pela Red Hat.
 
 **Nome dentro da Red Hat.** Por enquanto, dentro da Red Hat o projeto se chama **RH Shield** (registrado em 27/11/2026). Use esse nome no material para clientes, como [apresentacao/cliente/](apresentacao/cliente/README.md). No repositório, no catálogo, no Mission Control e nos identificadores dos controles (`LS-…`) o nome continua LateralShield. O nome é provisório: confirme com o colaborador antes de espalhá-lo por outros arquivos.
 
@@ -55,17 +55,18 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
    | `jboss-eap` | `catalogo/jboss-eap/` | `LS-JBOSS-NNN` |
    | `aap` | `catalogo/aap/` | `LS-AAP-NNN` |
 
-3. Preencha o cabeçalho. Valores aceitos: `pilar` (`prevenir`, `conter`, `detectar`; `mitigar` não é um valor de controle), `impacto` (`alto`, `medio`, `baixo`), `esforco` (`baixo`, `medio`, `alto`), `status` (`rascunho`, `validado`, `em-producao`). Sem acentos nos valores.
-4. A combinação de impacto e esforço precisa passar no filtro 80/20 da metodologia. Impacto baixo com esforço médio, por exemplo, é recusado.
-5. Mantenha as dez seções do modelo, com os mesmos títulos e na mesma ordem.
-6. Ao escrever, siga o padrão dos controles existentes:
+3. Preencha o cabeçalho. Valores aceitos: `pilar` (`prevenir`, `conter`, `detectar`; `mitigar` não é um valor de controle), `beneficio` (`alto`, `medio`, `baixo`), `impacto` (`baixo`, `medio`, `alto`), `esforco` (`baixo`, `medio`, `alto`), `status` (`rascunho`, `validado`, `em-producao`). Sem acentos nos valores.
+4. As três notas não se misturam: `beneficio` é quanto o controle protege (maior é melhor), `impacto` é o que a implantação pode quebrar ou mudar na rotina, e `esforco` é o trabalho de implantar e manter (nos dois, menor é melhor). Nunca use "impacto" no sentido de ganho de segurança. A nota de impacto resume a seção **Impacto operacional**, e a de benefício, a seção **Benefício**: mantenha as duas coerentes com o texto.
+5. A combinação precisa passar no filtro 80/20 da metodologia: a prioridade sai do benefício e do custo de implantação, que é a pior nota entre impacto e esforço. Benefício baixo com custo médio, por exemplo, é recusado.
+6. Mantenha as dez seções do modelo, com os mesmos títulos e na mesma ordem.
+7. Ao escrever, siga o padrão dos controles existentes:
    - **Problema** explica a exposição em termos de movimentação lateral.
    - **Benefício** diz o que o invasor deixa de conseguir e o que a operação ganha, em termos de resultado e sem exagero. Inclua um diagrama Mermaid de antes e depois quando o controle muda quem pode falar com quem.
    - **Avaliação** usa apenas comandos de leitura e diz como interpretar o resultado.
    - **Implementação** prefere recurso nativo e, quando possível, modo de observação antes do bloqueio.
    - **Impacto operacional** diz honestamente o que pode quebrar.
    - **Detecção** indica o sinal gerado e onde procurá-lo.
-7. Regenere o índice e, se o controle estava no roadmap como candidato, atualize `docs/roadmap.md` e a tabela de `docs/modelo-de-ameaca.md`.
+8. Regenere o índice e, se o controle estava no roadmap como candidato, atualize `docs/roadmap.md` e a tabela de `docs/modelo-de-ameaca.md`.
 
 Bons controles de referência: [LS-JBOSS-002](catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md) pela estrutura e [LS-RHEL-001](catalogo/rhel/LS-RHEL-001-ssh-somente-de-origens-administrativas.md) pela seção de benefício com diagrama.
 

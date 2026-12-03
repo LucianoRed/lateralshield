@@ -3,7 +3,8 @@ id: LS-AAP-003
 titulo: Reservar o System Administrator a contas de emergência
 tecnologia: aap
 pilar: prevenir
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: Ansible Automation Platform 2.4 e 2.5 ou superior
 status: rascunho

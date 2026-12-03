@@ -3,7 +3,8 @@ id: LS-OCP-008
 titulo: Reservar as SCCs privileged e anyuid a workloads justificados
 tecnologia: openshift
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: OpenShift 4.11 ou superior
 status: rascunho

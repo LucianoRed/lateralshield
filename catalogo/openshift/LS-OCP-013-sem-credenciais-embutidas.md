@@ -3,7 +3,8 @@ id: LS-OCP-013
 titulo: Eliminar credenciais embutidas em manifestos, imagens e variáveis
 tecnologia: openshift
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: medio
 versoes: OpenShift 4.x
 status: rascunho

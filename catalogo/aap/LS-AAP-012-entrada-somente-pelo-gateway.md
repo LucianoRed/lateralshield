@@ -3,7 +3,8 @@ id: LS-AAP-012
 titulo: Publicar apenas o Platform Gateway como entrada
 tecnologia: aap
 pilar: prevenir
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: Ansible Automation Platform 2.5 ou superior
 status: rascunho

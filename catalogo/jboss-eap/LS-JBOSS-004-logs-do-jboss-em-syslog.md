@@ -3,7 +3,8 @@ id: LS-JBOSS-004
 titulo: Enviar os logs do JBoss EAP para um syslog central
 tecnologia: jboss-eap
 pilar: detectar
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: JBoss EAP 5.x, 6.x, 7.x sobre RHEL 7, 8 e 9
 status: rascunho

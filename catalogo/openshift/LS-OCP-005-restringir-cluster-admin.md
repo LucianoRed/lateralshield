@@ -3,7 +3,8 @@ id: LS-OCP-005
 titulo: Restringir o papel cluster-admin a poucas contas nominais
 tecnologia: openshift
 pilar: prevenir
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: OpenShift 4.x
 status: rascunho

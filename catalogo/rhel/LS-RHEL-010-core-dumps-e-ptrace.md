@@ -3,7 +3,8 @@ id: LS-RHEL-010
 titulo: Desabilitar core dumps e restringir o ptrace
 tecnologia: rhel
 pilar: conter
-impacto: medio
+beneficio: medio
+impacto: baixo
 esforco: baixo
 versoes: RHEL 8 e 9
 status: rascunho

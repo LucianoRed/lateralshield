@@ -3,7 +3,8 @@ id: LS-OCP-003
 titulo: Enviar o log de acesso do ingress para um syslog central
 tecnologia: openshift
 pilar: detectar
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: OpenShift 4.5 ou superior
 status: rascunho

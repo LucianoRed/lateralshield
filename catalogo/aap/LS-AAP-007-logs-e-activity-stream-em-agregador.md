@@ -3,7 +3,8 @@ id: LS-AAP-007
 titulo: Enviar os logs e o activity stream para um agregador central
 tecnologia: aap
 pilar: detectar
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: Ansible Automation Platform 2.4 e 2.5 ou superior
 status: rascunho

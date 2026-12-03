@@ -3,7 +3,8 @@ id: LS-AAP-002
 titulo: Exigir MFA no provedor de identidade usado pelo AAP
 tecnologia: aap
 pilar: prevenir
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: Ansible Automation Platform 2.4 e 2.5 ou superior, com autenticação externa
 status: rascunho

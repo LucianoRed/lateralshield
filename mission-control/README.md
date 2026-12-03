@@ -7,7 +7,7 @@ Painel de avaliação do LateralShield: uma página única, com menu fixo à esq
 | **Visão geral** | O nível de proteção, os marcos, gráficos por pilar, tecnologia e prioridade, a primeira verificação (logs centralizados), as perguntas de processo por onde começar e os próximos passos |
 | **Topologia de ataque** | Desenho animado dos caminhos de movimentação lateral do [modelo de ameaça](../docs/modelo-de-ameaca.md): cada caminho aparece aberto, parcial ou mitigado conforme a situação dos seus controles |
 | **Controles** | Os controles do catálogo, com filtros por tecnologia, pilar, prioridade e situação. Cada um abre com o problema, o benefício e os comandos de avaliação, que são somente leitura |
-| **Matriz 80/20** | Impacto × esforço, com a cor de cada controle indicando a situação registrada |
+| **Matriz 80/20** | As três notas de cada controle (benefício, impacto e esforço) e a matriz de benefício × custo de implantação, com a cor de cada controle indicando a situação registrada |
 | **Mitigação imediata** | O quarto pilar: as [CVEs críticas da Red Hat](../docs/cves-criticas.md) dos últimos 60 dias que afetam as tecnologias do projeto, com os produtos afetados, os advisories, a situação no ambiente, o responsável e o prazo de cada uma. Ver [mitigação imediata](../docs/mitigacao-imediata.md) |
 | **Processos** | As perguntas de pessoas e processos, com resposta `sim`, `parcial` ou `não`. Sem nota e sem nível de maturidade |
 | **Plano de ação** | Itens do guia de crise marcados como `no plano de ação`, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação e perguntas com resposta `não` ou `parcial`, com responsável, prazo e destaque para o que venceu |

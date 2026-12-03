@@ -3,7 +3,8 @@ id: LS-OCP-001
 titulo: Restringir o acesso ao Machine Config Server
 tecnologia: openshift
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: OpenShift 4.x
 status: rascunho

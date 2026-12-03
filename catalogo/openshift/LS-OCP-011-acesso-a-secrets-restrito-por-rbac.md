@@ -3,7 +3,8 @@ id: LS-OCP-011
 titulo: Restringir o acesso a Secrets com RBAC
 tecnologia: openshift
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: OpenShift 4.x
 status: rascunho

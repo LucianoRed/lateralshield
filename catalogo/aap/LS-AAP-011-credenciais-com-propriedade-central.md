@@ -3,7 +3,8 @@ id: LS-AAP-011
 titulo: Centralizar a propriedade das credenciais e conceder aos times apenas o papel Use
 tecnologia: aap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: Ansible Automation Platform 2.4 e 2.5 ou superior
 status: rascunho

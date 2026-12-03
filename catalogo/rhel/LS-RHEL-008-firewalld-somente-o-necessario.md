@@ -3,7 +3,8 @@ id: LS-RHEL-008
 titulo: Isolar o servidor em três fases no firewall do host
 tecnologia: rhel
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: RHEL 7, 8 e 9
 status: rascunho

@@ -3,7 +3,8 @@ id: LS-AAP-005
 titulo: Proteger a SECRET_KEY e manter cópia de segurança
 tecnologia: aap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: Ansible Automation Platform 2.4 e 2.5 ou superior (os caminhos variam entre instalação RPM, em contêiner e por operador)
 status: rascunho

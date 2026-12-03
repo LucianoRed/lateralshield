@@ -3,7 +3,8 @@ id: LS-AAP-008
 titulo: Autenticar pelo IdP corporativo, sem contas locais compartilhadas
 tecnologia: aap
 pilar: prevenir
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: Ansible Automation Platform 2.4 (por componente) e 2.5 ou superior (platform gateway)
 status: rascunho

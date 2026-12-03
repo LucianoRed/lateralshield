@@ -3,8 +3,9 @@ id: LS-AAP-010
 titulo: Segmentar a rede dos nós do AAP
 tecnologia: aap
 pilar: conter
-impacto: alto
-esforco: medio
+beneficio: alto
+impacto: medio
+esforco: baixo
 versoes: Ansible Automation Platform 2.4 e 2.5 ou superior, instalado em RHEL 8 e 9
 status: rascunho
 ---

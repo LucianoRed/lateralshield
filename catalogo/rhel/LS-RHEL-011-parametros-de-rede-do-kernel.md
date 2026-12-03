@@ -3,7 +3,8 @@ id: LS-RHEL-011
 titulo: Endurecer os parâmetros de rede do kernel
 tecnologia: rhel
 pilar: conter
-impacto: medio
+beneficio: medio
+impacto: baixo
 esforco: baixo
 versoes: RHEL 7, 8 e 9
 status: rascunho

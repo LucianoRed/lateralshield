@@ -3,7 +3,8 @@ id: LS-OCP-009
 titulo: Executar contêineres sem root e sem hostNetwork, hostPath e hostPorts
 tecnologia: openshift
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: OpenShift 4.11 ou superior
 status: rascunho

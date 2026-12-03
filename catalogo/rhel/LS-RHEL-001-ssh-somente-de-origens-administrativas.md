@@ -3,7 +3,8 @@ id: LS-RHEL-001
 titulo: Aceitar SSH somente de origens administrativas
 tecnologia: rhel
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: RHEL 7, 8 e 9
 status: rascunho

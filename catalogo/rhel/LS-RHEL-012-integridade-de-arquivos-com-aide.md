@@ -3,7 +3,8 @@ id: LS-RHEL-012
 titulo: Verificar a integridade de arquivos com o AIDE
 tecnologia: rhel
 pilar: detectar
-impacto: medio
+beneficio: medio
+impacto: baixo
 esforco: baixo
 versoes: RHEL 7, 8 e 9
 status: rascunho

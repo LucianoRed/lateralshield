@@ -3,7 +3,8 @@ id: LS-OCP-010
 titulo: Usar uma service account dedicada por workload, com papéis mínimos
 tecnologia: openshift
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: OpenShift 4.x
 status: rascunho

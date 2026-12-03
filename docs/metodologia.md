@@ -21,31 +21,86 @@ Um bom controle de contenção quase sempre gera detecção de graça. Uma regra
 
 ## Filtro 80/20
 
-Cada controle recebe duas notas:
+Cada controle recebe **três notas**. Elas respondem a perguntas diferentes e não se misturam:
 
-- **Impacto** (`alto`, `medio`, `baixo`): quanto reduz a capacidade de movimentação lateral ou o tempo até a detecção.
-- **Esforço** (`baixo`, `medio`, `alto`): trabalho de implantação e operação contínua, incluindo risco de indisponibilidade.
-
-| | Esforço baixo | Esforço médio | Esforço alto |
+| Nota | Pergunta que responde | Valores | Qual é o bom |
 |---|---|---|---|
-| **Impacto alto** | Prioridade 1 | Prioridade 2 | Só com justificativa |
-| **Impacto médio** | Prioridade 2 | Prioridade 3 | Fora do catálogo |
-| **Impacto baixo** | Prioridade 3 | Fora do catálogo | Fora do catálogo |
+| **Benefício** (`beneficio`) | Quanto o controle protege? | `alto`, `medio`, `baixo` | Quanto **maior**, melhor |
+| **Impacto** (`impacto`) | O que a implantação pode quebrar ou mudar na rotina? | `baixo`, `medio`, `alto` | Quanto **menor**, melhor |
+| **Esforço** (`esforco`) | Quanto trabalho dá para implantar e manter? | `baixo`, `medio`, `alto` | Quanto **menor**, melhor |
 
-Critérios práticos de esforço baixo: usa recurso nativo já instalado, não exige reinício da aplicação ou exige apenas um, pode ser aplicado em modo de observação antes de bloquear, e a reversão é um comando.
+"Impacto", neste projeto, é sempre o impacto de implantar o controle no ambiente. O ganho de segurança se chama benefício. Um controle de "alto impacto" é um controle arriscado de implantar, e não um controle que protege muito.
+
+### O que cada nota mede
+
+**Benefício** — quanto o controle reduz a capacidade de movimentação lateral ou o tempo até a detecção. É o resumo da seção **Benefício** do controle.
+
+| Benefício | Quando usar |
+|---|---|
+| Alto | Fecha um caminho de movimentação lateral, protege credenciais de alto privilégio ou gera o sinal sem o qual a invasão passa despercebida |
+| Médio | Dificulta o invasor ou melhora a investigação, mas não fecha um caminho sozinho |
+| Baixo | Ganho pequeno ou restrito a poucos cenários |
+
+**Impacto** — o risco de indisponibilidade e a mudança que a implantação causa em aplicações, integrações, usuários e times. É o resumo da seção **Impacto operacional** do controle.
+
+| Impacto | Quando usar |
+|---|---|
+| Baixo | Não interrompe aplicações nem muda a rotina. O que pode parar é conhecido antes, pela avaliação do controle, e a implantação exige no máximo um reinício |
+| Médio | Pode parar integrações, rotinas ou acessos que ninguém mapeou, ou muda a forma de trabalhar de um time. Pede período de observação, homologação ou janela |
+| Alto | Indisponibilidade provável mesmo com preparação, ou mudança na rotina de toda a organização |
+
+**Esforço** — o trabalho e a complexidade de implantar e de manter o controle. O risco de quebrar algo não entra aqui: ele é o impacto.
+
+| Esforço | Quando usar |
+|---|---|
+| Baixo | Usa recurso nativo já instalado, é configurado em poucos passos, por um time só, e a reversão é um comando |
+| Médio | Exige migração gradual, ajuste em aplicações, imagens ou playbooks, coordenação com outros times ou um componente a mais para manter |
+| Alto | É um projeto: muda arquitetura, exige reescrever aplicações ou implantar uma plataforma nova |
+
+### Como as três notas viram prioridade
+
+O impacto e o esforço são os dois custos de implantar um controle. A prioridade usa **o pior dos dois**, chamado aqui de **custo de implantação**: um controle simples de configurar que pode derrubar uma integração não é barato, e um controle sem risco que exige meses de trabalho também não.
+
+| Impacto e esforço | Custo de implantação |
+|---|---|
+| Os dois são baixos | **Baixo** |
+| Pelo menos um é médio, e nenhum é alto | **Médio** |
+| Pelo menos um é alto | **Alto** |
+
+Na prática, um controle de custo baixo usa recurso nativo já instalado e tem reversão em um comando (esforço), não exige reinício da aplicação ou exige apenas um, e pode ser aplicado em modo de observação antes de bloquear (impacto).
+
+A prioridade sai do benefício e do custo de implantação:
+
+| | Custo baixo | Custo médio | Custo alto |
+|---|---|---|---|
+| **Benefício alto** | Prioridade 1 | Prioridade 2 | Só com justificativa |
+| **Benefício médio** | Prioridade 2 | Prioridade 3 | Fora do catálogo |
+| **Benefício baixo** | Prioridade 3 | Fora do catálogo | Fora do catálogo |
+
+Três exemplos:
+
+| Benefício | Impacto | Esforço | Custo de implantação | Resultado |
+|---|---|---|---|---|
+| Alto | Baixo | Baixo | Baixo | Prioridade 1 |
+| Alto | Médio | Baixo | Médio, pelo impacto | Prioridade 2 |
+| Médio | Baixo | Médio | Médio, pelo esforço | Prioridade 3 |
+
+O custo de implantação não é uma nota do controle: ele é calculado a partir das outras duas. O [índice do catálogo](../catalogo/INDICE.md) mostra as três notas e a prioridade de cada controle, e o validador recusa a combinação que fica fora do catálogo.
+
+Um controle com impacto médio continua valendo a pena quando o benefício é alto. O que a nota pede é cuidado na implantação: modo de observação antes do bloqueio, homologação e a reversão à mão.
 
 ## Anatomia de um controle
 
 Todo controle segue o [modelo](../catalogo/_MODELO.md) e responde, nesta ordem:
 
 1. **Problema** — o que está exposto e como isso ajuda a movimentação lateral.
-2. **Benefício** — o que muda para o invasor e para a operação depois da implementação.
+2. **Benefício** — o que muda para o invasor e para a operação depois da implementação. Justifica a nota de benefício.
 3. **Pré-requisitos** — versões, acessos e informações necessárias.
 4. **Avaliação** — como verificar, sem alterar nada, se o ambiente está exposto.
 5. **Implementação** — passos reproduzíveis, preferindo modo de observação antes do bloqueio.
 6. **Validação** — como confirmar que o controle funciona e que a aplicação continua funcionando.
 7. **Reversão** — como desfazer rapidamente.
-8. **Impacto operacional** — o que pode quebrar e o que muda na rotina.
+8. **Impacto operacional** — o que pode quebrar e o que muda na rotina. Justifica a nota de impacto.
 9. **Detecção** — que sinal o controle gera e onde procurá-lo.
 10. **Referências** — documentação oficial e fontes.
 

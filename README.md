@@ -12,7 +12,7 @@
 
 O LateralShield é um projeto open source que reúne tecnologias, métodos, processos, recomendações e automações simples de implementar para prevenir ataques, conter movimentações laterais, detectar atividades suspeitas e mitigar de imediato as falhas críticas recém-publicadas em ambientes baseados em soluções Red Hat.
 
-Inspirado no princípio 80/20, busca identificar medidas de alto impacto e baixa complexidade, capazes de melhorar significativamente a postura de segurança sem exigir grandes projetos ou investimentos.
+Inspirado no princípio 80/20, busca identificar medidas de alto benefício e baixa complexidade, capazes de melhorar significativamente a postura de segurança sem exigir grandes projetos ou investimentos.
 
 > O LateralShield é uma iniciativa comunitária independente. **Não é um produto oficial nem suportado pela Red Hat.** Red Hat, OpenShift, RHEL, JBoss e Ansible são marcas da Red Hat, Inc., citadas aqui apenas para identificar as tecnologias protegidas.
 
@@ -88,7 +88,7 @@ Outras tecnologias Red Hat podem entrar no escopo conforme a relevância dos ris
 ## Princípios
 
 1. **Foco Red Hat** — problemas reais de segurança em ambientes que utilizam tecnologias Red Hat.
-2. **Segurança 80/20** — o maior benefício de segurança com o menor esforço e complexidade possíveis.
+2. **Segurança 80/20** — o maior benefício de segurança com o menor impacto na operação e o menor esforço possíveis.
 3. **Prevenir, Conter, Detectar e Mitigar** — todo controle pertence a um dos três primeiros pilares. O quarto trata das falhas críticas recém-publicadas, com uma lista viva em vez de controles.
 4. **Simplicidade operacional** — funcionalidades nativas, configurações existentes e procedimentos reproduzíveis.
 5. **Segurança na implementação** — todo controle documenta pré-requisitos, impactos, validação e reversão.
@@ -102,7 +102,7 @@ Outras tecnologias Red Hat podem entrar no escopo conforme a relevância dos ris
 2. **Verifique primeiro se os logs saem dos servidores** para um syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md), [LS-OCP-003](catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md), [LS-JBOSS-004](catalogo/jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md)). Sem isso, os alertas dos demais controles não chegam a ninguém.
 3. Faça a [avaliação básica de processos](docs/avaliacao-de-processos.md): 20 perguntas para saber se há quem responda a incidentes, quem defina as políticas e quem leia os alertas.
 4. Confira a [mitigação imediata](docs/mitigacao-imediata.md): a lista das [CVEs críticas da Red Hat](docs/cves-criticas.md) dos últimos 60 dias, com nota 9,5 ou mais, que afetam as tecnologias do projeto. Ela não espera o restante da avaliação.
-5. Escolha controles no [catálogo](catalogo/INDICE.md), começando pelos de impacto alto e esforço baixo.
+5. Escolha controles no [catálogo](catalogo/INDICE.md), começando pelos de prioridade 1: benefício alto, com impacto e esforço baixos.
 6. Rode a etapa de **avaliação** de cada controle antes de mudar qualquer coisa.
 7. Aplique em laboratório ou homologação, valide e só então leve para produção. Todo controle traz a reversão.
 8. Use a [automação Ansible](automacao/README.md) para repetir avaliação e aplicação em escala.

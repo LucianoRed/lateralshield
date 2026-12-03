@@ -3,7 +3,8 @@ id: LS-RHEL-009
 titulo: Registrar e revisar o uso de sudo
 tecnologia: rhel
 pilar: detectar
-impacto: medio
+beneficio: medio
+impacto: baixo
 esforco: baixo
 versoes: RHEL 7, 8 e 9
 status: rascunho

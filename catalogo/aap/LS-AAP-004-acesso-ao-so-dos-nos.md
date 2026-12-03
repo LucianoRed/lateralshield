@@ -3,7 +3,8 @@ id: LS-AAP-004
 titulo: Restringir o acesso ao sistema operacional dos nós do AAP
 tecnologia: aap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: Ansible Automation Platform 2.4 e 2.5 ou superior, instalado em RHEL 8 e 9 (RPM ou contêiner)
 status: rascunho

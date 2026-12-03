@@ -83,9 +83,12 @@ def ler_controles():
             "titulo": meta["titulo"],
             "tecnologia": meta["tecnologia"],
             "pilar": meta["pilar"],
+            # "beneficio", mais abaixo, é o texto da seção; a nota vai em "nota_beneficio".
+            "nota_beneficio": meta["beneficio"],
             "impacto": meta["impacto"],
             "esforco": meta["esforco"],
-            "prioridade": catalogo.PRIORIDADE[(meta["impacto"], meta["esforco"])],
+            "custo": catalogo.custo(meta),
+            "prioridade": catalogo.prioridade(meta),
             "versoes": meta["versoes"],
             "status": meta["status"],
             "arquivo": arquivo,

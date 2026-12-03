@@ -953,7 +953,7 @@
     </div>
   </section>
 
-  <!-- CRITÉRIO 80/20 (a matriz de impacto e esforço de docs/metodologia.md) -->
+  <!-- CRITÉRIO 80/20 (a matriz de docs/metodologia.md: benefício nas linhas; nas colunas, o pior entre impacto e esforço) -->
   <section class="slide">
     <div class="slide-header">
       <div class="brand"><svg class="rh-logo" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><use href="#rh-logo-sym"/></svg></div>
@@ -962,17 +962,17 @@
     <div class="slide-body">
       <span class="eyebrow">Critério 80/20</span>
       <h2 class="slide-title">Prioridade 1: <em>por onde começar</em></h2>
-      <p class="lead">Impacto alto com esforço baixo. É critério de entrada, não estatística.</p>
+      <p class="lead">Benefício alto, com impacto e esforço baixos. É critério de entrada, não estatística.</p>
       <div class="sav">
-        <div class="sav-h"><span></span><span class="hi">Esforço baixo</span><span>Esforço médio</span><span>Esforço alto</span></div>
-        <div class="sav-r"><div class="lab"><b>IMPACTO</b>Alto</div><span class="hi">P1</span><span>P2</span><span><i class="pill">exceção</i></span></div>
-        <div class="sav-r"><div class="lab"><b>IMPACTO</b>Médio</div><span class="hi">P2</span><span>P3</span><span><i class="pill">fora</i></span></div>
-        <div class="sav-r"><div class="lab"><b>IMPACTO</b>Baixo</div><span class="hi">P3</span><span><i class="pill">fora</i></span><span><i class="pill">fora</i></span></div>
+        <div class="sav-h"><span>Impacto e esforço de implantar</span><span class="hi">Os dois baixos</span><span>Um deles médio</span><span>Um deles alto</span></div>
+        <div class="sav-r"><div class="lab"><b>BENEFÍCIO</b>Alto</div><span class="hi">P1</span><span>P2</span><span><i class="pill">exceção</i></span></div>
+        <div class="sav-r"><div class="lab"><b>BENEFÍCIO</b>Médio</div><span class="hi">P2</span><span>P3</span><span><i class="pill">fora</i></span></div>
+        <div class="sav-r"><div class="lab"><b>BENEFÍCIO</b>Baixo</div><span class="hi">P3</span><span><i class="pill">fora</i></span><span><i class="pill">fora</i></span></div>
       </div>
       <div class="facts">
         <div class="fact"><b class="red">20</b><span>controles P1: por eles começamos</span></div>
         <div class="fact"><b>27</b><span>controles P2</span></div>
-        <div class="fact"><b>0</b><span>controles de esforço alto</span></div>
+        <div class="fact"><b>0</b><span>controles de impacto ou esforço alto</span></div>
       </div>
     </div>
   </section>
@@ -1122,7 +1122,7 @@ ansible-playbook playbooks/<b>avaliar_openshift.yml</b> \
       <h2 class="slide-title">Observar <em>antes de bloquear</em></h2>
       <div class="anat2">
         <div class="anat-lados">
-          <div class="benefit"><span class="pill">Ordem</span><h4>Prioridade 1 primeiro</h4><p>20 controles de impacto alto e esforço baixo.</p></div>
+          <div class="benefit"><span class="pill">Ordem</span><h4>Prioridade 1 primeiro</h4><p>20 controles de benefício alto, com impacto e esforço baixos.</p></div>
           <div class="benefit"><span class="pill">Modo</span><h4>Auditoria antes do bloqueio</h4><p>Os registros mostram o tráfego legítimo que faltou na lista.</p></div>
           <div class="benefit"><span class="pill hot">Sempre</span><h4>Reversão testada</h4><p>Homologação antes da produção.</p></div>
         </div>
@@ -1258,7 +1258,7 @@ ansible-playbook playbooks/<b>avaliar_openshift.yml</b> \
         </div>
         <div class="col prop">
           <div class="ch">Diga <span>o que o trabalho entrega</span></div>
-          <div class="row"><div><b>Critério de entrada</b><span>só entra alto impacto com baixo esforço</span></div></div>
+          <div class="row"><div><b>Critério de entrada</b><span>só entra alto benefício com impacto e esforço contidos</span></div></div>
           <div class="row"><div><b>Cobertura do catálogo</b><span>a partir do que foi registrado</span></div></div>
           <div class="row"><div><b>Reduz o que vem depois</b><span>o invadido alcança menos, e alguém percebe</span></div></div>
         </div>

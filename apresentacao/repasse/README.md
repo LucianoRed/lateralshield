@@ -15,7 +15,7 @@ Os tempos somam 90 minutos e são os do convite.
 | | 1 | Capa | Do que trata a sessão: avaliar, aplicar e verificar |
 | | 2 | Hoje | Os seis blocos e o resultado esperado: conduzir uma avaliação |
 | 1 · 10 min | 3 | O método | A premissa é assumir o comprometimento. 47 controles em quatro tecnologias e três pilares. Conter é o que costuma estar abandonado |
-| | 4 | Critério 80/20 | A matriz de impacto e esforço define a prioridade. 80/20 é critério de entrada, e não uma promessa de redução de risco |
+| | 4 | Critério 80/20 | Três notas por controle: benefício (quanto protege), impacto (o que a implantação pode quebrar ou mudar na rotina) e esforço (trabalho de implantar e manter). A prioridade sai do benefício e do pior entre impacto e esforço. "Impacto" é sempre o de implantar, nunca o ganho de segurança. 80/20 é critério de entrada, e não uma promessa de redução de risco |
 | 2 · 15 min | 5 | O percurso | **O slide central.** Os seis passos. Só no passo 5 os sistemas do cliente são alterados. Voltar a este slide ao fim de cada passo |
 | | 6 | 1 · A conversa | O [deck de proposta](../cliente/README.md) termina em três pedidos: data, ponto focal e acesso de leitura |
 | | 7 | 2 · O preparo | O que combinar antes do dia. Frisar que a avaliação de RHEL usa `sudo` para ler a configuração: "somente leitura" não é "sem privilégio", e o cliente precisa saber disso antes |
@@ -44,7 +44,7 @@ Os números vêm do catálogo e dos documentos. Atualize o deck quando eles muda
 | Slide | Número | Fonte |
 |---|---|---|
 | 3 | 47 controles; 12, 13, 6 e 16 por tecnologia; 9, 28 e 10 por pilar | [catalogo/INDICE.md](../../catalogo/INDICE.md) |
-| 4 | 20 de prioridade 1, 27 de prioridade 2, 0 de esforço alto | [catalogo/INDICE.md](../../catalogo/INDICE.md), pela matriz de [docs/metodologia.md](../../docs/metodologia.md) |
+| 4 | 20 de prioridade 1, 27 de prioridade 2, 0 de impacto ou esforço alto | [catalogo/INDICE.md](../../catalogo/INDICE.md), pela matriz de [docs/metodologia.md](../../docs/metodologia.md) |
 | 6 | Os três pedidos | Encerramento do [deck do cliente](../cliente/index.html) |
 | 7 | Uso de `sudo` e de `oc` nas avaliações | `become: true` em `automacao/playbooks/avaliar_rhel_jboss.yml` e o cabeçalho de `automacao/playbooks/avaliar_openshift.yml` |
 | 8 | 11 controles com playbook (8 e 3) e 36 sem; os dois comandos | [automacao/README.md](../../automacao/README.md) |

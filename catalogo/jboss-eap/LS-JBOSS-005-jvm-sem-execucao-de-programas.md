@@ -3,7 +3,8 @@ id: LS-JBOSS-005
 titulo: Impedir que a JVM do JBoss execute shell e outros programas do sistema
 tecnologia: jboss-eap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: JBoss EAP 7.x e 8.x sobre RHEL 8 (8.6 ou superior) e RHEL 9
 status: rascunho

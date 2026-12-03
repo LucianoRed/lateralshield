@@ -3,7 +3,8 @@ id: LS-AAP-015
 titulo: Exigir TLS verify-full nas conexões com o PostgreSQL
 tecnologia: aap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: Ansible Automation Platform 2.5 ou superior, instalação RPM e em contêiner
 status: rascunho

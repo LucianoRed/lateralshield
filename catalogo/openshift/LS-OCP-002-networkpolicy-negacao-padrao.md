@@ -3,8 +3,9 @@ id: LS-OCP-002
 titulo: Aplicar NetworkPolicy de negação padrão nos namespaces de aplicação
 tecnologia: openshift
 pilar: conter
-impacto: alto
-esforco: medio
+beneficio: alto
+impacto: medio
+esforco: baixo
 versoes: OpenShift 4.x com OVN-Kubernetes
 status: rascunho
 ---

@@ -703,10 +703,10 @@ function relatorio_xlsx(array $r): string
     }
     $resumo[] = ['Aviso', MC_AVISO];
 
-    $controles = [['Controle', 'Título', 'Tecnologia', 'Pilar', 'Impacto', 'Esforço', 'Prioridade', 'Situação no ambiente', 'Responsável', 'Prazo', 'Evidência e observações', 'Atualizado em (UTC)', 'Status no catálogo']];
+    $controles = [['Controle', 'Título', 'Tecnologia', 'Pilar', 'Benefício', 'Impacto de implantar', 'Esforço', 'Prioridade', 'Situação no ambiente', 'Responsável', 'Prazo', 'Evidência e observações', 'Atualizado em (UTC)', 'Status no catálogo']];
     foreach ($r['controles'] as $c) {
         $controles[] = [
-            $c['id'], $c['titulo'], $r['tecnologias'][$c['tecnologia']], $c['pilar'], $c['impacto'], $c['esforco'], (int) $c['prioridade'],
+            $c['id'], $c['titulo'], $r['tecnologias'][$c['tecnologia']], $c['pilar'], $c['nota_beneficio'], $c['impacto'], $c['esforco'], (int) $c['prioridade'],
             MC_ROTULOS[$c['item']['status']], $c['item']['responsavel'], data_br($c['item']['prazo']), $c['item']['nota'], $c['item']['atualizado_em'], $c['status'],
         ];
     }
@@ -745,7 +745,7 @@ function relatorio_xlsx(array $r): string
         ['nome' => 'Resumo', 'larguras' => [34, 90], 'linhas' => $resumo],
         ['nome' => 'Plano de ação', 'larguras' => [14, 60, 18, 11, 26, 12, 10, 60], 'linhas' => $plano, 'filtro' => true],
         ['nome' => 'Mitigação imediata', 'larguras' => [18, 7, 12, 60, 34, 20, 26, 12, 60, 20], 'linhas' => $mitigacao, 'filtro' => true],
-        ['nome' => 'Controles', 'larguras' => [14, 56, 30, 11, 10, 10, 11, 20, 26, 12, 60, 20, 16], 'linhas' => $controles, 'filtro' => true],
+        ['nome' => 'Controles', 'larguras' => [14, 56, 30, 11, 11, 20, 10, 11, 20, 26, 12, 60, 20, 16], 'linhas' => $controles, 'filtro' => true],
         ['nome' => 'Processos', 'larguras' => [5, 24, 56, 44, 14, 60, 26, 12, 20], 'linhas' => $processos, 'filtro' => true],
         ['nome' => 'Guia de crise', 'larguras' => [5, 28, 56, 50, 14, 60, 26, 12, 20], 'linhas' => $crise, 'filtro' => true],
     ]);

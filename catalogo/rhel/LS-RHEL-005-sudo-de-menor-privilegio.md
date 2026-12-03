@@ -3,7 +3,8 @@ id: LS-RHEL-005
 titulo: Aplicar sudo de menor privilégio
 tecnologia: rhel
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: RHEL 7, 8 e 9
 status: rascunho

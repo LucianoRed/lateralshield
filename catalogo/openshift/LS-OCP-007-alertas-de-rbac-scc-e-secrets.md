@@ -3,7 +3,8 @@ id: LS-OCP-007
 titulo: Alertar sobre mudanças em RBAC, SCC e Secrets
 tecnologia: openshift
 pilar: detectar
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: OpenShift 4.x
 status: rascunho

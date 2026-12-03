@@ -3,7 +3,8 @@ id: LS-JBOSS-002
 titulo: Limitar as conexões de saída do processo JBoss ao estritamente necessário
 tecnologia: jboss-eap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: JBoss EAP 5.x, 6.x, 7.x sobre RHEL 7, 8 e 9
 status: rascunho

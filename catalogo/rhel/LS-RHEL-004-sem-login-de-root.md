@@ -3,7 +3,8 @@ id: LS-RHEL-004
 titulo: Bloquear o login de root e usar contas nominais com sudo
 tecnologia: rhel
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: RHEL 7, 8 e 9
 status: rascunho

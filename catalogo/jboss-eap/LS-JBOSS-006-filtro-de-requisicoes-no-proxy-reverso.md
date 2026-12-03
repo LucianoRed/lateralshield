@@ -3,7 +3,8 @@ id: LS-JBOSS-006
 titulo: Bloquear no Apache httpd as requisições que alcançam falhas de aplicações sem correção
 tecnologia: jboss-eap
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: JBoss EAP 5.x, 6.x, 7.x e 8.x atrás de Apache httpd 2.4 (RHEL 8 e 9, ou Red Hat JBoss Core Services)
 status: rascunho

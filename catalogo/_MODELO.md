@@ -3,7 +3,8 @@ id: LS-XXX-000
 titulo: Título curto no imperativo
 tecnologia: openshift
 pilar: conter
-impacto: alto
+beneficio: alto
+impacto: baixo
 esforco: baixo
 versoes: versões às quais o controle se aplica
 status: rascunho

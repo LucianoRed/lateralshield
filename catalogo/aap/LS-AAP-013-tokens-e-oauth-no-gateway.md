@@ -3,7 +3,8 @@ id: LS-AAP-013
 titulo: Autenticar integrações com OAuth ou PAT do gateway
 tecnologia: aap
 pilar: prevenir
-impacto: alto
+beneficio: alto
+impacto: medio
 esforco: medio
 versoes: Ansible Automation Platform 2.5 ou superior
 status: rascunho
