@@ -14,8 +14,8 @@ O deck não traz preço, comparação com produtos nem posicionamento comercial,
 | 2 | O cenário | Um operador, um agente de IA, muitos alvos ao mesmo tempo. À esquerda a velocidade, à direita a escala. O ícone de informação de cada bloco abre a descrição do número e a fonte, para quando alguém perguntar. Fechar pela pergunta do último bloco: e depois de entrar, o que ele alcança? |
 | 3 | O problema | A resposta à pergunta, em três estágios. 1: o alvo principal está protegido e a tentativa direta na porta pública é bloqueada. 2: o invasor testa a porta pública dos alvos secundários; dois bloqueiam, um cede, e pela porta interna dele chega ao alvo principal por trás. 3: com contenção, as portas internas deixam de abrir para o vizinho, o alvo fica fora de alcance e a tentativa vira alerta |
 | 4 | O escudo | O slide de impacto, logo depois do problema. Dizer a frase do título e deixar a animação falar: os ataques chegam e param no escudo. Hardening proativo, nas soluções Red Hat que o cliente já usa, em dias, com o melhor retorno por hora de trabalho. Os quatro termos de baixo (proativo, rápido, melhor ROI, sem custo) são o resumo do resto da apresentação. O logotipo da Red Hat fica no centro do escudo |
-| 5 | Objetivos | Prevenir, conter e detectar, em 41 controles espalhados pelas quatro tecnologias: RHEL, OpenShift, JBoss EAP e Ansible Automation Platform. Conter é o que costuma estar abandonado: bom perímetro e rede interna plana |
-| 6 | Critério 80/20 | **O slide central.** Cada controle recebe uma nota de benefício e uma de esforço; benefício baixo com esforço médio ou alto nem entra no catálogo. No slide, "benefício" é o que a metodologia chama de impacto. Metade do catálogo é prioridade 1, e nada de esforço alto entra |
+| 5 | Objetivos | Prevenir, conter e detectar, em 47 controles espalhados pelas quatro tecnologias: RHEL, OpenShift, JBoss EAP e Ansible Automation Platform. Conter é o que costuma estar abandonado: bom perímetro e rede interna plana |
+| 6 | Critério 80/20 | **O slide central.** Cada controle recebe uma nota de benefício e uma de esforço; benefício baixo com esforço médio ou alto nem entra no catálogo. No slide, "benefício" é o que a metodologia chama de impacto. 20 dos 47 controles são prioridade 1, e nada de esforço alto entra |
 | 7 | Esforço baixo | Os quatro critérios práticos da metodologia: recurso nativo, 0 ou 1 reinício, observação antes do bloqueio, reversão em um comando |
 | 8 | Cada controle | Todo controle do catálogo diz qual é o problema, qual o benefício e o que é preciso para aplicar. Exemplo real: LS-RHEL-001, SSH só de origens administrativas. À direita, os comandos do firewalld e o arquivo do sshd, tirados da seção Implementação do controle: mostrar que é recurso nativo e que o primeiro passo é reversível com um reload. Fechar lembrando que cada um traz também avaliação, implementação, validação, reversão e o alerta que gera |
 | 9 | Isolamento do host | É o LS-RHEL-008: contenção do sistema operacional inteiro, não só do SSH, em três fases. Cada fase é uma política curta e só começa quando a anterior não traz surpresa. 1, observar: nada é bloqueado, e o inesperado vira registro, que é o mapa de quem fala com quem. 2, proteger a entrada: só as portas dos serviços ativos, e só das origens legítimas; primeiro em auditoria, depois bloqueando. 3, restringir a saída: o servidor só fala com redes e hosts mapeados. Frisar que a fase 1 não tem risco de quebra e que o isolamento se desfaz sem tocar nas outras regras do servidor |
@@ -52,7 +52,7 @@ Os números do cenário vêm de relatórios públicos, citados como fonte e não
 
 ## Cuidados com a mensagem
 
-- **80/20 é critério de entrada, não estatística.** Não prometa "80% do risco". O único número de resultado do trabalho é o do slide 12: na simulação do Mission Control, os 20 controles de prioridade 1 deixam 10 dos 21 caminhos do modelo de ameaça mitigados ou com alerta.
+- **80/20 é critério de entrada, não estatística.** Não prometa "80% do risco". O único número de resultado do trabalho é o do slide 12: na simulação do Mission Control, os 20 controles de prioridade 1 deixam 10 dos 26 caminhos do modelo de ameaça mitigados ou com alerta.
 - **Esse número é do modelo, não do ambiente.** O slide marca "simulação" e a nota repete. No trabalho real, o painel mostra a situação registrada na avaliação.
 - **O slide 14 fica.** O catálogo está em validação de laboratório, e é isso que justifica observar, homologar e testar a reversão antes da produção.
 
@@ -63,13 +63,13 @@ Os números vêm do catálogo e dos documentos. Atualize o deck quando eles muda
 | Slide | Número | Fonte |
 |---|---|---|
 | 2 | Números do cenário | Relatórios públicos: veja [Fontes do slide 2](#fontes-do-slide-2) |
-| 5 | 41 controles; 6, 25 e 10 por pilar; 12, 13, 5 e 11 por tecnologia | [catalogo/INDICE.md](../../catalogo/INDICE.md) |
-| 6 | 20 de prioridade 1, 20 de prioridade 2, 0 de esforço alto | impacto e esforço de cada controle, pela matriz de [docs/metodologia.md](../../docs/metodologia.md) |
+| 5 | 47 controles; 9, 28 e 10 por pilar; 12, 13, 6 e 16 por tecnologia | [catalogo/INDICE.md](../../catalogo/INDICE.md) |
+| 6 | 20 de prioridade 1, 27 de prioridade 2, 0 de esforço alto | impacto e esforço de cada controle, pela matriz de [docs/metodologia.md](../../docs/metodologia.md) |
 | 7 | Critérios de esforço baixo | [docs/metodologia.md](../../docs/metodologia.md) |
 | 8 | Exemplo LS-RHEL-001: problema, benefício, pré-requisitos, comandos e arquivo de configuração (IPs da faixa de documentação 192.0.2.0/24) | [catalogo/rhel/LS-RHEL-001](../../catalogo/rhel/LS-RHEL-001-ssh-somente-de-origens-administrativas.md), seções Problema, Benefício, Pré-requisitos e Implementação |
 | 9 | As três políticas (`observe`, `protect_in`, `restrict_out`), resumidas das políticas de exemplo do controle, com IPs das faixas de documentação, e os prefixos de registro `IR1-IN-NEW`, `IR1-OUT-NEW`, `IR2-IN-DENY` e `IR3-OUT-DENY`. **Não testado em laboratório** | [catalogo/rhel/LS-RHEL-008](../../catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md) |
 | 11 | 20 perguntas | [docs/avaliacao-de-processos.md](../../docs/avaliacao-de-processos.md) |
-| 12 | 10 de 21 caminhos | [Mission Control](../../mission-control/README.md), topologia de ataque, botão "Com a prioridade 1 aplicada" |
+| 12 | 10 de 26 caminhos | [Mission Control](../../mission-control/README.md), topologia de ataque, botão "Com a prioridade 1 aplicada" |
 
 - A imagem do slide 12 é uma captura da topologia de ataque do Mission Control em modo local, na simulação "Com a prioridade 1 aplicada", recortada nas faixas de JBoss EAP e OpenShift e embutida no HTML. Para refazer: abra `mission-control/web/index.html#topologia`, escolha a simulação, capture a tela e troque o `src` da imagem.
 - O diagrama do slide 3 é próprio deste deck e mostra o caminho pelo vizinho: alvos secundários com porta pública e porta interna, escudo verde para o que foi bloqueado e círculo vermelho para o que foi invadido. Essas marcas usam cores próprias, fora da conversão de cores do template. O [deck do projeto](../index.html) tem uma versão mais simples, em dois estágios.

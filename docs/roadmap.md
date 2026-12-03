@@ -11,7 +11,8 @@ O roadmap segue o escopo do projeto: OpenShift, RHEL, JBoss EAP e Ansible Automa
 - [x] Segunda leva do AAP (gateway, tokens, segredos em playbooks, TLS no PostgreSQL, assinatura no hub): 45 controles em `rascunho` no total.
 - [x] Validação automática do catálogo e geração do índice.
 - [x] Primeira automação Ansible: avaliação de RHEL/JBoss e OpenShift, aplicação do LS-JBOSS-002.
-- [ ] Validar em laboratório os 46 controles e promovê-los a `validado`, registrando versões testadas.
+- [x] Quarto pilar, Mitigar: lista de CVEs críticas da Red Hat gerada da API Red Hat Security Data, com acompanhamento no Mission Control.
+- [ ] Validar em laboratório os 47 controles e promovê-los a `validado`, registrando versões testadas.
 
 ## Fase 1 — Controles de prioridade 1
 
@@ -45,7 +46,6 @@ Controles candidatos, ainda não escritos. Os candidatos que já viraram control
 | Senhas de datasource fora do texto claro (vault / credential store) e usuário de banco com privilégio mínimo | Conter |
 | Isolamento do serviço com systemd (`NoNewPrivileges`, `ProtectSystem`, `PrivateTmp`, `ProtectHome`) | Conter |
 | Autenticação e criptografia do cluster JGroups | Conter |
-| Proxy reverso à frente do EAP legado com filtragem de requisições | Prevenir |
 
 ### Ansible Automation Platform
 
@@ -62,6 +62,7 @@ Controles candidatos, ainda não escritos. Os candidatos que já viraram control
 - Role que traduz a política de isolamento do LS-RHEL-008 em regras e a aplica com validação e rollback automático.
 - Empacotamento como coleção Ansible e exemplos de job templates para o AAP.
 - Execução periódica da avaliação para detectar regressão de configuração.
+- Avaliação somente leitura das CVEs da [mitigação imediata](mitigacao-imediata.md) nos servidores RHEL, com `dnf updateinfo`.
 
 ## Fase 3 — Expansão
 

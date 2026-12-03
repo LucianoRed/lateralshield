@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gera os arquivos derivados do Mission Control.
 
-A partir do catálogo e dos documentos, gera:
+A partir do catálogo, dos documentos e da lista de CVEs críticas, gera:
 
     mission-control/web/data.js                     dados exibidos pela página
     mission-control/openshift/mission-control.yaml  manifesto pronto para "oc apply"
@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import catalogo
+import cves_criticas
 
 RAIZ = Path(__file__).resolve().parent.parent
 MC = RAIZ / "mission-control"
@@ -268,6 +269,68 @@ def ler_ameacas(controles):
     return {"arquivo": arquivo, "caminhos": caminhos}
 
 
+# Nomes de produto como a Red Hat os publica -> forma curta mostrada na página.
+PRODUTOS_CURTOS = [
+    ("Red Hat Enterprise Linux", "RHEL"),
+    ("Red Hat OpenShift Container Platform", "OpenShift"),
+    ("Red Hat JBoss Enterprise Application Platform", "JBoss EAP"),
+    ("Red Hat Ansible Automation Platform", "AAP"),
+    ("Red Hat JBoss Core Services", "JBoss Core Services"),
+]
+
+
+def nome_curto_de_produto(produto):
+    for longo, curto in PRODUTOS_CURTOS:
+        if produto.startswith(longo):
+            return curto + produto[len(longo):]
+    return produto
+
+
+def ler_mitigacao():
+    """Pilar Mitigar: a lista gerada por scripts/cves_criticas.py e as orientações de docs/mitigacao-imediata.md."""
+    arquivo, pagina = "docs/cves-criticas.md", "docs/mitigacao-imediata.md"
+    if not (RAIZ / arquivo).exists():
+        falhar(f"{arquivo} não existe: rode python3 scripts/cves_criticas.py")
+    lista = cves_criticas.ler((RAIZ / arquivo).read_text(encoding="utf-8"), arquivo)
+    ids = {nome: tec for tec, nome in cves_criticas.NOMES.items()}
+
+    cves = []
+    for c in lista["cves"]:
+        grupos = {}
+        for p in c["produtos"]:
+            grupo = grupos.setdefault((p["tecnologia"], p["situacao"]), {
+                "tecnologia": ids[p["tecnologia"]], "situacao": p["situacao"], "produtos": [], "advisories": [],
+            })
+            grupo["produtos"].append(nome_curto_de_produto(p["produto"]))
+            grupo["advisories"] += [a for a in p["advisories"] if a not in grupo["advisories"]]
+        cves.append({
+            "id": c["id"], "nota": c["nota"], "publicada": c["publicada"], "descricao": c["descricao"],
+            "tecnologias": [ids[t] for t in c["tecnologias"]], "grupos": list(grupos.values()),
+        })
+
+    sec = secoes((RAIZ / pagina).read_text(encoding="utf-8"))
+    nomes = {nome: tec for tec, (nome, _) in catalogo.TECNOLOGIAS.items()}
+    nomes.update({curto: tec for tec, curto in NOMES_CURTOS.items()})
+    nomes["Ansible Automation Platform"] = "aap"
+    verificar = {}
+    for linha in linhas_de_tabela(sec.get("Como verificar em cada tecnologia", "")):
+        if len(linha) != 3 or linha[0] not in nomes:
+            falhar(f"{pagina}: linha inesperada na tabela de verificação por tecnologia: {linha}")
+        verificar[nomes[linha[0]]] = {"afetado": links_para_raiz(linha[1], pagina), "correcao": links_para_raiz(linha[2], pagina)}
+    if set(verificar) != set(catalogo.TECNOLOGIAS):
+        falhar(f"{pagina}: a tabela de verificação precisa ter uma linha para cada tecnologia")
+    for titulo in ("Como usar", "Quando não há correção"):
+        if not sec.get(titulo):
+            falhar(f"{pagina}: seção '{titulo}' ausente")
+    return {
+        "arquivo": arquivo, "pagina": pagina, "gerada": lista["gerada"],
+        "janela_dias": cves_criticas.JANELA_DIAS, "nota_minima": cves_criticas.NOTA_MINIMA,
+        "como_usar": links_para_raiz(sec["Como usar"], pagina),
+        "sem_correcao": links_para_raiz(sec["Quando não há correção"], pagina),
+        "verificar": verificar, "cves": cves,
+    }
+
+
 def gerar_dados():
     controles = ler_controles()
     dados = {
@@ -282,6 +345,7 @@ def gerar_dados():
         "processos": ler_processos(),
         "incidentes": ler_incidentes(),
         "crise": ler_crise(),
+        "mitigacao": ler_mitigacao(),
         "ameacas": ler_ameacas(controles),
     }
     corpo = json.dumps(dados, ensure_ascii=False, indent=1)

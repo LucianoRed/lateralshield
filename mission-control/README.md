@@ -8,10 +8,11 @@ Painel de avaliação do LateralShield: uma página única, com menu fixo à esq
 | **Topologia de ataque** | Desenho animado dos caminhos de movimentação lateral do [modelo de ameaça](../docs/modelo-de-ameaca.md): cada caminho aparece aberto, parcial ou mitigado conforme a situação dos seus controles |
 | **Controles** | Os controles do catálogo, com filtros por tecnologia, pilar, prioridade e situação. Cada um abre com o problema, o benefício e os comandos de avaliação, que são somente leitura |
 | **Matriz 80/20** | Impacto × esforço, com a cor de cada controle indicando a situação registrada |
+| **Mitigação imediata** | O quarto pilar: as [CVEs críticas da Red Hat](../docs/cves-criticas.md) dos últimos 60 dias que afetam as tecnologias do projeto, com os produtos afetados, os advisories, a situação no ambiente, o responsável e o prazo de cada uma. Ver [mitigação imediata](../docs/mitigacao-imediata.md) |
 | **Processos** | As perguntas de pessoas e processos, com resposta `sim`, `parcial` ou `não`. Sem nota e sem nível de maturidade |
-| **Plano de ação** | Itens do guia de crise marcados como `no plano de ação`, controles expostos ou em implantação e perguntas com resposta `não` ou `parcial`, com responsável, prazo e destaque para o que venceu |
+| **Plano de ação** | Itens do guia de crise marcados como `no plano de ação`, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação e perguntas com resposta `não` ou `parcial`, com responsável, prazo e destaque para o que venceu |
 | **Sala de crise** | O [guia de crise](../docs/guia-de-crise.md) como checklist marcável, com situação, responsável e registro por item, e o texto completo das [recomendações gerais para incidentes](../docs/recomendacoes-para-incidentes.md), sem sair da página |
-| **Relatório e dados** | Relatório em PDF e Excel, cópia dos dados em JSON e troca de senha |
+| **Relatório e dados** | Relatório em PDF e Excel, cópia de segurança em JSON (exportar e importar) e troca de senha |
 
 A situação registrada aqui é a do **ambiente avaliado**. Ela não muda o status do controle no catálogo, que continua `rascunho` até a validação em laboratório.
 
@@ -22,7 +23,7 @@ A visão geral mostra um índice de 0 a 100 e um nível de 1 a 5, para acompanha
 - O índice é a parcela dos controles aplicáveis que já está aplicada, com peso 3, 2 e 1 para as prioridades 1, 2 e 3 da matriz 80/20.
 - Controle `não avaliado`, `exposto` ou `em implantação` conta como não aplicado. Controle marcado como `não se aplica` sai da conta.
 - Os níveis começam em 0, 20, 40, 65 e 90 pontos: Inicial, Básico, Intermediário, Avançado e Consolidado. As faixas são uma convenção do painel, e não uma escala de mercado.
-- As perguntas de processo **não entram** no índice e continuam sem nota.
+- As perguntas de processo e as CVEs da mitigação imediata **não entram** no índice. As perguntas continuam sem nota.
 
 O índice mede a cobertura do catálogo no ambiente, a partir do que foi registrado. **Não é certificação nem garantia de segurança**, e não aparece no relatório em PDF e Excel.
 
@@ -129,11 +130,25 @@ oc exec -n lateralshield deploy/mission-control-mysql -- /bin/sh -c \
 
 | Formato | Conteúdo |
 |---|---|
-| PDF | Dados da avaliação, resumo por tecnologia, primeira verificação, plano de ação, controles por tecnologia e perguntas de processo |
-| Excel (`.xlsx`) | Planilhas `Resumo`, `Plano de ação`, `Controles`, `Processos` e `Guia de crise`, com filtro e cabeçalho fixo |
-| JSON | Cópia das respostas, para guardar ou levar a outra instalação. Importar substitui as respostas atuais |
+| PDF | Dados da avaliação, resumo por tecnologia, primeira verificação, plano de ação, mitigação imediata, controles por tecnologia e perguntas de processo |
+| Excel (`.xlsx`) | Planilhas `Resumo`, `Plano de ação`, `Mitigação imediata`, `Controles`, `Processos` e `Guia de crise`, com filtro e cabeçalho fixo |
+| JSON | Cópia de segurança completa do que foi registrado. Ver [Cópia de segurança](#cópia-de-segurança) |
 
 O relatório mostra onde o ambiente é mais frágil. **Guarde-o com acesso restrito** e não o versione com dados reais.
+
+## Cópia de segurança
+
+O botão **Exportar JSON**, em "Relatório e dados", baixa a cópia completa do que foi registrado: os dados da avaliação (organização, ambiente, responsável, início e observações) e, para cada controle, pergunta, item do guia de crise e CVE, a situação, o responsável, o prazo, as observações e a data e o autor da última alteração.
+
+O botão **Importar JSON** restaura uma cópia. Antes de gravar, a página mostra o que o arquivo contém e o que será apagado, e só continua depois do botão **Sobrescrever dados**:
+
+- importar **apaga tudo o que está registrado** e grava o conteúdo do arquivo. Não é uma mesclagem e não há como desfazer: o próprio aviso oferece baixar antes a cópia atual;
+- a data e o autor de cada registro voltam como estavam no arquivo;
+- o arquivo inteiro é validado antes de qualquer alteração. Se uma situação ou uma data for inválida, nada é gravado;
+- itens que não existem nesta versão do catálogo são ignorados, e o aviso informa quantos. Registros de CVEs que já saíram da lista são mantidos;
+- usuários e senhas **não** fazem parte do arquivo: a cópia restaura a avaliação, e não o acesso.
+
+A cópia vale entre os dois modos: um arquivo exportado no navegador, em modo local, pode ser importado no servidor, e o contrário. Ela contém a lista de lacunas do ambiente: guarde com o mesmo cuidado do relatório.
 
 ## Cuidados
 
@@ -147,7 +162,7 @@ Dois arquivos são **gerados** e não devem ser editados à mão:
 
 | Arquivo | Gerado a partir de |
 |---|---|
-| `web/data.js` | `catalogo/`, `docs/avaliacao-de-processos.md`, `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, a tabela de logs de `docs/metodologia.md` e a tabela de caminhos de `docs/modelo-de-ameaca.md` |
+| `web/data.js` | `catalogo/`, `docs/avaliacao-de-processos.md`, `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, `docs/cves-criticas.md`, `docs/mitigacao-imediata.md`, a tabela de logs de `docs/metodologia.md` e a tabela de caminhos de `docs/modelo-de-ameaca.md` |
 | `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/` |
 
 ```bash
@@ -155,7 +170,7 @@ python3 scripts/mission_control.py           # regenera os dois
 python3 scripts/mission_control.py --check   # falha se estiverem desatualizados (usado no CI)
 ```
 
-Rode o script sempre que um controle, uma pergunta ou um arquivo de `web/` mudar. Para levar a mudança a uma instalação, veja [Atualizar uma instalação](#atualizar-uma-instalação).
+Rode o script sempre que um controle, uma pergunta, a lista de CVEs críticas ou um arquivo de `web/` mudar. A lista de CVEs é regenerada antes, por `python3 scripts/cves_criticas.py`, que consulta a API pública da Red Hat; a página avisa quando a lista instalada tem mais de dez dias. Para levar a mudança a uma instalação, veja [Atualizar uma instalação](#atualizar-uma-instalação).
 
 | Arquivo | Papel |
 |---|---|
@@ -177,5 +192,7 @@ Testado em contêineres locais, com a imagem `ubi9/php-82` e um MySQL 8.0, simul
 O nível de proteção, os gráficos, a topologia e a sala de crise foram conferidos no Chrome, em modo local; a gravação dos itens do guia e a planilha foram testadas com o servidor PHP local e SQLite. Não foram conferidos em Firefox nem em Safari.
 
 A situação `no plano de ação` do guia de crise (página, PDF e planilha), o aviso de alteração não salva e a tela de servidor indisponível foram conferidos no Chrome, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, parando a aplicação durante uma gravação. Nesse mesmo arranjo, as respostas continuaram no banco depois de recriar o contêiner da aplicação.
+
+A seção de mitigação imediata, o plano de ação e os relatórios com CVEs, e a cópia de segurança (exportar, aviso de sobrescrita, restauração com data e autor, recusa de arquivos inválidos) foram conferidos no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, e também em modo local. A lista de CVEs foi gerada com uma consulta real à API da Red Hat.
 
 **O manifesto ainda não foi aplicado em um cluster OpenShift.** Rota, NetworkPolicies, volume persistente e a leitura dos ConfigMaps pelo pod dependem de teste em laboratório.

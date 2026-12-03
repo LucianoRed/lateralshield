@@ -19,6 +19,8 @@ const MC_ROTULOS = [
     'em-andamento' => 'Em andamento',
     'no-plano' => 'No plano de ação',
     'feito' => 'Feito',
+    'mitigado' => 'Mitigado',
+    'corrigido' => 'Corrigido',
 ];
 const MC_CORES = [
     'exposto' => [0.70, 0, 0],
@@ -26,6 +28,8 @@ const MC_CORES = [
     'em-implantacao' => [0.11, 0.37, 0.66],
     'parcial' => [0.60, 0.42, 0],
     'no-plano' => [0.60, 0.42, 0],
+    'mitigado' => [0.60, 0.42, 0],
+    'corrigido' => [0.10, 0.48, 0.46],
     'aplicado' => [0.10, 0.48, 0.46],
     'sim' => [0.10, 0.48, 0.46],
 ];
@@ -58,6 +62,7 @@ function montar_relatorio(array $dados, array $estado): array
         'controles' => [],
         'processos' => [],
         'crise' => [],
+        'mitigacao' => ['gerada' => $dados['mitigacao']['gerada'] ?? '', 'cves' => []],
         'plano' => [],
         'logs' => [],
         'contagem' => ['controle' => [], 'processo' => [], 'tecnologia' => []],
@@ -111,8 +116,35 @@ function montar_relatorio(array $dados, array $estado): array
             }
         }
     }
-    // O que saiu da sala de crise abre o plano: é o que ficou em aberto de um incidente.
-    $r['plano'] = array_merge($daCrise, $r['plano']);
+
+    // Pilar Mitigar: CVEs da janela e CVEs com registro que já saíram dela ou da lista.
+    $limite = gmdate('Y-m-d', time() - 86400 * (int) ($dados['mitigacao']['janela_dias'] ?? 60));
+    $cves = [];
+    foreach ($dados['mitigacao']['cves'] ?? [] as $v) {
+        if ($v['publicada'] >= $limite || isset($itens[$v['id']])) {
+            $cves[$v['id']] = $v;
+        }
+    }
+    foreach (array_keys($itens) as $id) {
+        if (!isset($cves[$id]) && preg_match('/^CVE-\d{4}-\d{4,7}$/', (string) $id)) {
+            $cves[$id] = ['id' => (string) $id, 'nota' => null, 'publicada' => '', 'descricao' => 'CVE fora da lista atual', 'tecnologias' => []];
+        }
+    }
+    $dasCves = [];
+    foreach ($cves as $v) {
+        $v['item'] = ($itens[$v['id']] ?? []) + ['status' => 'nao-avaliado'] + $vazio;
+        $r['mitigacao']['cves'][] = $v;
+        if (in_array($v['item']['status'], ['exposto', 'mitigado'], true)) {
+            $dasCves[] = [
+                'id' => $v['id'], 'descricao' => $v['descricao'], 'status' => $v['item']['status'], 'prioridade' => '',
+                'responsavel' => $v['item']['responsavel'], 'prazo' => $v['item']['prazo'], 'nota' => $v['item']['nota'],
+                'vencido' => $v['item']['prazo'] !== '' && $v['item']['prazo'] < $hoje,
+            ];
+        }
+    }
+
+    // O que saiu da sala de crise abre o plano: é o que ficou em aberto de um incidente. Depois, as CVEs críticas.
+    $r['plano'] = array_merge($daCrise, $dasCves, $r['plano']);
 
     foreach ($dados['logs'] as $log) {
         $c = $r['controles'][$log['id']] ?? null;
@@ -459,7 +491,7 @@ function relatorio_pdf(array $r): string
     if (!$r['plano']) {
         $pdf->paragrafo('Nenhuma lacuna registrada até o momento.', 9, false, $cinza);
     } else {
-        $pdf->paragrafo('Itens do guia de crise levados ao plano, controles expostos ou em implantação, por prioridade 80/20, e perguntas de processo com resposta "não" ou "parcial".', 8.5, false, $cinza);
+        $pdf->paragrafo('Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade 80/20, e perguntas de processo com resposta "não" ou "parcial".', 8.5, false, $cinza);
         $pdf->espaco(4);
         $pdf->tabela(
             [62, 213.28, 70, 26, 90, 54],
@@ -472,6 +504,28 @@ function relatorio_pdf(array $r): string
                 $p['responsavel'] !== '' ? $p['responsavel'] : ['t' => 'sem responsável', 'cor' => [0.70, 0, 0]],
                 celula_prazo($p['prazo'], $p['vencido']),
             ], $r['plano'])
+        );
+    }
+
+    // Mitigação imediata
+    $pdf->titulo('Mitigação imediata');
+    $pdf->paragrafo('CVEs críticas da Red Hat que afetam as tecnologias do projeto, da lista gerada em ' . data_br($r['mitigacao']['gerada']) . '. A lista é uma fotografia dessa data, e o resultado não entra no nível de proteção.', 8.5, false, $cinza);
+    $pdf->espaco(4);
+    if (!$r['mitigacao']['cves']) {
+        $pdf->paragrafo('Nenhuma CVE na lista.', 9, false, $cinza);
+    } else {
+        $pdf->tabela(
+            [84, 26, 52, 163.28, 62, 78, 50],
+            ['CVE', 'Nota', 'Publicada', 'Descrição', 'Situação', 'Responsável', 'Prazo'],
+            array_map(fn ($v) => [
+                ['t' => $v['id'], 'negrito' => true],
+                $v['nota'] === null ? '' : number_format((float) $v['nota'], 1, ',', ''),
+                data_br($v['publicada']),
+                com_nota($v['descricao'], $v['item']['nota']),
+                celula_status($v['item']['status']),
+                $v['item']['responsavel'],
+                celula_prazo($v['item']['prazo']),
+            ], $r['mitigacao']['cves'])
         );
     }
 
@@ -673,6 +727,15 @@ function relatorio_xlsx(array $r): string
         ];
     }
 
+    $mitigacao = [['CVE', 'Nota', 'Publicada', 'Descrição', 'Tecnologias', 'Situação no ambiente', 'Responsável', 'Prazo', 'Evidência e observações', 'Atualizado em (UTC)']];
+    foreach ($r['mitigacao']['cves'] as $v) {
+        $mitigacao[] = [
+            $v['id'], $v['nota'] === null ? '' : number_format((float) $v['nota'], 1, ',', ''), data_br($v['publicada']), $v['descricao'],
+            implode(', ', array_map(fn ($t) => $r['tecnologias'][$t] ?? $t, $v['tecnologias'])),
+            MC_ROTULOS[$v['item']['status']], $v['item']['responsavel'], data_br($v['item']['prazo']), $v['item']['nota'], $v['item']['atualizado_em'],
+        ];
+    }
+
     $plano = [['Item', 'Lacuna', 'Situação', 'Prioridade', 'Responsável', 'Prazo', 'Vencido', 'Evidência e observações']];
     foreach ($r['plano'] as $p) {
         $plano[] = [$p['id'], $p['descricao'], MC_ROTULOS[$p['status']], $p['prioridade'], $p['responsavel'], data_br($p['prazo']), $p['vencido'] ? 'sim' : '', $p['nota']];
@@ -681,6 +744,7 @@ function relatorio_xlsx(array $r): string
     return gerar_xlsx([
         ['nome' => 'Resumo', 'larguras' => [34, 90], 'linhas' => $resumo],
         ['nome' => 'Plano de ação', 'larguras' => [14, 60, 18, 11, 26, 12, 10, 60], 'linhas' => $plano, 'filtro' => true],
+        ['nome' => 'Mitigação imediata', 'larguras' => [18, 7, 12, 60, 34, 20, 26, 12, 60, 20], 'linhas' => $mitigacao, 'filtro' => true],
         ['nome' => 'Controles', 'larguras' => [14, 56, 30, 11, 10, 10, 11, 20, 26, 12, 60, 20, 16], 'linhas' => $controles, 'filtro' => true],
         ['nome' => 'Processos', 'larguras' => [5, 24, 56, 44, 14, 60, 26, 12, 20], 'linhas' => $processos, 'filtro' => true],
         ['nome' => 'Guia de crise', 'larguras' => [5, 28, 56, 50, 14, 60, 26, 12, 20], 'linhas' => $crise, 'filtro' => true],

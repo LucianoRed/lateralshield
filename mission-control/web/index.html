@@ -66,8 +66,8 @@
   .pill{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;border-radius:999px;padding:3px 9px;border:1px solid var(--g300);white-space:nowrap;vertical-align:middle;color:#6E6E6E;background:#F5F5F5}
   .pill.exposto,.pill.nao,.pill.late{color:var(--rh-red-dark);background:var(--red-bg);border-color:var(--red-bd)}
   .pill.em-implantacao,.pill.em-andamento,.pill.conter{color:var(--blue);background:var(--blue-bg);border-color:var(--blue-bd)}
-  .pill.aplicado,.pill.sim,.pill.feito,.pill.detectar{color:var(--teal);background:var(--teal-bg);border-color:var(--teal-bd)}
-  .pill.parcial,.pill.no-plano,.pill.prevenir{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-bd)}
+  .pill.aplicado,.pill.corrigido,.pill.sim,.pill.feito,.pill.detectar{color:var(--teal);background:var(--teal-bg);border-color:var(--teal-bd)}
+  .pill.parcial,.pill.mitigado,.pill.no-plano,.pill.prevenir{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-bd)}
   .pill.p1{color:#fff;background:var(--ink);border-color:var(--ink)}
   .pill.nao-se-aplica{border-style:dashed}
 
@@ -104,8 +104,8 @@
   .it{background:#fff;border:1px solid var(--g300);border-left:4px solid var(--g300);border-radius:10px;margin-top:6px}
   .it.exposto,.it.nao{border-left-color:var(--rh-red)}
   .it.em-implantacao,.it.em-andamento{border-left-color:var(--blue)}
-  .it.aplicado,.it.sim,.it.feito{border-left-color:var(--teal)}
-  .it.parcial,.it.no-plano{border-left-color:#D9A100}
+  .it.aplicado,.it.corrigido,.it.sim,.it.feito{border-left-color:var(--teal)}
+  .it.parcial,.it.mitigado,.it.no-plano{border-left-color:#D9A100}
   .it .hd{display:grid;grid-template-columns:108px 1fr 168px 20px;gap:12px;align-items:center;padding:9px 14px;cursor:pointer}
   .it .hd .id{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:12.5px;white-space:nowrap}
   .it .hd .ti{font-size:13.5px;font-weight:500}
@@ -117,8 +117,8 @@
   select.st{font:inherit;font-size:12.5px;font-weight:700;border:1.5px solid var(--g300);border-radius:999px;padding:5px 10px;background:#fff;color:var(--g700);cursor:pointer;width:100%}
   select.st.exposto,select.st.nao{color:var(--rh-red-dark);background:var(--red-bg);border-color:var(--red-bd)}
   select.st.em-implantacao,select.st.em-andamento{color:var(--blue);background:var(--blue-bg);border-color:var(--blue-bd)}
-  select.st.aplicado,select.st.sim,select.st.feito{color:var(--teal);background:var(--teal-bg);border-color:var(--teal-bd)}
-  select.st.parcial,select.st.no-plano{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-bd)}
+  select.st.aplicado,select.st.corrigido,select.st.sim,select.st.feito{color:var(--teal);background:var(--teal-bg);border-color:var(--teal-bd)}
+  select.st.parcial,select.st.mitigado,select.st.no-plano{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-bd)}
   .it .bd{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:24px;padding:6px 16px 18px;border-top:1px solid #ECECEC}
   .it .bd h4{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--g400);margin:14px 0 5px}
   .it .bd p,.it .bd li{font-size:13.5px;color:#2b2b2b}
@@ -128,6 +128,7 @@
   .prosa p{margin-bottom:8px}
   .prosa li{margin-bottom:4px}
   .it.rec .hd{grid-template-columns:minmax(0,1fr) auto 20px}
+  .it.cve .hd{grid-template-columns:132px 1fr 168px 20px}
   .it.rec .bd{grid-template-columns:minmax(0,1fr)}
   .dobra{padding:12px 20px}
   .dobra summary{cursor:pointer;font-weight:700;font-size:14px}
@@ -147,10 +148,10 @@
   .sbar{display:flex;gap:2px;height:10px;min-width:120px}
   .sbar i{display:block;flex:0 0 0;min-width:5px;border-radius:5px;position:relative;background:var(--c-trilha)}
   .sbar i::before{content:'';position:absolute;left:0;right:0;top:-9px;bottom:-9px}
-  .sbar .aplicado,.sbar .sim,.sbar .feito,.sw.aplicado,.sw.sim,.sw.feito{background:var(--c-aplicado)}
+  .sbar .aplicado,.sbar .corrigido,.sbar .sim,.sbar .feito,.sw.aplicado,.sw.corrigido,.sw.sim,.sw.feito{background:var(--c-aplicado)}
   .sbar .em-implantacao,.sbar .em-andamento,.sw.em-implantacao,.sw.em-andamento{background:var(--c-impl)}
   .sbar .exposto,.sbar .nao,.sw.exposto,.sw.nao{background:var(--c-exposto)}
-  .sbar .parcial,.sbar .no-plano,.sw.parcial,.sw.no-plano{background:var(--c-parcial)}
+  .sbar .parcial,.sbar .mitigado,.sbar .no-plano,.sw.parcial,.sw.mitigado,.sw.no-plano{background:var(--c-parcial)}
   .sbar .nao-se-aplica,.sw.nao-se-aplica{background:repeating-linear-gradient(135deg,#BDBDBD 0 3px,#E4E4E4 3px 6px)}
   .sw.nao-avaliado,.sw.sem-resposta,.sw.pendente{background:var(--c-trilha)}
   .crow{display:grid;grid-template-columns:var(--lb,104px) 1fr 122px;gap:12px;align-items:center;padding:7px 0;font-size:13px}
@@ -192,7 +193,7 @@
   .marco .n{text-align:right;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
   .meter{height:6px;border-radius:3px;background:var(--c-fundo);margin-top:5px;overflow:hidden}
   .meter i{display:block;height:100%;border-radius:3px;background:var(--c-aplicado)}
-  .rings{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+  .rings{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
   .rings svg{width:96px;display:block;margin:0 auto 6px}
   .rings b{display:block;font-size:13.5px}
   .rnum{font-family:'Red Hat Display',sans-serif;font-weight:900;font-size:17px;fill:var(--ink)}
@@ -256,6 +257,13 @@
   .pw label{display:block;margin-top:14px}
   .pw .err{color:var(--rh-red-dark);font-size:13px;font-weight:700;min-height:20px;margin-top:12px}
   .pw .btns{margin-top:8px;justify-content:flex-end}
+  .pw.imp .btns{margin-top:16px;align-items:center}
+  .pw.imp{max-width:560px}
+  .pw.imp table{width:100%;border-collapse:collapse;margin:12px 0 4px;font-size:13px}
+  .pw.imp th{text-align:left;font-weight:700;color:var(--g700);padding:5px 10px 5px 0;vertical-align:top;white-space:nowrap}
+  .pw.imp td{padding:5px 0;vertical-align:top}
+  .pw.imp .apaga{background:var(--red-bg);border:1px solid var(--red-bd);color:var(--rh-red-dark);border-radius:10px;padding:10px 14px;font-size:13.5px;margin:10px 0 0}
+  .btn.perigo{background:var(--rh-red-dark);border-color:var(--rh-red-dark);color:#fff}
 
   #impressao{display:none}
   @media (max-width:1000px){
@@ -268,7 +276,7 @@
     .it.rec .hd{grid-template-columns:minmax(0,1fr) auto 16px}
     .gauge{max-width:230px;margin:0 auto}
     .tpr .r{text-align:left}
-    .it .hd{grid-template-columns:1fr 150px 16px}
+    .it .hd,.it.cve .hd{grid-template-columns:1fr 150px 16px}
     .it .hd .id{grid-column:1/-1}
     .it .bd{grid-template-columns:1fr}
     .mx{grid-template-columns:70px repeat(3,minmax(150px,1fr));overflow-x:auto}
@@ -306,6 +314,7 @@
   <section class="sec" id="s-topologia"></section>
   <section class="sec" id="s-controles"></section>
   <section class="sec" id="s-prioridades"></section>
+  <section class="sec" id="s-mitigacao"></section>
   <section class="sec" id="s-processos"></section>
   <section class="sec" id="s-plano"></section>
   <section class="sec" id="s-incidentes"></section>
@@ -328,6 +337,8 @@
   </form>
 </div>
 
+<div class="veu" id="veu-imp"><div class="pw imp" id="imp" role="alertdialog" aria-modal="true" aria-labelledby="imp-t"></div></div>
+
 <div class="naosalvo" id="naosalvo" role="alert"></div>
 <div id="tip" role="tooltip"></div>
 <div id="impressao"></div>
@@ -341,16 +352,18 @@
   const ROT = {
     'nao-avaliado': 'Não avaliado', 'exposto': 'Exposto', 'em-implantacao': 'Em implantação', 'aplicado': 'Aplicado',
     'nao-se-aplica': 'Não se aplica', 'sem-resposta': 'Sem resposta', 'sim': 'Sim', 'parcial': 'Parcial', 'nao': 'Não',
-    'pendente': 'Pendente', 'em-andamento': 'Em andamento', 'no-plano': 'No plano de ação', 'feito': 'Feito'
+    'pendente': 'Pendente', 'em-andamento': 'Em andamento', 'no-plano': 'No plano de ação', 'feito': 'Feito',
+    'mitigado': 'Mitigado', 'corrigido': 'Corrigido'
   };
   const SITUACOES = {
     controle: ['nao-avaliado', 'exposto', 'em-implantacao', 'aplicado', 'nao-se-aplica'],
     processo: ['sem-resposta', 'sim', 'parcial', 'nao'],
-    crise: ['pendente', 'em-andamento', 'no-plano', 'feito', 'nao-se-aplica']
+    crise: ['pendente', 'em-andamento', 'no-plano', 'feito', 'nao-se-aplica'],
+    cve: ['nao-avaliado', 'exposto', 'mitigado', 'corrigido', 'nao-se-aplica']
   };
-  const LACUNA = ['exposto', 'em-implantacao', 'nao', 'parcial', 'no-plano'];
+  const LACUNA = ['exposto', 'em-implantacao', 'mitigado', 'nao', 'parcial', 'no-plano'];
   const SECOES = [
-    ['visao', 'Visão geral'], ['topologia', 'Topologia de ataque'], ['controles', 'Controles'], ['prioridades', 'Matriz 80/20'], ['processos', 'Processos'],
+    ['visao', 'Visão geral'], ['topologia', 'Topologia de ataque'], ['controles', 'Controles'], ['prioridades', 'Matriz 80/20'], ['mitigacao', 'Mitigação imediata'], ['processos', 'Processos'],
     ['plano', 'Plano de ação'], ['incidentes', 'Sala de crise'], ['relatorio', 'Relatório e dados']
   ];
   const CHAVE = 'lateralshield-mission-control-v1';
@@ -372,6 +385,11 @@
   D.incidentes.itens.forEach(r => { REC[r.id] = r; REC_ANCORA[r.ancora] = r; TIPO[r.id] = 'rec'; });
   const TEC = {};
   D.tecnologias.forEach(t => { TEC[t.id] = t; });
+  // Pilar Mitigar: CVEs críticas da lista gerada. Uma CVE com registro continua valendo depois de sair da lista.
+  const MIT = D.mitigacao || { cves: [], gerada: '', janela_dias: 60, nota_minima: 9.5, verificar: {}, como_usar: '', sem_correcao: '' };
+  const CVE = {}, RE_CVE = /^CVE-\d{4}-\d{4,7}$/, FORMATO = 'lateralshield-mission-control';
+  MIT.cves.forEach(v => { CVE[v.id] = v; TIPO[v.id] = 'cve'; });
+  function adotarCves() { Object.keys(E.itens).forEach(id => { if (!TIPO[id] && RE_CVE.test(id)) TIPO[id] = 'cve'; }); }
 
   // ---------------------------------------------------------------- utilitários
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -379,6 +397,11 @@
   const dataBR = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
   const pill = (classe, texto) => '<span class="pill ' + classe + '">' + esc(texto) + '</span>';
   const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const notaBR = n => Number(n).toFixed(1).replace('.', ',');
+  const diasDesde = iso => Math.floor((Date.parse(hoje()) - Date.parse(iso)) / 864e5);
+  const naJanela = id => !!CVE[id] && diasDesde(CVE[id].publicada) <= MIT.janela_dias;
+  const cvesDaJanela = () => MIT.cves.filter(v => naJanela(v.id)).map(v => v.id);
+  const cvesAntigas = () => Object.keys(E.itens).filter(id => TIPO[id] === 'cve' && !naJanela(id)).sort().reverse();
 
   function item(id) {
     const padrao = { status: SITUACOES[TIPO[id]][0], responsavel: '', prazo: '', nota: '', atualizado_em: '', atualizado_por: '' };
@@ -394,6 +417,7 @@
     const rec = /^docs\/recomendacoes-para-incidentes\.md(?:#(.+))?$/.exec(url);
     if (rec) { const r = rec[1] && REC_ANCORA[rec[1]]; return { href: '#incidentes' + (r ? '/' + r.id : '') }; }
     if (/^docs\/guia-de-crise\.md/.test(url)) return { href: '#incidentes' };
+    if (/^docs\/(cves-criticas|mitigacao-imediata)\.md/.test(url)) return { href: '#mitigacao' };
     if (url === 'catalogo/INDICE.md') return { href: '#controles' };
     if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return null;
     return { href: BASE + url, externo: true };
@@ -542,14 +566,17 @@
     // O que saiu da sala de crise abre o plano: é o que ficou em aberto de um incidente.
     const daCrise = Object.values(CRISE).filter(k => item(k.id).status === 'no-plano')
       .map(k => ({ id: k.id, rotulo: 'Crise ' + k.n, href: '#incidentes/' + k.id, descricao: k.verificacao.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, ''), prioridade: '', it: item(k.id) }));
-    return daCrise.concat(lista);
+    // Depois, as CVEs críticas expostas ou apenas mitigadas, inclusive as que já saíram da janela.
+    const dasCves = Object.keys(TIPO).filter(id => TIPO[id] === 'cve' && LACUNA.includes(item(id).status)).sort().reverse()
+      .map(id => ({ id: id, rotulo: id, href: '#mitigacao/' + id, descricao: CVE[id] ? CVE[id].descricao : 'CVE fora da lista atual', prioridade: '', it: item(id) }));
+    return daCrise.concat(dasCves, lista);
   }
 
   // ---------------------------------------------------------------- menu e rodapé
   function menu() {
     const c = contar(), n = lacunas().length;
     const lacunasProcesso = (c.processo.nao || 0) + (c.processo.parcial || 0);
-    const numeros = { controles: [c.controle.exposto || 0, true], processos: [lacunasProcesso, true], plano: [n, false] };
+    const numeros = { controles: [c.controle.exposto || 0, true], mitigacao: [contarCrise(cvesDaJanela()).exposto || 0, true], processos: [lacunasProcesso, true], plano: [n, false] };
     const atual = (location.hash.slice(1).split('/')[0]) || 'visao';
     $('#nav').innerHTML = SECOES.map(([id, nome]) => {
       const num = numeros[id];
@@ -589,6 +616,7 @@
   const textoQuando = it => it.atualizado_em
     ? 'Atualizado em ' + dataBR(it.atualizado_em) + ' ' + it.atualizado_em.slice(11, 16) + ' UTC' + (it.atualizado_por ? ' por ' + it.atualizado_por : '')
     : 'Ainda sem registro';
+  const classeLinha = (id, it) => 'it ' + it.status + (TIPO[id] === 'cve' ? ' cve' : '') + (abertos.has(id) ? ' open' : '');
   function linha(id) {
     const aberto = abertos.has(id);
     if (TIPO[id] === 'rec') {
@@ -611,6 +639,24 @@
           + esc(TEC[c.tecnologia].nome) + ' · ' + esc(c.versoes) + ' · impacto ' + c.impacto + ', esforço ' + c.esforco + ' · no catálogo: ' + c.status + '</p>'
           + '</div>' + formulario(id, it, 'Evidência e observações') + '</div>';
       }
+    } else if (TIPO[id] === 'cve') {
+      const v = CVE[id];
+      titulo = '<span class="id">' + id + '</span><span class="ti">' + (v ? esc(v.descricao) + pill('p1', notaBR(v.nota)) + v.tecnologias.map(t => pill('', TEC[t].curto)).join('') : 'CVE fora da lista atual') + resumoDono(it) + '</span>';
+      if (aberto) {
+        corpo = '<div class="bd"><div>';
+        if (v) {
+          corpo += '<h4>Produtos afetados</h4><div class="tw"><table class="t"><tr><th>Tecnologia</th><th>Situação</th><th>Produtos</th><th>Advisories</th></tr>'
+            + v.grupos.map(g => '<tr><td class="nw">' + esc(TEC[g.tecnologia].curto) + '</td><td>' + esc(g.situacao) + '</td><td>' + esc(g.produtos.join(', ')) + '</td><td>'
+              + (g.advisories.map(a => link('https://access.redhat.com/errata/' + a, a)).join(', ') || '&mdash;') + '</td></tr>').join('') + '</table></div>'
+            + '<h4>Como verificar · somente leitura</h4>' + md(v.tecnologias.map(t => '- **' + TEC[t].curto + ':** ' + MIT.verificar[t].afetado.replace(/CVE-AAAA-NNNNN/g, id)).join('\n'))
+            + '<h4>Como a correção chega</h4>' + md(v.tecnologias.map(t => '- **' + TEC[t].curto + ':** ' + MIT.verificar[t].correcao.replace(/CVE-AAAA-NNNNN/g, id)).join('\n'));
+        } else {
+          corpo += '<p>Esta CVE não está na lista atual: saiu da janela de ' + MIT.janela_dias + ' dias ou deixou de atender ao critério. O registro foi mantido.</p>';
+        }
+        corpo += '<p class="muted">' + link('https://access.redhat.com/security/cve/' + id, 'Página da CVE no portal da Red Hat') + ' · a referência completa, com a medida de contorno quando existe'
+          + (v ? '<br>Publicada em ' + dataBR(v.publicada) + ' · nota CVSS v3 da Red Hat ' + notaBR(v.nota) : '') + '</p>'
+          + '</div>' + formulario(id, it, 'Evidência e observações', 'Onde foi verificado, versão corrigida aplicada ou medida de contorno em vigor') + '</div>';
+      }
     } else if (TIPO[id] === 'crise') {
       const k = CRISE[id];
       titulo = '<span class="id">Item ' + k.n + '</span><span class="ti">' + emLinha(k.verificacao) + resumoDono(it) + '</span>';
@@ -631,7 +677,7 @@
           + '</div>' + formulario(id, it, 'Evidência e o que falta') + '</div>';
       }
     }
-    return '<div class="it ' + it.status + (aberto ? ' open' : '') + '" data-id="' + id + '"><div class="hd">' + titulo + seletor(id, it) + '<span class="chev">&#9662;</span></div>' + corpo + '</div>';
+    return '<div class="' + classeLinha(id, it) + '" data-id="' + id + '"><div class="hd">' + titulo + seletor(id, it) + '<span class="chev">&#9662;</span></div>' + corpo + '</div>';
   }
   function redesenharLinha(id) {
     document.querySelectorAll('.it[data-id="' + id + '"]').forEach(el => { el.outerHTML = linha(id); });
@@ -640,7 +686,7 @@
   function atualizarLinha(id) {
     const it = item(id);
     document.querySelectorAll('.it[data-id="' + id + '"]').forEach(el => {
-      el.className = 'it ' + it.status + (abertos.has(id) ? ' open' : '');
+      el.className = classeLinha(id, it);
       const sel = $('select.st', el), dono = $('.dono', el), quando = $('.quando', el);
       if (sel) sel.className = 'st ' + it.status;
       if (dono) dono.innerHTML = textoDono(it);
@@ -749,6 +795,10 @@
     if (modo === 'local') h += '<div class="aviso"><b>Modo local.</b> As respostas ficam só neste navegador. Para guardar em banco de dados e gerar o relatório em PDF e Excel, instale o Mission Control no OpenShift (veja <a href="#relatorio">Relatório e dados</a>).</div>';
     if (armazenamento === 'sqlite-temporario') h += '<div class="aviso"><b>Armazenamento temporário.</b> As respostas estão em um arquivo temporário do servidor e se perdem quando o contêiner reinicia. Aponte a aplicação para um MySQL (<code>MC_DB_HOST</code>) ou para um arquivo em volume (<code>MC_SQLITE</code>), e exporte o JSON antes de reiniciar.</div>';
 
+    const cv = contarCrise(cvesDaJanela());
+    if (cv.exposto || cv['nao-avaliado']) h += '<div class="aviso"><b>Mitigação imediata.</b> ' + [[cv.exposto, 'exposta', 'expostas'], [cv['nao-avaliado'], 'ainda sem avaliação', 'ainda sem avaliação']].filter(x => x[0]).map(x => x[0] + ' ' + (x[0] === 1 ? x[1] : x[2])).join(' e ')
+      + ', entre as ' + cvesDaJanela().length + ' CVEs críticas da Red Hat dos últimos ' + MIT.janela_dias + ' dias. <a href="#mitigacao">Ver a lista</a>.</div>';
+
     h += '<div class="hero"><div class="card mark"><h3>Nível de proteção</h3><div class="nv"><div>' + medidor(nv)
       + '<div class="nvn">' + nv.nome + '<small>Nível ' + (nv.n + 1) + ' de ' + NIVEIS.length + '</small></div>'
       + '<div class="degraus">' + NIVEIS.map((x, i) => '<i' + (i <= nv.n ? ' class="on"' : '') + ' data-tip="Nível ' + (i + 1) + ' · ' + x[1] + ': a partir de ' + x[0] + ' pontos"></i>').join('') + '</div></div><div>';
@@ -778,11 +828,13 @@
       + '<div class="kpi"><div class="l">Lacunas de processo</div><div class="v amber">' + ((cp.nao || 0) + (cp.parcial || 0)) + '</div><div class="s">' + (cp['sem-resposta'] || 0) + ' perguntas sem resposta</div></div>'
       + '</div>';
 
-    h += '<div class="grid g2"><div class="card"><h3>Aplicados por pilar</h3><p class="sub">Controles aplicados entre os que se aplicam ao ambiente.</p><div class="rings">'
+    h += '<div class="grid g2"><div class="card"><h3>Aplicados por pilar</h3><p class="sub">Controles aplicados entre os que se aplicam ao ambiente. Em Mitigar, CVEs da lista já corrigidas.</p><div class="rings">'
       + ['prevenir', 'conter', 'detectar'].map(p => {
         const ids = D.controles.filter(x => x.pilar === p && real(x.id) !== 'nao-se-aplica'), n = ids.filter(x => real(x.id) === 'aplicado').length;
         return '<div>' + anel(n, ids.length) + '<b>' + maiuscula(p) + '</b><span class="muted">' + n + ' de ' + ids.length + ' aplicados</span></div>';
-      }).join('') + '</div></div>';
+      }).join('')
+      + '<div><a href="#mitigacao" style="text-decoration:none;color:inherit">' + anel(cv.corrigido || 0, cvesDaJanela().length - (cv['nao-se-aplica'] || 0)) + '<b>Mitigar</b><span class="muted">' + (cv.corrigido || 0) + ' de ' + (cvesDaJanela().length - (cv['nao-se-aplica'] || 0)) + ' corrigidas</span></a></div>'
+      + '</div></div>';
     h += '<div class="card"><h3>Caminhos de ataque</h3><p class="sub"><b>' + ce.mitigado + ' de ' + (cam.length - ce.fora) + '</b> caminhos de movimentação lateral do modelo de ameaça estão mitigados ou geram alerta.</p>'
       + barra(partesCaminho(ce), 'Caminhos de ataque') + legendaCaminhos(ce)
       + '<p style="margin-top:16px"><a class="btn pri" href="#topologia">Ver a topologia de ataque</a></p></div></div>';
@@ -838,34 +890,35 @@
   // Os caminhos e os controles de cada um vêm do modelo de ameaça (D.ameacas). Aqui fica só o desenho:
   // cada linha da tabela é ligada, por um dos seus controles, a uma aresta (bloqueio) ou a um sinal em um nó (detecção).
   const TOPO = {
-    w: 1160, h: 938, alt: 36,
-    zonas: [['JBoss EAP', 16, 198], ['OpenShift', 212, 498], ['RHEL', 512, 746], ['Ansible Automation Platform', 760, 922]],
+    w: 1160, h: 990, alt: 36,
+    zonas: [['JBoss EAP', 16, 250], ['OpenShift', 264, 550], ['RHEL', 564, 798], ['Ansible Automation Platform', 812, 974]],
     // nó: [x do centro, y do centro, largura, rótulo, 'e' quando é ponto de entrada]
     nos: {
-      jboss: [290, 110, 190, 'JBoss EAP legado', 'e'],
-      pod: [290, 358, 190, 'Pod de aplicação', 'e'],
-      conta: [290, 462, 190, 'Conta do OpenShift', 'e'],
-      rhel: [290, 632, 190, 'Servidor RHEL', 'e'],
-      automacao: [290, 828, 190, 'Conta ou chave do AAP', 'e'],
+      jboss: [290, 136, 190, 'JBoss EAP legado', 'e'],
+      pod: [290, 410, 190, 'Pod de aplicação', 'e'],
+      conta: [290, 514, 190, 'Conta do OpenShift', 'e'],
+      rhel: [290, 684, 190, 'Servidor RHEL', 'e'],
+      automacao: [290, 880, 190, 'Conta ou chave do AAP', 'e'],
       consoles: [660, 58, 230, 'Consoles de outros JBoss'],
       rede: [660, 110, 230, 'Rede interna além do banco'],
       comandos: [660, 162, 230, 'Shell e ferramentas do host'],
-      mcs: [660, 254, 230, 'Machine Config Server'],
-      pods: [660, 306, 230, 'Outros pods e namespaces'],
-      no: [660, 358, 230, 'Nó do OpenShift'],
-      secrets: [660, 410, 230, 'Secrets e API do cluster'],
-      plano: [660, 462, 230, 'Plano de controle'],
-      ssh: [660, 554, 230, 'Outros servidores por SSH'],
-      root: [660, 606, 230, 'Root no servidor'],
-      processos: [660, 658, 230, 'Outros processos do host'],
-      redes: [660, 710, 230, 'Outras portas e redes'],
-      gerenciados: [660, 802, 230, 'Servidores gerenciados'],
-      aap: [660, 854, 230, 'Ansible Automation Platform'],
-      credenciais: [1040, 828, 200, 'Credenciais guardadas'],
-      ambientes: [1040, 888, 200, 'Todos os ambientes']
+      falhas: [660, 214, 230, 'Falhas de aplicações vizinhas'],
+      mcs: [660, 306, 230, 'Machine Config Server'],
+      pods: [660, 358, 230, 'Outros pods e namespaces'],
+      no: [660, 410, 230, 'Nó do OpenShift'],
+      secrets: [660, 462, 230, 'Secrets e API do cluster'],
+      plano: [660, 514, 230, 'Plano de controle'],
+      ssh: [660, 606, 230, 'Outros servidores por SSH'],
+      root: [660, 658, 230, 'Root no servidor'],
+      processos: [660, 710, 230, 'Outros processos do host'],
+      redes: [660, 762, 230, 'Outras portas e redes'],
+      gerenciados: [660, 854, 230, 'Servidores gerenciados'],
+      aap: [660, 906, 230, 'Ansible Automation Platform'],
+      credenciais: [1040, 880, 200, 'Credenciais guardadas'],
+      ambientes: [1040, 940, 200, 'Todos os ambientes']
     },
     arestas: {
-      'LS-JBOSS-001': ['jboss', 'consoles'], 'LS-JBOSS-002': ['jboss', 'rede'], 'LS-JBOSS-005': ['jboss', 'comandos'], 'LS-OCP-001': ['jboss', 'mcs'],
+      'LS-JBOSS-001': ['jboss', 'consoles'], 'LS-JBOSS-002': ['jboss', 'rede'], 'LS-JBOSS-005': ['jboss', 'comandos'], 'LS-JBOSS-006': ['jboss', 'falhas'], 'LS-OCP-001': ['jboss', 'mcs'],
       'LS-OCP-002': ['pod', 'pods'], 'LS-OCP-008': ['pod', 'no'], 'LS-OCP-010': ['pod', 'secrets'], 'LS-OCP-004': ['conta', 'plano'],
       'LS-RHEL-001': ['rhel', 'ssh'], 'LS-RHEL-004': ['rhel', 'root'], 'LS-RHEL-006': ['rhel', 'processos'], 'LS-RHEL-008': ['rhel', 'redes'],
       'LS-AAP-001': ['automacao', 'gerenciados'], 'LS-AAP-002': ['automacao', 'aap'], 'LS-AAP-004': ['aap', 'credenciais'], 'LS-AAP-009': ['aap', 'ambientes'],
@@ -1090,6 +1143,36 @@
     $('#s-prioridades').innerHTML = h;
   }
 
+  // ---------------------------------------------------------------- mitigação imediata
+  const ORDEM_CVE = ['corrigido', 'mitigado', 'exposto', 'nao-avaliado', 'nao-se-aplica'];
+  function resumoMitigacao() {
+    const el = $('#mt-resumo');
+    if (!el) return;
+    const ids = cvesDaJanela(), x = contarCrise(ids);
+    el.innerHTML = '<div class="tpr"><div><span class="big">' + (x.corrigido || 0) + ' de ' + (ids.length - (x['nao-se-aplica'] || 0)) + '</span><span class="s">CVEs corrigidas</span></div><div>'
+      + (ids.length ? barra(ORDEM_CVE.map(s => [s, x[s] || 0, ROT[s]]), 'CVEs críticas') + legenda(ORDEM_CVE.map(s => [s, ROT[s], x[s] || 0])) : '') + '</div>'
+      + '<div class="r"><span class="big">' + (x.exposto || 0) + '</span><span class="s">' + ((x.exposto || 0) === 1 ? 'exposta' : 'expostas') + '</span></div></div>';
+  }
+  function mitigacao() {
+    const dias = MIT.gerada ? diasDesde(MIT.gerada) : 0, ids = cvesDaJanela(), antigas = cvesAntigas();
+    let h = cabecalho('Quarto pilar · Mitigar', 'Mitigação <em>imediata</em>', 'CVEs da Red Hat com nota CVSS ' + notaBR(MIT.nota_minima) + ' ou mais, publicadas nos últimos ' + MIT.janela_dias + ' dias, que afetam as tecnologias do projeto. Para cada uma: o ambiente é afetado? Há correção? Registre a situação, quem responde por ela e até quando.');
+    const fonte = 'Lista gerada em <b>' + dataBR(MIT.gerada) + '</b> a partir da API de segurança da Red Hat. É uma fotografia dessa data, e a página de cada CVE no portal da Red Hat é a referência que vale.';
+    h += dias > 10
+      ? '<div class="aviso"><b>A lista tem ' + dias + ' dias.</b> A Red Hat publica e revisa CVEs todos os dias: atualize a instalação do Mission Control para receber a lista nova. ' + fonte + '</div>'
+      : '<p class="muted" style="margin-bottom:16px">' + fonte + '</p>';
+    h += '<div class="card" style="margin-bottom:16px" id="mt-resumo"></div>';
+    h += '<details class="card dobra"><summary>Como tratar cada CVE</summary><div class="prosa">' + md(MIT.como_usar) + '</div></details>';
+    h += '<details class="card dobra" style="margin-top:10px"><summary>Quando não há correção</summary><div class="prosa">' + md(MIT.sem_correcao) + '</div></details>';
+    h += '<h3 class="grp">Na janela de ' + MIT.janela_dias + ' dias<small>' + ids.length + (ids.length === 1 ? ' CVE' : ' CVEs') + '</small></h3>'
+      + (ids.length ? ids.map(linha).join('') : '<p class="muted">Nenhuma CVE atende aos critérios na data da lista.</p>');
+    if (antigas.length) {
+      h += '<h3 class="grp">Fora da janela, com registro<small>' + antigas.length + '</small></h3><div class="grpsub">CVEs que saíram da janela ou da lista. O registro continua aqui, e as que não foram corrigidas seguem no plano de ação.</div>' + antigas.map(linha).join('');
+    }
+    h += '<p class="muted" style="margin-top:16px">O resultado deste pilar não entra no nível de proteção, que mede só os controles do catálogo. A situação registrada é a informada pela equipe, e não o resultado de uma varredura do ambiente.</p>';
+    $('#s-mitigacao').innerHTML = h;
+    resumoMitigacao();
+  }
+
   function processos() {
     let h = cabecalho('Pessoas e processos', 'Avaliação básica <em>de processos</em>', 'Quem sustenta os controles? São ' + Object.keys(PERGUNTA).length + ' perguntas para uma conversa com as equipes, com três respostas: sim, parcial ou não. "Sim" exige evidência: um nome, um documento, uma data.');
     h += '<div class="aviso">Não há nota nem nível de maturidade, e as respostas não são somadas. O resultado é uma lista curta de lacunas, cada uma com responsável e prazo. ' + link(D.processos.arquivo, 'Como conduzir a avaliação') + '.</div>';
@@ -1101,9 +1184,9 @@
 
   function plano() {
     const gaps = lacunas();
-    let h = cabecalho('Resultado', 'Plano <em>de ação</em>', 'Itens do guia de crise levados ao plano, controles expostos ou em implantação, por prioridade, e perguntas de processo com resposta "não" ou "parcial". Cada linha precisa de um responsável e de um prazo.');
+    let h = cabecalho('Resultado', 'Plano <em>de ação</em>', 'Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade, e perguntas de processo com resposta "não" ou "parcial". Cada linha precisa de um responsável e de um prazo.');
     if (!gaps.length) {
-      h += '<div class="card"><p class="sub" style="margin:0">Nenhuma lacuna registrada até o momento. Marque um controle como exposto, responda "não" ou "parcial" a uma pergunta ou marque um item do guia de crise como "no plano de ação" para que ele apareça aqui.</p></div>';
+      h += '<div class="card"><p class="sub" style="margin:0">Nenhuma lacuna registrada até o momento. Marque um controle ou uma CVE como exposto, responda "não" ou "parcial" a uma pergunta ou marque um item do guia de crise como "no plano de ação" para que ele apareça aqui.</p></div>';
     } else {
       h += '<div class="tw"><table class="t"><tr><th>Item</th><th>Lacuna</th><th>Situação</th><th>Pri.</th><th>Responsável</th><th>Prazo</th></tr>'
         + gaps.map(g => '<tr><td class="id"><a href="' + g.href + '">' + esc(g.rotulo) + '</a></td><td>' + esc(g.descricao) + (g.it.nota ? '<div class="muted">' + esc(g.it.nota) + '</div>' : '') + '</td><td class="nw">' + pill(g.it.status, ROT[g.it.status]) + '</td><td class="n">' + g.prioridade + '</td><td>' + (g.it.responsavel ? esc(g.it.responsavel) : pill('late', 'sem responsável')) + '</td><td class="nw"><span class="due' + (vencido(g.it) ? ' late' : '') + '">' + (dataBR(g.it.prazo) || '&mdash;') + (vencido(g.it) ? ' · vencido' : '') + '</span></td></tr>').join('')
@@ -1186,7 +1269,7 @@
     } else {
       h += '<p class="sub">No modo local, o PDF sai pela impressão do navegador ("Salvar como PDF") e a planilha em CSV. PDF e Excel prontos para baixar exigem a instalação em servidor.</p><div class="btns"><button type="button" class="btn pri" data-acao="imprimir">Imprimir ou salvar em PDF</button><button type="button" class="btn pri" data-acao="csv">Baixar planilha (.csv)</button></div>';
     }
-    h += '</div><div class="card"><h3>Cópia dos dados</h3><p class="sub">O arquivo JSON leva a avaliação de um lugar para outro: de um navegador para o servidor, ou de um ambiente para outro. Importar <b>substitui</b> as respostas atuais.</p><div class="btns">'
+    h += '</div><div class="card"><h3>Cópia de segurança</h3><p class="sub">O arquivo JSON é a cópia completa do que foi registrado: os dados da avaliação e a situação, o responsável, o prazo, as observações e a data de cada controle, pergunta, item do guia de crise e CVE. Serve de backup e para levar a avaliação de um lugar para outro. Importar <b>sobrescreve todos os dados atuais</b>, depois de uma confirmação. Usuários e senhas não fazem parte do arquivo.</p><div class="btns">'
       + (modo === 'servidor' ? '<a class="btn" href="' + API + 'exportar.json">Exportar JSON</a>' : '<button type="button" class="btn" data-acao="exportar">Exportar JSON</button>')
       + '<button type="button" class="btn" data-acao="importar">Importar JSON</button>'
       + (modo === 'local' ? '<button type="button" class="btn" data-acao="apagar">Apagar os dados deste navegador</button>' : '')
@@ -1199,7 +1282,7 @@
     $('#s-relatorio').innerHTML = h;
   }
 
-  const DESENHAR = { visao: visao, topologia: topologia, controles: controles, prioridades: prioridades, processos: processos, plano: plano, incidentes: incidentes, relatorio: relatorio };
+  const DESENHAR = { visao: visao, topologia: topologia, controles: controles, prioridades: prioridades, mitigacao: mitigacao, processos: processos, plano: plano, incidentes: incidentes, relatorio: relatorio };
 
   function navegar() {
     const partes = location.hash.slice(1).split('/');
@@ -1240,6 +1323,12 @@
         return [x.id, esc(x.titulo) + (it.nota ? '<br><i>' + esc(it.nota) + '</i>' : ''), maiuscula(x.pilar), x.prioridade, st(x.id), esc(it.responsavel), dataBR(it.prazo)];
       }));
     });
+    const cves = cvesDaJanela().concat(cvesAntigas());
+    h += '<h2>Mitigação imediata</h2><p>CVEs críticas da Red Hat que afetam as tecnologias do projeto, da lista gerada em ' + dataBR(MIT.gerada) + '. O resultado não entra no nível de proteção.</p>'
+      + (cves.length ? tabela(['CVE', 'Nota', 'Publicada', 'Descrição', 'Situação', 'Responsável', 'Prazo'], cves.map(id => {
+        const v = CVE[id], it = item(id);
+        return [id, v ? notaBR(v.nota) : '', v ? dataBR(v.publicada) : '', esc(v ? v.descricao : 'CVE fora da lista atual') + (it.nota ? '<br><i>' + esc(it.nota) + '</i>' : ''), st(id), esc(it.responsavel), dataBR(it.prazo)];
+      })) : '<p>Nenhuma CVE na lista.</p>');
     h += '<h2>Avaliação básica de processos</h2>' + tabela(['#', 'Pergunta', 'Resposta', 'Evidência e observações', 'Responsável', 'Prazo'], Object.values(PERGUNTA).map(p => {
       const it = item(p.id);
       return [p.n, esc(p.pergunta), st(p.id), esc(it.nota), esc(it.responsavel), dataBR(it.prazo)];
@@ -1260,27 +1349,76 @@
     const cel = v => { let s = String(v == null ? '' : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const linhas = [['Tipo', 'Item', 'Descrição', 'Tecnologia ou bloco', 'Pilar', 'Prioridade', 'Situação', 'Responsável', 'Prazo', 'Evidência e observações', 'Atualizado em (UTC)']];
     D.controles.forEach(c => { const it = item(c.id); linhas.push(['Controle', c.id, c.titulo, TEC[c.tecnologia].nome, c.pilar, c.prioridade, ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
+    cvesDaJanela().concat(cvesAntigas()).forEach(id => { const v = CVE[id], it = item(id); linhas.push(['CVE', id, v ? v.descricao : 'CVE fora da lista atual', v ? v.tecnologias.map(t => TEC[t].nome).join(', ') : '', 'mitigar', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
     D.processos.blocos.forEach(b => b.perguntas.forEach(p => { const it = item(p.id); linhas.push(['Processo', 'Pergunta ' + p.n, p.pergunta, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); }));
     D.crise.secoes.forEach(b => b.itens.forEach(k => { const it = item(k.id); linhas.push(['Crise', 'Item ' + k.n, k.verificacao, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); }));
     baixar('lateralshield-avaliacao-' + hoje() + '.csv', 'text/csv;charset=utf-8', '﻿' + linhas.map(l => l.map(cel).join(';')).join('\r\n') + '\r\n');
   }
+  // ---------------------------------------------------------------- cópia de segurança
+  const CAMPOS_ITEM = ['status', 'responsavel', 'prazo', 'nota', 'atualizado_em', 'atualizado_por'];
+  let importacao = null;
+  const exportacao = () => JSON.stringify({ formato: FORMATO, versao: 1, exportado_em: agoraUTC(), meta: E.meta, itens: E.itens }, null, 1);
+  const tipoDe = id => TIPO[id] || (RE_CVE.test(id) ? 'cve' : null);
+  // Só o que esta versão reconhece entra: item conhecido, com situação válida e campos de texto.
+  function itensValidos(itens) {
+    const validos = {};
+    Object.keys(itens).forEach(id => {
+      const x = itens[id], tipo = tipoDe(id);
+      if (!tipo || tipo === 'rec' || !x || typeof x !== 'object' || !SITUACOES[tipo].includes(x.status)) return;
+      validos[id] = {};
+      CAMPOS_ITEM.forEach(c => { validos[id][c] = typeof x[c] === 'string' ? x[c] : ''; });
+    });
+    return validos;
+  }
+  const identificacao = m => [m.organizacao, m.ambiente].filter(x => typeof x === 'string' && x).join(' · ');
   async function importar(arquivo) {
     let j;
     try { j = JSON.parse(await arquivo.text()); } catch (e) { alert('O arquivo não é um JSON válido.'); return; }
-    if (!j || typeof j.itens !== 'object') { alert('O arquivo não parece uma exportação do Mission Control.'); return; }
-    if (!confirm('Importar substitui todas as respostas atuais. Continuar?')) return;
+    if (!j || j.formato !== FORMATO || !j.itens || typeof j.itens !== 'object' || Array.isArray(j.itens)) { alert('O arquivo não é uma exportação do Mission Control.'); return; }
+    const meta = {};
+    Object.keys(j.meta && typeof j.meta === 'object' ? j.meta : {}).forEach(k => { if (typeof j.meta[k] === 'string') meta[k] = j.meta[k]; });
+    const itens = itensValidos(j.itens), n = Object.keys(itens).length, ignorados = Object.keys(j.itens).length - n, atuais = Object.keys(E.itens).length;
+    const de = tipo => Object.keys(itens).filter(id => tipoDe(id) === tipo).length;
+    const tr = (a, b) => '<tr><th>' + a + '</th><td>' + b + '</td></tr>';
+    importacao = { meta: meta, itens: itens };
+    $('#imp').innerHTML = '<h2 id="imp-t">Sobrescrever dados?</h2>'
+      + '<p>Importar <b>apaga tudo o que está registrado agora</b> e grava no lugar o conteúdo do arquivo. Não há como desfazer.</p><table>'
+      + tr('Arquivo', esc(arquivo.name))
+      + tr('Exportado em', typeof j.exportado_em === 'string' && dataBR(j.exportado_em) ? dataBR(j.exportado_em) + ' ' + esc(j.exportado_em.slice(11, 16)) + ' UTC' : 'não informado')
+      + tr('Avaliação', esc(identificacao(meta)) || 'sem identificação')
+      + tr('Conteúdo', n + (n === 1 ? ' registro: ' : ' registros: ') + de('controle') + ' de controles, ' + de('processo') + ' de perguntas, ' + de('crise') + ' do guia de crise e ' + de('cve') + ' de CVEs'
+        + (ignorados ? '<br>' + ignorados + (ignorados === 1 ? ' item ignorado' : ' itens ignorados') + ', por não existir nesta versão ou estar fora do formato' : ''))
+      + '</table><div class="apaga"><b>Será apagado:</b> ' + atuais + (atuais === 1 ? ' registro' : ' registros') + (identificacao(E.meta) ? ' de ' + esc(identificacao(E.meta)) : '') + ' e os dados da avaliação atual.</div>'
+      + '<div class="btns"><button type="button" class="btn" data-acao="imp-cancelar">Cancelar</button>'
+      + (modo === 'servidor' ? '<a class="btn" href="' + API + 'exportar.json">Baixar antes a cópia atual</a>' : '<button type="button" class="btn" data-acao="exportar">Baixar antes a cópia atual</button>')
+      + '<button type="button" class="btn perigo" data-acao="imp-confirmar">Sobrescrever dados</button></div>';
+    $('#veu-imp').classList.add('on');
+    $('#imp [data-acao="imp-cancelar"]').focus();
+  }
+  function fecharImportacao() {
+    importacao = null;
+    $('#veu-imp').classList.remove('on');
+  }
+  async function confirmarImportacao() {
+    const imp = importacao;
+    if (!imp) return;
+    fecharImportacao();
     if (modo === 'servidor') {
-      try {
-        const r = await api('POST', 'importar', { meta: j.meta || {}, itens: j.itens });
-        const e = await api('GET', 'estado');
-        E.meta = e.meta || {}; E.itens = e.itens || {};
-        marcar(true, r.importados + ' itens importados' + (r.ignorados ? ', ' + r.ignorados + ' ignorados' : ''));
-      } catch (e) { alert('Não foi possível importar: ' + e.message); return; }
+      let r;
+      try { r = await api('POST', 'importar', { formato: FORMATO, meta: imp.meta, itens: imp.itens }); }
+      catch (e) { alert('Não foi possível importar: ' + e.message + ' Nada foi alterado.'); return; }
+      // O que estava para ser reenviado pertencia aos dados antigos.
+      pendentes.clear(); avisoPendentes();
+      try { const e = await api('GET', 'estado'); E.meta = e.meta || {}; E.itens = e.itens || {}; }
+      catch (e) { location.reload(); return; }
+      marcar(true, r.importados + (r.importados === 1 ? ' registro restaurado' : ' registros restaurados') + (r.ignorados ? ', ' + r.ignorados + ' ignorados' : ''));
     } else {
-      E.meta = j.meta || {}; E.itens = {};
-      Object.keys(j.itens).forEach(id => { if (TIPO[id] && SITUACOES[TIPO[id]].includes(j.itens[id].status)) E.itens[id] = j.itens[id]; });
-      marcar(gravarLocal(), Object.keys(E.itens).length + ' itens importados');
+      E.meta = imp.meta; E.itens = imp.itens;
+      const n = Object.keys(E.itens).length;
+      marcar(gravarLocal(), n + (n === 1 ? ' registro restaurado' : ' registros restaurados'));
     }
+    abertos.clear();
+    adotarCves();
     navegar();
   }
 
@@ -1339,7 +1477,9 @@
       const a = acao.dataset.acao;
       if (a === 'imprimir') imprimir();
       if (a === 'csv') csv();
-      if (a === 'exportar') baixar('lateralshield-avaliacao-' + hoje() + '.json', 'application/json', JSON.stringify({ formato: 'lateralshield-mission-control', versao: 1, exportado_em: agoraUTC(), meta: E.meta, itens: E.itens }, null, 1));
+      if (a === 'exportar') baixar('lateralshield-avaliacao-' + hoje() + '.json', 'application/json', exportacao());
+      if (a === 'imp-cancelar') fecharImportacao();
+      if (a === 'imp-confirmar') confirmarImportacao();
       if (a === 'importar') $('#arquivo').click();
       if (a === 'senha') abrirSenha(false);
       if (a === 'imprimir-crise') imprimirCrise();
@@ -1372,6 +1512,7 @@
         atualizarLinha(id);
         if ($('#s-topologia').classList.contains('on')) desenharTopologia();
         if (TIPO[id] === 'crise') resumoCrise();
+        if (TIPO[id] === 'cve') resumoMitigacao();
       });
     }
   });
@@ -1379,6 +1520,7 @@
     if (ev.target.id === 'q') { F.q = ev.target.value; listaControles(); }
   });
   document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && importacao) { fecharImportacao(); return; }
     const cam = ev.target.closest && ev.target.closest('g[data-caminho]');
     if (cam && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); selecionarCaminho(+cam.dataset.caminho, true); }
   });
@@ -1432,6 +1574,7 @@
       } catch (e) { indisponivel('Não foi possível falar com o servidor.'); return; }
     }
     if (modo === 'local') carregarLocal();
+    adotarCves();
     rodape();
     navegar();
   }

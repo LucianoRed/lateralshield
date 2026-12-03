@@ -2,17 +2,20 @@
 
 O LateralShield parte de uma premissa: **assuma o comprometimento**. Algum componente do ambiente será invadido em algum momento. A pergunta útil deixa de ser "como impedir toda invasão?" e passa a ser "o que o invasor consegue alcançar a partir daqui, e em quanto tempo eu percebo?".
 
-## Os três pilares
+## Os quatro pilares
 
-Todo controle do catálogo pertence a um pilar principal.
+Todo controle do catálogo pertence a um dos três primeiros pilares. O quarto, Mitigar, não tem controles: o conteúdo dele é uma lista viva de falhas críticas.
 
 | Pilar | Pergunta que responde | Exemplos |
 |---|---|---|
 | **Prevenir** | Como reduzo a chance do comprometimento inicial? | Fechar consoles de gerenciamento, remover componentes não usados, exigir autenticação |
 | **Conter** | Se este componente for invadido, o que ele consegue alcançar? | Filtro de saída por processo, NetworkPolicy, restrição de SSH entre servidores, credenciais com escopo mínimo |
 | **Detectar** | Em quanto tempo eu percebo? | Log de conexões bloqueadas, auditoria de execução de processos, acessos fora do padrão a portas internas |
+| **Mitigar** | Qual falha crítica recém-publicada ainda está aberta neste ambiente? | Corrigir ou contornar as [CVEs críticas da Red Hat](cves-criticas.md) dos últimos 60 dias |
 
 Conter é o pilar que dá nome ao projeto e o que costuma estar mais abandonado: ambientes com bom perímetro e rede interna plana.
+
+Prevenir, conter e detectar tratam da configuração do ambiente, que muda devagar. Mitigar trata do que muda toda semana: as falhas com nota CVSS igual ou superior a 9,5 que a Red Hat publicou nos últimos 60 dias e que afetam as tecnologias do projeto. A [mitigação imediata](mitigacao-imediata.md) explica o critério, como tratar cada CVE e o que fazer quando não há correção. O resultado não entra na prioridade 80/20 nem no nível de proteção, que continuam medindo só os controles.
 
 Um bom controle de contenção quase sempre gera detecção de graça. Uma regra que bloqueia a saída do JBoss para a rede interna também registra a tentativa — e um servidor de aplicação tentando abrir SSH para o vizinho é um sinal de altíssima qualidade.
 
@@ -81,11 +84,11 @@ Ela não é um controle e não mede maturidade. O resultado é uma lista curta d
 
 ## Ciclo de adoção
 
-1. **Avaliar** — rodar as avaliações do catálogo e registrar a exposição atual, começando pela existência de syslog central. Fazer também a [avaliação básica de processos](avaliacao-de-processos.md).
+1. **Avaliar** — rodar as avaliações do catálogo e registrar a exposição atual, começando pela existência de syslog central. Fazer também a [avaliação básica de processos](avaliacao-de-processos.md) e conferir a lista da [mitigação imediata](mitigacao-imediata.md), que não espera o restante do ciclo.
 2. **Priorizar** — ordenar por prioridade 80/20 e pelo que o [modelo de ameaça](modelo-de-ameaca.md) indica como caminho mais provável.
 3. **Observar** — aplicar em modo de auditoria quando o controle permitir, e coletar o comportamento legítimo.
 4. **Aplicar** — bloquear, em homologação e depois em produção, com a reversão testada.
-5. **Verificar** — repetir a avaliação periodicamente; configuração de segurança se degrada com o tempo.
+5. **Verificar** — repetir a avaliação periodicamente; configuração de segurança se degrada com o tempo. A lista da mitigação imediata é revista a cada atualização, e não a cada ciclo.
 
 ## Relação com outros referenciais
 

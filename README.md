@@ -6,11 +6,11 @@
 
 **Segurança pragmática para tecnologias Red Hat.**
 
-**Prevenir. Conter. Detectar.**
+**Prevenir. Conter. Detectar. Mitigar.**
 
 *Assuma o comprometimento. Contenha o impacto.*
 
-O LateralShield é um projeto open source que reúne tecnologias, métodos, processos, recomendações e automações simples de implementar para prevenir ataques, conter movimentações laterais e detectar atividades suspeitas em ambientes baseados em soluções Red Hat.
+O LateralShield é um projeto open source que reúne tecnologias, métodos, processos, recomendações e automações simples de implementar para prevenir ataques, conter movimentações laterais, detectar atividades suspeitas e mitigar de imediato as falhas críticas recém-publicadas em ambientes baseados em soluções Red Hat.
 
 Inspirado no princípio 80/20, busca identificar medidas de alto impacto e baixa complexidade, capazes de melhorar significativamente a postura de segurança sem exigir grandes projetos ou investimentos.
 
@@ -89,7 +89,7 @@ Outras tecnologias Red Hat podem entrar no escopo conforme a relevância dos ris
 
 1. **Foco Red Hat** — problemas reais de segurança em ambientes que utilizam tecnologias Red Hat.
 2. **Segurança 80/20** — o maior benefício de segurança com o menor esforço e complexidade possíveis.
-3. **Prevenir, Conter e Detectar** — todo controle pertence a um desses três pilares.
+3. **Prevenir, Conter, Detectar e Mitigar** — todo controle pertence a um dos três primeiros pilares. O quarto trata das falhas críticas recém-publicadas, com uma lista viva em vez de controles.
 4. **Simplicidade operacional** — funcionalidades nativas, configurações existentes e procedimentos reproduzíveis.
 5. **Segurança na implementação** — todo controle documenta pré-requisitos, impactos, validação e reversão.
 6. **Independência comercial** — sem conteúdo de vendas, posicionamento comercial ou geração de oportunidades.
@@ -101,11 +101,12 @@ Outras tecnologias Red Hat podem entrar no escopo conforme a relevância dos ris
 1. Leia a [metodologia](docs/metodologia.md) e o [modelo de ameaça](docs/modelo-de-ameaca.md).
 2. **Verifique primeiro se os logs saem dos servidores** para um syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md), [LS-OCP-003](catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md), [LS-JBOSS-004](catalogo/jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md)). Sem isso, os alertas dos demais controles não chegam a ninguém.
 3. Faça a [avaliação básica de processos](docs/avaliacao-de-processos.md): 20 perguntas para saber se há quem responda a incidentes, quem defina as políticas e quem leia os alertas.
-4. Escolha controles no [catálogo](catalogo/INDICE.md), começando pelos de impacto alto e esforço baixo.
-5. Rode a etapa de **avaliação** de cada controle antes de mudar qualquer coisa.
-6. Aplique em laboratório ou homologação, valide e só então leve para produção. Todo controle traz a reversão.
-7. Use a [automação Ansible](automacao/README.md) para repetir avaliação e aplicação em escala.
-8. Registre a situação de cada controle e de cada pergunta no [Mission Control](mission-control/README.md), que guarda o checklist e emite o relatório em PDF e Excel. Ele abre direto no navegador ou é instalado no OpenShift: veja [Instalação do Mission Control](#instalação-do-mission-control).
+4. Confira a [mitigação imediata](docs/mitigacao-imediata.md): a lista das [CVEs críticas da Red Hat](docs/cves-criticas.md) dos últimos 60 dias, com nota 9,5 ou mais, que afetam as tecnologias do projeto. Ela não espera o restante da avaliação.
+5. Escolha controles no [catálogo](catalogo/INDICE.md), começando pelos de impacto alto e esforço baixo.
+6. Rode a etapa de **avaliação** de cada controle antes de mudar qualquer coisa.
+7. Aplique em laboratório ou homologação, valide e só então leve para produção. Todo controle traz a reversão.
+8. Use a [automação Ansible](automacao/README.md) para repetir avaliação e aplicação em escala.
+9. Registre a situação de cada controle, de cada pergunta e de cada CVE da lista no [Mission Control](mission-control/README.md), que guarda o checklist e emite o relatório em PDF e Excel. Ele abre direto no navegador ou é instalado no OpenShift: veja [Instalação do Mission Control](#instalação-do-mission-control).
 
 Está com um incidente em andamento? O [guia de crise](docs/guia-de-crise.md) é um checklist para organizar a sala de crise, do levantamento do incidente à volta dos serviços. As [recomendações gerais para incidentes](docs/recomendacoes-para-incidentes.md) reúnem as medidas de emergência, como restringir a entrada no perímetro a endereços do Brasil, com os cuidados e a forma de desfazer cada uma. Os dois estão na seção "Sala de crise" do Mission Control, onde cada item do guia pode ser marcado e registrado.
 
@@ -141,12 +142,12 @@ Pré-requisitos, execução em contêiner fora do OpenShift e como recuperar a s
 
 | Caminho | Conteúdo |
 |---|---|
-| [docs/](docs/) | Metodologia, modelo de ameaça, roadmap, avaliação básica de processos, guia de crise e recomendações gerais para incidentes |
+| [docs/](docs/) | Metodologia, modelo de ameaça, roadmap, avaliação básica de processos, mitigação imediata e lista de CVEs críticas, guia de crise e recomendações gerais para incidentes |
 | [catalogo/](catalogo/) | Controles, um arquivo por controle, organizados por tecnologia |
 | [automacao/](automacao/) | Playbooks e roles Ansible de avaliação e aplicação |
 | [mission-control/](mission-control/) | Painel de avaliação: checklist dos controles e dos processos, plano de ação e relatório |
 | [app-vulneravel-demo/](app-vulneravel-demo/) | Aplicação **deliberadamente vulnerável**, alvo de teste para demonstrar a contenção. Separada do catálogo, para laboratório isolado |
-| [scripts/](scripts/) | Validação do catálogo e geração do índice e dos arquivos do Mission Control |
+| [scripts/](scripts/) | Validação do catálogo e geração do índice, da lista de CVEs críticas e dos arquivos do Mission Control |
 | [apresentacao/](apresentacao/) | Deck de apresentação do projeto |
 
 ## Estado atual

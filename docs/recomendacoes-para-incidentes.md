@@ -96,7 +96,7 @@ Três diferenças em relação ao catálogo:
 - **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.
 - **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.
 
-**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra. O controle permanente equivalente ainda é candidato no [roadmap](roadmap.md).
+**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra, e siga o controle permanente equivalente, o [LS-JBOSS-006](../catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).
 
 ## Contenção e evidências
 

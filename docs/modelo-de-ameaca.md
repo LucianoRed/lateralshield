@@ -31,6 +31,7 @@ Ficam fora do escopo: ataques físicos, comprometimento da cadeia de suprimentos
 - Senhas de datasource em texto claro nos arquivos `standalone.xml` / `domain.xml` / `*-ds.xml`.
 - Chaves SSH e arquivos de credenciais legíveis pelo usuário do serviço.
 - Interfaces de gerenciamento de **outros** JBoss acessíveis pela rede (9990, 9999, consoles JMX do EAP 5).
+- Aplicações de **outros** JBoss com falha conhecida e sem correção, alcançáveis direto na porta do servidor, sem passar pelo proxy.
 - Canais de cluster (JGroups) sem autenticação.
 
 ### A partir de um pod no OpenShift
@@ -82,6 +83,7 @@ Ficam fora do escopo: ataques físicos, comprometimento da cadeia de suprimentos
 | Saída irrestrita do JBoss | [LS-JBOSS-002](../catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md) |
 | JBoss invadido executa shell e ferramentas do host | [LS-JBOSS-005](../catalogo/jboss-eap/LS-JBOSS-005-jvm-sem-execucao-de-programas.md) |
 | Interfaces de gerenciamento do JBoss expostas | [LS-JBOSS-001](../catalogo/jboss-eap/LS-JBOSS-001-interfaces-de-gerenciamento.md) |
+| Falha conhecida em aplicação que não pode ser corrigida continua alcançável | [LS-JBOSS-006](../catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md) |
 | Invasão do JBoss passa despercebida | [LS-JBOSS-003](../catalogo/jboss-eap/LS-JBOSS-003-auditoria-de-processos.md), [LS-JBOSS-004](../catalogo/jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md) |
 | Ponto de entrada pela web não fica registrado | [LS-OCP-003](../catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md) |
 | Machine Config Server acessível | [LS-OCP-001](../catalogo/openshift/LS-OCP-001-machine-config-server.md) |

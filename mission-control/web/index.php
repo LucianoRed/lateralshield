@@ -14,7 +14,10 @@ const MC_STATUS = [
     'controle' => ['nao-avaliado', 'exposto', 'em-implantacao', 'aplicado', 'nao-se-aplica'],
     'processo' => ['sem-resposta', 'sim', 'parcial', 'nao'],
     'crise' => ['pendente', 'em-andamento', 'no-plano', 'feito', 'nao-se-aplica'],
+    'mitigacao' => ['nao-avaliado', 'exposto', 'mitigado', 'corrigido', 'nao-se-aplica'],
 ];
+const MC_CVE = '/^CVE-\d{4}-\d{4,7}$/';
+const MC_FORMATO = 'lateralshield-mission-control';
 const MC_META = ['organizacao' => 200, 'ambiente' => 200, 'responsavel' => 200, 'inicio' => 10, 'observacoes' => 2000];
 const MC_SENHA_MINIMA = 10;
 
@@ -57,7 +60,7 @@ function dados(): array
     return $dados;
 }
 
-/** Devolve [id => 'controle' | 'processo'] de todos os itens avaliáveis. */
+/** Devolve [id => 'controle' | 'processo' | 'crise' | 'mitigacao'] dos itens avaliáveis que estão em data.js. */
 function tipos_de_item(): array
 {
     static $tipos = null;
@@ -76,8 +79,20 @@ function tipos_de_item(): array
                 $tipos[$k['id']] = 'crise';
             }
         }
+        foreach (dados()['mitigacao']['cves'] ?? [] as $cve) {
+            $tipos[$cve['id']] = 'mitigacao';
+        }
     }
     return $tipos;
+}
+
+/**
+ * Tipo de um item. Uma CVE que já saiu da lista continua aceita: o registro
+ * dela não pode se perder quando a janela de 60 dias anda.
+ */
+function tipo_de_item(string $id): ?string
+{
+    return tipos_de_item()[$id] ?? (preg_match(MC_CVE, $id) ? 'mitigacao' : null);
 }
 
 /** Onde as respostas ficam: a página mostra, para ninguém descobrir só depois de um reinício. */
@@ -208,7 +223,7 @@ function data_ou_vazio(mixed $valor): string
 /** Valida os campos de um item e devolve o registro pronto para gravar. */
 function validar_item(string $id, array $entrada): array
 {
-    $tipo = tipos_de_item()[$id] ?? null;
+    $tipo = tipo_de_item($id);
     if ($tipo === null) {
         erro(404, "Item desconhecido: $id");
     }
@@ -221,6 +236,17 @@ function validar_item(string $id, array $entrada): array
         'responsavel' => texto($entrada['responsavel'] ?? '', 200),
         'prazo' => data_ou_vazio($entrada['prazo'] ?? ''),
         'nota' => texto($entrada['nota'] ?? '', 4000),
+    ];
+}
+
+/** Data e autor de um item importado: mantidos quando o arquivo os traz, para a cópia voltar como era. */
+function carimbo(array $entrada, string $usuario): array
+{
+    $em = $entrada['atualizado_em'] ?? null;
+    $por = texto($entrada['atualizado_por'] ?? '', 64);
+    return [
+        'atualizado_em' => is_string($em) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $em) ? $em : agora(),
+        'atualizado_por' => $por !== '' ? $por : $usuario,
     ];
 }
 
@@ -258,9 +284,8 @@ function estado(PDO $pdo): array
         $meta[$linha['chave']] = $linha['valor'];
     }
     $itens = [];
-    $tipos = tipos_de_item();
     foreach ($pdo->query('SELECT * FROM mc_item') as $linha) {
-        if (isset($tipos[$linha['id']])) {
+        if (tipo_de_item((string) $linha['id']) !== null) {
             $id = $linha['id'];
             unset($linha['id']);
             $itens[$id] = $linha;
@@ -360,25 +385,27 @@ try {
     }
 
     if ($metodo === 'POST' && $rota === '/api/importar') {
+        // Restaura uma cópia: tudo é validado antes, e só então os dados atuais são substituídos.
         $corpo = corpo_json();
-        if (!is_array($corpo['itens'] ?? null)) {
-            erro(400, 'Arquivo sem a chave "itens": não parece uma exportação do Mission Control.');
+        if (($corpo['formato'] ?? MC_FORMATO) !== MC_FORMATO || !is_array($corpo['itens'] ?? null)) {
+            erro(400, 'O arquivo não é uma exportação do Mission Control.');
         }
         $itens = [];
         $ignorados = 0;
         foreach ($corpo['itens'] as $id => $entrada) {
-            if (!isset(tipos_de_item()[$id]) || !is_array($entrada)) {
+            $id = (string) $id;
+            if (tipo_de_item($id) === null || !is_array($entrada)) {
                 $ignorados++;
                 continue;
             }
-            $itens[$id] = validar_item((string) $id, $entrada);
+            $itens[$id] = validar_item($id, $entrada) + carimbo($entrada, $sessao['usuario']);
         }
         $meta = validar_meta(is_array($corpo['meta'] ?? null) ? $corpo['meta'] : []);
         $pdo->beginTransaction();
         $pdo->exec('DELETE FROM mc_item');
         $pdo->exec('DELETE FROM mc_meta');
         foreach ($itens as $id => $item) {
-            gravar_item($pdo, $id, $item, $sessao['usuario']);
+            gravar_item($pdo, (string) $id, $item, $sessao['usuario']);
         }
         gravar_meta($pdo, $meta);
         $pdo->commit();
@@ -386,7 +413,7 @@ try {
     }
 
     if ($metodo === 'GET' && $rota === '/api/exportar.json') {
-        $saida = ['formato' => 'lateralshield-mission-control', 'versao' => 1, 'exportado_em' => agora()] + estado($pdo);
+        $saida = ['formato' => MC_FORMATO, 'versao' => 1, 'exportado_em' => agora()] + estado($pdo);
         entregar_download(
             (string) json_encode($saida, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT),
             'application/json; charset=utf-8',

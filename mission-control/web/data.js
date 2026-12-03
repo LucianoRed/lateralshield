@@ -476,6 +476,21 @@ window.LS_DADOS = {
    "avaliacao": "Descubra o usuário, o UID e o diretório do JDK em uso:\n\n```bash\nps -o user=,pid=,cmd= -C java | grep -i jboss\nreadlink -f /proc/$(pgrep -o -u jboss java)/exe\n```\n\nO segundo comando devolve o caminho real da JVM, por exemplo um diretório abaixo de `/usr/lib/jvm/`. Anote o diretório: a regra usa esse prefixo.\n\nVerifique se há bloqueio:\n\n```bash\nsystemctl is-active fapolicyd\nfapolicyd-cli --list | grep -E 'perm=execute.*uid='\n```\n\n- `fapolicyd` inativo, ou nenhuma regra com o UID do JBoss: a JVM executa qualquer programa do host, **exposto**.\n- Regra com `allow_log`: em observação, ainda sem bloqueio.\n- Regra com `deny_log` ou `deny_audit`, com o UID e o diretório corretos: controle ativo.\n\nVeja também o que a JVM executa hoje, pela auditoria do LS-JBOSS-003. Tudo o que aparecer fora da partida do serviço precisa ser entendido antes do bloqueio:\n\n```bash\nausearch -k ls_jboss_exec -i --start this-month | grep -o 'exe=[^ ]*' | sort | uniq -c\n```"
   },
   {
+   "id": "LS-JBOSS-006",
+   "titulo": "Bloquear no Apache httpd as requisições que alcançam falhas de aplicações sem correção",
+   "tecnologia": "jboss-eap",
+   "pilar": "conter",
+   "impacto": "alto",
+   "esforco": "medio",
+   "prioridade": 2,
+   "versoes": "JBoss EAP 5.x, 6.x, 7.x e 8.x atrás de Apache httpd 2.4 (RHEL 8 e 9, ou Red Hat JBoss Core Services)",
+   "status": "rascunho",
+   "arquivo": "catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md",
+   "problema": "Toda instalação antiga de JBoss tem aplicações que ninguém consegue atualizar: o código-fonte se perdeu, o fornecedor deixou de existir, a versão do EAP saiu de suporte ou a homologação leva meses. Quando uma falha é descoberta em uma delas, por um boletim, um teste de invasão ou um incidente, a correção não chega a tempo. Às vezes não chega nunca.",
+   "beneficio": "A requisição que alcança a falha é negada no proxy, antes de chegar à aplicação, e fica registrada. A aplicação continua vulnerável, mas deixa de ser explorável pelo caminho conhecido: é uma correção virtual, que compra o tempo necessário para corrigir, migrar ou aposentar o sistema.",
+   "avaliacao": "No servidor do proxy, veja quais módulos estão carregados e quais regras já existem:\n\n```bash\nhttpd -M 2>/dev/null | grep -E 'proxy_module|rewrite_module|security2_module'\nrpm -q mod_security mod_security_crs\ngrep -rsnE '^\\s*(SecRuleEngine|SecRule |RewriteRule|ProxyPass |<Location)' /etc/httpd/conf /etc/httpd/conf.d /etc/httpd/modsecurity.d\n```\n\n- Nenhuma regra para os caminhos das aplicações do levantamento: a falha conhecida está alcançável, **exposto**.\n- `SecRuleEngine DetectionOnly`: o ModSecurity registra, mas não bloqueia.\n- `security2_module` ausente: só é possível negar por caminho, método e parâmetro simples.\n\nNo JBoss Core Services, o httpd fica em outro diretório: use o `httpd` e o diretório de configuração da instalação do produto.\n\nNo servidor do JBoss, veja se a aplicação é alcançável sem passar pelo proxy:\n\n```bash\nss -tlnp | grep java\n```\n\nPorta de aplicação (8080, 8443 ou a porta AJP 8009) escutando em `0.0.0.0`, `*`, `[::]` ou em um IP de rede só é aceitável se o firewall do host limitar a origem ao proxy. Confirme a partir de outro servidor da rede, que não seja o proxy:\n\n```bash\ncurl -s -o /dev/null -w '%{http_code}\\n' --max-time 5 http://<servidor-do-jboss>:8080/\n```\n\nQualquer resposta HTTP indica que o proxy pode ser contornado: **exposto**, mesmo com as regras no lugar."
+  },
+  {
    "id": "LS-AAP-001",
    "titulo": "Restringir a chave de automação aos nós de execução do AAP",
    "tecnologia": "aap",
@@ -981,7 +996,7 @@ window.LS_DADOS = {
     "grupo": "Perímetro de rede",
     "titulo": "Proteger a aplicação vulnerável com um proxy reverso",
     "link": "docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso",
-    "corpo": "**Quando usar.** A falha explorada está em uma aplicação que não será corrigida no tempo do incidente: legado que ninguém mais atualiza, versão sem suporte, correção que depende de fornecedor ou que ainda está em teste. E tirar a aplicação do ar não é uma opção.\n\n**O que fazer.** Colocar um proxy reverso entre os clientes e a aplicação e negar nele as requisições que alcançam a falha, registrando o que for negado. É uma correção virtual: a aplicação continua vulnerável, mas a falha deixa de ser alcançável por aquele caminho.\n\n- **Aproveitar o que já existe.** Se já há um Apache httpd à frente da aplicação, como o balanceador do JBoss EAP, a regra entra nele, sem servidor novo. O Apache httpd do RHEL e o do Red Hat JBoss Core Services trazem o `mod_proxy`, o `mod_rewrite` e o ModSecurity (no RHEL, pacotes `mod_security` e `mod_security_crs`).\n- **Fazer do proxy o único caminho.** A aplicação passa a aceitar conexões apenas do proxy, pelo firewall do host ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md)) ou, no OpenShift, por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)). Sem isso, quem conhece o endereço da aplicação contorna o proxy.\n- **Começar pela regra mais simples.** Negar o caminho, o método ou o parâmetro vulnerável. Se a parte vulnerável não é usada (console esquecido, tela de administração, funcionalidade aposentada), negar por inteiro: uma regra de `mod_rewrite` ou de acesso por caminho resolve.\n- **Inspecionar o conteúdo só quando for preciso.** Se a falha está em uma funcionalidade em uso e depende do conteúdo da requisição (corpo, cabeçalhos, parâmetros), usar o ModSecurity com uma regra específica para a falha. O conjunto de regras genéricas (`mod_security_crs`) é complemento, não substituto.\n- **Observar antes de bloquear, se o tempo permitir.** O ModSecurity tem um modo que só registra (`SecRuleEngine DetectionOnly`), útil para medir os falsos positivos antes de negar.\n- **Mandar os logs para o destino central.** O log de acesso e o log de auditoria do proxy seguem para o syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)). As requisições negadas mostram quem continua tentando; a mesma busca nos logs antigos mostra desde quando a falha vem sendo explorada.\n- **No OpenShift,** o proxy é um `Deployment` à frente do `Service` da aplicação, e a `Route` passa a apontar para ele.\n\n**Cuidados.**\n\n- **Não corrige a falha.** A aplicação continua vulnerável para quem a alcança por outro caminho: um vizinho já comprometido, a rede interna, uma segunda rota esquecida.\n- **Não remove quem já entrou.** Se a falha já foi explorada, o servidor é tratado como comprometido: [isolar](docs/recomendacoes-para-incidentes.md#isolar-o-componente-suspeito-sem-desligá-lo), [preservar evidências](docs/recomendacoes-para-incidentes.md#preservar-evidências-antes-de-limpar) e [trocar credenciais](docs/recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa) continuam necessários.\n- **Regra que reconhece o ataque pode ser contornada.** Variações de codificação e de formato escapam de padrões de texto. Negar o caminho inteiro é mais confiável do que tentar distinguir a requisição maliciosa da legítima.\n- **Falsos positivos.** Regras genéricas bloqueiam uso legítimo, sobretudo em aplicações antigas. Tenha um canal para o usuário reclamar e registre cada exceção criada.\n- **TLS e endereço de origem mudam.** Para inspecionar, o proxy precisa terminar o TLS, e o certificado e a chave passam a existir nele. A aplicação passa a ver o endereço do proxy, não o do cliente: logs e regras por endereço na aplicação precisam considerar isso.\n- **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.\n- **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.\n\n**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra. O controle permanente equivalente ainda é candidato no [roadmap](docs/roadmap.md).",
+    "corpo": "**Quando usar.** A falha explorada está em uma aplicação que não será corrigida no tempo do incidente: legado que ninguém mais atualiza, versão sem suporte, correção que depende de fornecedor ou que ainda está em teste. E tirar a aplicação do ar não é uma opção.\n\n**O que fazer.** Colocar um proxy reverso entre os clientes e a aplicação e negar nele as requisições que alcançam a falha, registrando o que for negado. É uma correção virtual: a aplicação continua vulnerável, mas a falha deixa de ser alcançável por aquele caminho.\n\n- **Aproveitar o que já existe.** Se já há um Apache httpd à frente da aplicação, como o balanceador do JBoss EAP, a regra entra nele, sem servidor novo. O Apache httpd do RHEL e o do Red Hat JBoss Core Services trazem o `mod_proxy`, o `mod_rewrite` e o ModSecurity (no RHEL, pacotes `mod_security` e `mod_security_crs`).\n- **Fazer do proxy o único caminho.** A aplicação passa a aceitar conexões apenas do proxy, pelo firewall do host ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md)) ou, no OpenShift, por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)). Sem isso, quem conhece o endereço da aplicação contorna o proxy.\n- **Começar pela regra mais simples.** Negar o caminho, o método ou o parâmetro vulnerável. Se a parte vulnerável não é usada (console esquecido, tela de administração, funcionalidade aposentada), negar por inteiro: uma regra de `mod_rewrite` ou de acesso por caminho resolve.\n- **Inspecionar o conteúdo só quando for preciso.** Se a falha está em uma funcionalidade em uso e depende do conteúdo da requisição (corpo, cabeçalhos, parâmetros), usar o ModSecurity com uma regra específica para a falha. O conjunto de regras genéricas (`mod_security_crs`) é complemento, não substituto.\n- **Observar antes de bloquear, se o tempo permitir.** O ModSecurity tem um modo que só registra (`SecRuleEngine DetectionOnly`), útil para medir os falsos positivos antes de negar.\n- **Mandar os logs para o destino central.** O log de acesso e o log de auditoria do proxy seguem para o syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)). As requisições negadas mostram quem continua tentando; a mesma busca nos logs antigos mostra desde quando a falha vem sendo explorada.\n- **No OpenShift,** o proxy é um `Deployment` à frente do `Service` da aplicação, e a `Route` passa a apontar para ele.\n\n**Cuidados.**\n\n- **Não corrige a falha.** A aplicação continua vulnerável para quem a alcança por outro caminho: um vizinho já comprometido, a rede interna, uma segunda rota esquecida.\n- **Não remove quem já entrou.** Se a falha já foi explorada, o servidor é tratado como comprometido: [isolar](docs/recomendacoes-para-incidentes.md#isolar-o-componente-suspeito-sem-desligá-lo), [preservar evidências](docs/recomendacoes-para-incidentes.md#preservar-evidências-antes-de-limpar) e [trocar credenciais](docs/recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa) continuam necessários.\n- **Regra que reconhece o ataque pode ser contornada.** Variações de codificação e de formato escapam de padrões de texto. Negar o caminho inteiro é mais confiável do que tentar distinguir a requisição maliciosa da legítima.\n- **Falsos positivos.** Regras genéricas bloqueiam uso legítimo, sobretudo em aplicações antigas. Tenha um canal para o usuário reclamar e registre cada exceção criada.\n- **TLS e endereço de origem mudam.** Para inspecionar, o proxy precisa terminar o TLS, e o certificado e a chave passam a existir nele. A aplicação passa a ver o endereço do proxy, não o do cliente: logs e regras por endereço na aplicação precisam considerar isso.\n- **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.\n- **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.\n\n**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra, e siga o controle permanente equivalente, o [LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).",
     "curto": "Proxy reverso à frente da aplicação vulnerável",
     "efeito": "A falha conhecida deixa de ser alcançável enquanto a correção não vem",
     "tipo": "Contém"
@@ -1396,6 +1411,637 @@ window.LS_DADOS = {
    }
   ]
  },
+ "mitigacao": {
+  "arquivo": "docs/cves-criticas.md",
+  "pagina": "docs/mitigacao-imediata.md",
+  "gerada": "2026-12-02",
+  "janela_dias": 60,
+  "nota_minima": 9.5,
+  "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
+  "sem_correcao": "- **Leia a página da CVE no portal da Red Hat.** Quando existe uma medida de contorno, ela está descrita ali. Não aplique contornos de outras fontes sem conferir com essa página.\n- **Reduza o alcance com o que o catálogo já oferece.** Uma falha em uma aplicação web pode ser filtrada no proxy ([LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md)). Um servidor que não pode ser corrigido pode ter a entrada e a saída limitadas ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md), [LS-JBOSS-002](catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md)), e um pod pode ser isolado por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)).\n- **Garanta que a tentativa seja vista.** Os logs do componente afetado precisam chegar ao destino central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)).\n- **Dê prazo à mitigação.** Medida de contorno sem data de revisão vira configuração permanente na frente de um sistema que continua vulnerável.\n\nSe a falha já está sendo explorada no ambiente, o assunto deixa de ser mitigação: siga o [guia de crise](docs/guia-de-crise.md) e as [recomendações gerais para incidentes](docs/recomendacoes-para-incidentes.md).",
+  "verificar": {
+   "rhel": {
+    "afetado": "`dnf updateinfo list --cve CVE-AAAA-NNNNN` lista as atualizações pendentes que corrigem a CVE. Saída vazia indica que o pacote não está instalado ou já está corrigido",
+    "correcao": "`dnf upgrade --cve CVE-AAAA-NNNNN`, seguido do reinício do serviço ou do servidor quando o componente exigir"
+   },
+   "openshift": {
+    "afetado": "`oc get clusterversion` mostra a versão do cluster. Compare com a versão corrigida informada no advisory",
+    "correcao": "Atualização do cluster para uma versão que inclua a correção. `oc adm upgrade`, sem argumentos, mostra as atualizações disponíveis"
+   },
+   "jboss-eap": {
+    "afetado": "Compare a versão e o nível de atualização da instalação com os informados no advisory. Em instalações por pacote RPM, o `dnf updateinfo` acima também se aplica",
+    "correcao": "Atualização do EAP pelo método da instalação: pacotes RPM ou a ferramenta de atualização do produto"
+   },
+   "aap": {
+    "afetado": "Compare a versão instalada da plataforma com a do advisory",
+    "correcao": "Atualização da plataforma para a versão de manutenção que inclui a correção"
+   }
+  },
+  "cves": [
+   {
+    "id": "CVE-2026-140094",
+    "nota": 9.9,
+    "publicada": "2026-11-30",
+    "descricao": "openshift-apiserver: OpenShift: unauthorized TemplateInstance spec.requester.groups privilege escalation",
+    "tecnologias": [
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "openshift",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "OpenShift 4",
+       "OpenShift 5"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-139120",
+    "nota": 9.8,
+    "publicada": "2026-11-30",
+    "descricao": "kernel: kernel: arbitrary code execution via race condition in blk-mq queue initialization",
+    "tecnologias": [
+     "rhel",
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 7",
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "openshift",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "OpenShift 4",
+       "OpenShift 5"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-115422",
+    "nota": 9.8,
+    "publicada": "2026-11-30",
+    "descricao": "389-ds-base: 389-ds-base: VLV response metadata exposes protected LDAP attribute values",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 6",
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 7 Extended Lifecycle Support"
+      ],
+      "advisories": [
+       "RHSA-2026:105342"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-108122",
+    "nota": 9.8,
+    "publicada": "2026-11-30",
+    "descricao": "freeipa: freeipa: predictable all-zero NT hash accepted for Samba pass-the-hash authentication when NTHash generation is disabled",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-136411",
+    "nota": 9.8,
+    "publicada": "2026-11-24",
+    "descricao": "busybox: BusyBox through 1.38.0 tftpd Absolute Path Traversal via networking/tftp.c",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-132825",
+    "nota": 9.8,
+    "publicada": "2026-11-19",
+    "descricao": "ruby: ruby: Heap-based buffer overflow via string case conversion",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 10.0 Extended Update Support",
+       "RHEL 10.2 Extended Update Support",
+       "RHEL 8",
+       "RHEL 8.4 Advanced Mission Critical Update Support",
+       "RHEL 8.4 Extended Update Support Long-Life Add-On",
+       "RHEL 8.6 Advanced Mission Critical Update Support",
+       "RHEL 8.6 Extended Update Support Long-Life Add-On",
+       "RHEL 8.8 Telecommunications Update Service",
+       "RHEL 8.8 Update Services for SAP Solutions",
+       "RHEL 9",
+       "RHEL 9.2 Update Services for SAP Solutions",
+       "RHEL 9.4 Update Services for SAP Solutions",
+       "RHEL 9.6 Extended Update Support",
+       "RHEL 9.8 Extended Update Support"
+      ],
+      "advisories": [
+       "RHSA-2026:102714",
+       "RHSA-2026:102715",
+       "RHSA-2026:103851",
+       "RHSA-2026:103790",
+       "RHSA-2026:104034",
+       "RHSA-2026:102909",
+       "RHSA-2026:102928",
+       "RHSA-2026:103846",
+       "RHSA-2026:103842",
+       "RHSA-2026:103843",
+       "RHSA-2026:102854",
+       "RHSA-2026:102869",
+       "RHSA-2026:102883",
+       "RHSA-2026:104037",
+       "RHSA-2026:103805",
+       "RHSA-2026:104036",
+       "RHSA-2026:103850",
+       "RHSA-2026:104038",
+       "RHSA-2026:103804",
+       "RHSA-2026:103943",
+       "RHSA-2026:104035"
+      ]
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-131054",
+    "nota": 9.6,
+    "publicada": "2026-11-17",
+    "descricao": "chromium-browser: angle: Out of bounds write in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": [
+       "RHSA-2026:102842",
+       "RHSA-2026:102841"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-114938",
+    "nota": 9.8,
+    "publicada": "2026-11-17",
+    "descricao": "OpenJDK: OpenJDK: remote code execution via memory corruption on x86-64 systems with AVX-512 VBMI",
+    "tecnologias": [
+     "rhel",
+     "jboss-eap"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 10.0 Extended Update Support",
+       "RHEL 10.2 Extended Update Support",
+       "RHEL 8",
+       "RHEL 8.4 Advanced Mission Critical Update Support",
+       "RHEL 8.4 Extended Update Support Long-Life Add-On",
+       "RHEL 8.6 Advanced Mission Critical Update Support",
+       "RHEL 8.6 Extended Update Support Long-Life Add-On",
+       "RHEL 8.8 Telecommunications Update Service",
+       "RHEL 8.8 Update Services for SAP Solutions",
+       "RHEL 9",
+       "RHEL 9.2 Update Services for SAP Solutions",
+       "RHEL 9.4 Update Services for SAP Solutions",
+       "RHEL 9.6 Extended Update Support",
+       "RHEL 9.8 Extended Update Support"
+      ],
+      "advisories": [
+       "RHSA-2026:100568",
+       "RHSA-2026:100572",
+       "RHSA-2026:100563",
+       "RHSA-2026:100567",
+       "RHSA-2026:100564",
+       "RHSA-2026:100571"
+      ]
+     },
+     {
+      "tecnologia": "jboss-eap",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "JBoss EAP 7",
+       "JBoss EAP 8"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-126846",
+    "nota": 9.6,
+    "publicada": "2026-11-11",
+    "descricao": "chromium-browser: skia: Use after free in Skia",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-119618",
+    "nota": 9.8,
+    "publicada": "2026-11-11",
+    "descricao": "httpd:2.4/mod_http2: mod_http2: httpd: Remote code execution in mod_http2",
+    "tecnologias": [
+     "rhel",
+     "jboss-eap"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 10.0 Extended Update Support",
+       "RHEL 10.2 Extended Update Support",
+       "RHEL 9",
+       "RHEL 9.4 Update Services for SAP Solutions",
+       "RHEL 9.6 Extended Update Support",
+       "RHEL 9.8 Extended Update Support"
+      ],
+      "advisories": [
+       "RHSA-2026:98978",
+       "RHSA-2026:98953",
+       "RHSA-2026:98979",
+       "RHSA-2026:98981",
+       "RHSA-2026:98968",
+       "RHSA-2026:98954",
+       "RHSA-2026:98982"
+      ]
+     },
+     {
+      "tecnologia": "jboss-eap",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "JBoss Core Services for RHEL 8",
+       "JBoss Core Services 2.4.62.SP7"
+      ],
+      "advisories": [
+       "RHSA-2026:100550",
+       "RHSA-2026:100552"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-121229",
+    "nota": 9.6,
+    "publicada": "2026-11-03",
+    "descricao": "chromium-browser: angle: Memory corruption in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-118348",
+    "nota": 9.6,
+    "publicada": "2026-10-27",
+    "descricao": "chromium-browser: skia: Improper input validation in Skia",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 8",
+       "RHEL 8.4 Advanced Mission Critical Update Support",
+       "RHEL 8.4 Extended Update Support Long-Life Add-On",
+       "RHEL 8.6 Advanced Mission Critical Update Support",
+       "RHEL 8.6 Extended Update Support Long-Life Add-On",
+       "RHEL 8.8 Telecommunications Update Service",
+       "RHEL 8.8 Update Services for SAP Solutions",
+       "RHEL 9"
+      ],
+      "advisories": [
+       "RHSA-2026:96080",
+       "RHSA-2026:104848",
+       "RHSA-2026:104849",
+       "RHSA-2026:104850",
+       "RHSA-2026:95194",
+       "RHSA-2026:98455"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-113341",
+    "nota": 9.6,
+    "publicada": "2026-10-20",
+    "descricao": "chromium-browser: skia: Memory corruption in Skia",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-98432",
+    "nota": 9.8,
+    "publicada": "2026-10-15",
+    "descricao": "kernel: ipv4: free inet_opt and ireq_opt after an RCU grace period",
+    "tecnologias": [
+     "rhel",
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 10.0 Extended Update Support",
+       "RHEL 10.2 Extended Update Support",
+       "RHEL 8",
+       "RHEL 8.4 Advanced Mission Critical Update Support",
+       "RHEL 8.4 Extended Update Support Long-Life Add-On",
+       "RHEL 8.6 Advanced Mission Critical Update Support",
+       "RHEL 8.6 Extended Update Support Long-Life Add-On",
+       "RHEL 8.8 Telecommunications Update Service",
+       "RHEL 8.8 Update Services for SAP Solutions",
+       "RHEL 9",
+       "RHEL 9.2 Update Services for SAP Solutions",
+       "RHEL 9.4 Update Services for SAP Solutions",
+       "RHEL 9.6 Extended Update Support",
+       "RHEL 9.8 Extended Update Support"
+      ],
+      "advisories": [
+       "RHSA-2026:93413",
+       "RHSA-2026:98608",
+       "RHSA-2026:94508",
+       "RHSA-2026:100694",
+       "RHSA-2026:100525",
+       "RHSA-2026:93414",
+       "RHSA-2026:93415",
+       "RHSA-2026:94623",
+       "RHSA-2026:94996",
+       "RHSA-2026:94303",
+       "RHSA-2026:100524",
+       "RHSA-2026:93412",
+       "RHSA-2026:100521",
+       "RHSA-2026:94477",
+       "RHSA-2026:94558",
+       "RHSA-2026:100523",
+       "RHSA-2026:94109",
+       "RHSA-2026:100693",
+       "RHSA-2026:94438",
+       "RHSA-2026:100522"
+      ]
+     },
+     {
+      "tecnologia": "openshift",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "OpenShift 4.12",
+       "OpenShift 4.13",
+       "OpenShift 4.14",
+       "OpenShift 4.15",
+       "OpenShift 4.16",
+       "OpenShift 4.17",
+       "OpenShift 4.18",
+       "OpenShift 4.19",
+       "OpenShift 4.20",
+       "OpenShift 4.21",
+       "OpenShift 4.22",
+       "OpenShift 5.0"
+      ],
+      "advisories": [
+       "RHSA-2026:95416",
+       "RHSA-2026:95745",
+       "RHSA-2026:95508",
+       "RHSA-2026:95755",
+       "RHSA-2026:95229",
+       "RHSA-2026:96282",
+       "RHSA-2026:95104",
+       "RHSA-2026:95523",
+       "RHSA-2026:95377",
+       "RHSA-2026:95408",
+       "RHSA-2026:95346",
+       "RHSA-2026:102895",
+       "RHSA-2026:94537"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-97229",
+    "nota": 9.8,
+    "publicada": "2026-10-13",
+    "descricao": "ruby: integer overflow issue in CI/CD regular expression compiler",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 10.0 Extended Update Support",
+       "RHEL 8",
+       "RHEL 8.4 Advanced Mission Critical Update Support",
+       "RHEL 8.4 Extended Update Support Long-Life Add-On",
+       "RHEL 8.6 Advanced Mission Critical Update Support",
+       "RHEL 8.6 Extended Update Support Long-Life Add-On",
+       "RHEL 8.8 Telecommunications Update Service",
+       "RHEL 8.8 Update Services for SAP Solutions",
+       "RHEL 9",
+       "RHEL 9.2 Update Services for SAP Solutions",
+       "RHEL 9.4 Update Services for SAP Solutions",
+       "RHEL 9.6 Extended Update Support"
+      ],
+      "advisories": [
+       "RHSA-2026:102714",
+       "RHSA-2026:102715",
+       "RHSA-2026:96233",
+       "RHSA-2026:96235",
+       "RHSA-2026:103851",
+       "RHSA-2026:102534",
+       "RHSA-2026:102909",
+       "RHSA-2026:103846",
+       "RHSA-2026:103842",
+       "RHSA-2026:103843",
+       "RHSA-2026:102869",
+       "RHSA-2026:102883",
+       "RHSA-2026:96067",
+       "RHSA-2026:96068",
+       "RHSA-2026:96120",
+       "RHSA-2026:104037",
+       "RHSA-2026:103805",
+       "RHSA-2026:104036",
+       "RHSA-2026:103848",
+       "RHSA-2026:103850"
+      ]
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Sem correção prevista",
+      "produtos": [
+       "RHEL 6"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-110152",
+    "nota": 9.6,
+    "publicada": "2026-10-13",
+    "descricao": "chromium-browser: angle: Buffer overflow in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   }
+  ]
+ },
  "ameacas": {
   "arquivo": "docs/modelo-de-ameaca.md",
   "caminhos": [
@@ -1415,6 +2061,12 @@ window.LS_DADOS = {
     "caminho": "Interfaces de gerenciamento do JBoss expostas",
     "controles": [
      "LS-JBOSS-001"
+    ]
+   },
+   {
+    "caminho": "Falha conhecida em aplicação que não pode ser corrigida continua alcançável",
+    "controles": [
+     "LS-JBOSS-006"
     ]
    },
    {

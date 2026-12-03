@@ -19,6 +19,8 @@ jobs:
           python-version: "3.12"
       - name: Validar o catálogo e o índice
         run: python3 scripts/catalogo.py --check
+      - name: Validar o formato da lista de CVEs críticas
+        run: python3 scripts/cves_criticas.py --check
       - name: Conferir os arquivos gerados do Mission Control
         run: python3 scripts/mission_control.py --check
       - name: Conferir o manifesto gerado do app vulnerável de demonstração

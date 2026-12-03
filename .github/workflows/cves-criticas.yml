@@ -1,0 +1,47 @@
+---
+name: CVEs críticas
+
+# Renova a lista do pilar Mitigar (docs/cves-criticas.md) e os arquivos do
+# Mission Control que dependem dela. Grava no repositório quando a lista muda
+# ou, sem mudança, uma vez por semana, para renovar a data.
+
+"on":
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cves-criticas
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Consultar a API da Red Hat e regenerar a lista
+        run: python3 scripts/cves_criticas.py --se-mudou 7
+      - name: Regenerar os arquivos do Mission Control
+        run: python3 scripts/mission_control.py
+      - name: Conferir o que foi gerado
+        run: |
+          python3 scripts/cves_criticas.py --check
+          python3 scripts/catalogo.py --check
+          python3 scripts/mission_control.py --check
+      - name: Gravar no repositório, se houve mudança
+        run: |
+          if git diff --quiet; then
+            echo "Lista sem mudança."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/cves-criticas.md mission-control/web/data.js mission-control/openshift/mission-control.yaml
+          git commit -m "Lista de CVEs críticas atualizada"
+          git push
