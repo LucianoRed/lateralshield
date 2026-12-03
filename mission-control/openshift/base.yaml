@@ -9,8 +9,13 @@
 # ConfigMaps. O usuário inicial é "admin" com a senha "redhat", e a troca da
 # senha é exigida no primeiro acesso.
 #
-# O projeto não é criado aqui: crie-o antes, com "oc new-project lateralshield".
-# Assim a instalação não exige permissão para criar namespaces.
+# Nenhum recurso fixa o namespace: tudo é criado no projeto atual do "oc", ou
+# no indicado com "-n". O projeto não é criado aqui: crie-o antes, por exemplo
+# com "oc new-project lateralshield". Assim a instalação não exige permissão
+# para criar namespaces.
+#
+# Use um projeto só para o Mission Control: a política de entrada negada por
+# padrão, no fim do arquivo, vale para todos os pods do projeto.
 #
 # Credenciais do banco. O MySQL só aceita conexões do pod da aplicação (veja as
 # NetworkPolicies no fim do arquivo). Troque a senha antes de aplicar, se quiser.
@@ -18,7 +23,6 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: mission-control-db
-  namespace: lateralshield
   labels:
     app.kubernetes.io/part-of: lateralshield-mission-control
 type: Opaque
@@ -33,7 +37,6 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: mission-control-admin
-  namespace: lateralshield
   labels:
     app.kubernetes.io/part-of: lateralshield-mission-control
 type: Opaque
@@ -45,7 +48,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: mission-control-mysql
-  namespace: lateralshield
   labels:
     app.kubernetes.io/part-of: lateralshield-mission-control
 spec:
@@ -59,7 +61,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mission-control-mysql
-  namespace: lateralshield
   labels:
     app.kubernetes.io/name: mission-control-mysql
     app.kubernetes.io/part-of: lateralshield-mission-control
@@ -140,7 +141,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: mission-control-mysql
-  namespace: lateralshield
   labels:
     app.kubernetes.io/part-of: lateralshield-mission-control
 spec:
@@ -155,7 +155,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mission-control
-  namespace: lateralshield
   labels:
     app.kubernetes.io/name: mission-control
     app.kubernetes.io/part-of: lateralshield-mission-control
@@ -261,7 +260,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: mission-control
-  namespace: lateralshield
   labels:
     app.kubernetes.io/part-of: lateralshield-mission-control
 spec:
@@ -277,7 +275,6 @@ apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
   name: mission-control
-  namespace: lateralshield
   labels:
     app.kubernetes.io/part-of: lateralshield-mission-control
 spec:
@@ -296,7 +293,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: ls-negar-entrada-por-padrao
-  namespace: lateralshield
 spec:
   podSelector: {}
   policyTypes:
@@ -306,7 +302,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: ls-permitir-ingress-para-a-aplicacao
-  namespace: lateralshield
 spec:
   podSelector:
     matchLabels:
@@ -324,7 +319,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: ls-permitir-aplicacao-para-o-banco
-  namespace: lateralshield
 spec:
   podSelector:
     matchLabels:

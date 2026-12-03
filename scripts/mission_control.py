@@ -373,9 +373,15 @@ def gerar_manifesto(dados_js):
     base = BASE.read_text(encoding="utf-8")
     if not base.endswith("\n"):
         base += "\n"
+    # O manifesto segue o projeto atual do oc. Um namespace fixo em parte dos
+    # recursos separaria a aplicação dos ConfigMaps gerados aqui.
+    if re.search(r"^ +namespace:", base, re.MULTILINE):
+        falhar("mission-control/openshift/base.yaml: não fixe o namespace dos recursos")
     partes = [
         "# GERADO por scripts/mission_control.py. Não edite manualmente.\n"
         "# Fontes: mission-control/openshift/base.yaml e mission-control/web/.\n"
+        "#\n"
+        "# Os recursos não fixam o namespace: vão para o projeto atual do oc.\n"
         "#\n"
         "#   oc new-project lateralshield\n"
         "#   oc apply -f mission-control/openshift/mission-control.yaml\n",
@@ -384,7 +390,7 @@ def gerar_manifesto(dados_js):
     for nome_cm, arquivos in CONFIGMAPS.items():
         cm = (
             "---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n"
-            f"  name: {nome_cm}\n  namespace: lateralshield\n"
+            f"  name: {nome_cm}\n"
             "  labels:\n    app.kubernetes.io/part-of: lateralshield-mission-control\ndata:\n"
         )
         tamanho = 0

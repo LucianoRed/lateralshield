@@ -117,8 +117,10 @@ O [Mission Control](mission-control/README.md) é o painel que guarda o checklis
 ```bash
 oc new-project lateralshield
 oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/mission-control/openshift/mission-control.yaml
-oc get route mission-control -n lateralshield
+oc get route mission-control
 ```
+
+O manifesto não fixa o projeto: tudo é criado no projeto atual do `oc`. O `oc new-project` cria o projeto e já entra nele, e `lateralshield` é só o nome sugerido. Use um projeto só para o Mission Control: o manifesto nega por padrão a entrada em todos os pods do projeto.
 
 O último comando mostra o endereço da página. Entre com o usuário `admin` e a senha `redhat`: a troca da senha é exigida no primeiro acesso.
 
@@ -126,13 +128,16 @@ A partir de uma cópia do repositório, troque o endereço por `mission-control/
 
 ### Atualização
 
-Para levar uma instalação existente à versão mais recente, aplique o manifesto de novo e reinicie a aplicação:
+Para levar uma instalação existente à versão mais recente, entre no projeto em que ela está, aplique o manifesto de novo e reinicie a aplicação:
 
 ```bash
+oc project <projeto-da-instalação>
 oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/mission-control/openshift/mission-control.yaml
-oc rollout restart deploy/mission-control -n lateralshield
-oc rollout status deploy/mission-control -n lateralshield
+oc rollout restart deploy/mission-control
+oc rollout status deploy/mission-control
 ```
+
+Os comandos agem no projeto atual do `oc`. Aplicado em outro projeto, o manifesto cria uma segunda instalação, vazia, em vez de atualizar a existente.
 
 As respostas ficam no banco e não são afetadas: só a aplicação reinicia, e o MySQL, o volume e a senha do `admin` continuam como estavam. Depois, recarregue a página no navegador.
 

@@ -65,12 +65,16 @@ Abra [web/index.html](web/index.html). Não há build nem servidor. As respostas
 ```bash
 oc new-project lateralshield
 oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/mission-control/openshift/mission-control.yaml
-oc get route mission-control -n lateralshield
+oc get route mission-control
 ```
 
 Ou, a partir de uma cópia do repositório, troque o endereço por `mission-control/openshift/mission-control.yaml`.
 
-O `oc new-project` cria o projeto `lateralshield`, e o manifesto cria dentro dele:
+O manifesto não fixa o projeto: os recursos são criados no projeto atual do `oc`, ou no indicado com `-n <projeto>` em cada comando. O `oc new-project` cria o projeto e já entra nele, e `lateralshield` é só o nome sugerido. Para instalar em um projeto que já existe, troque o primeiro comando por `oc project <projeto>`.
+
+> **Use um projeto só para o Mission Control.** A política de entrada negada por padrão do manifesto vale para todos os pods do projeto. Em um projeto com outras aplicações, elas deixariam de receber conexões.
+
+O manifesto cria no projeto:
 
 - a aplicação, na imagem `ubi9/php-82`, **sem etapa de build**: a página e o código chegam por ConfigMaps;
 - um MySQL (`rhel9/mysql-80`) com volume persistente de 1 Gi;
@@ -79,22 +83,24 @@ O `oc new-project` cria o projeto `lateralshield`, e o manifesto cria dentro del
 
 Pré-requisitos:
 
-- permissão para criar projetos (`oc new-project`). Se o projeto `lateralshield` já existir, basta ser administrador dele;
+- permissão para criar projetos (`oc new-project`). Se o projeto já existir, basta ser administrador dele;
 - uma StorageClass padrão;
 - acesso do cluster a `registry.redhat.io` e a `registry.access.redhat.com`. Em clusters desconectados, espelhe as duas imagens e ajuste os campos `image`.
 
-O nome do projeto está fixo no manifesto. Para outro nome, ou para trocar a senha do banco antes de instalar, edite [openshift/base.yaml](openshift/base.yaml) e o nome do namespace dos ConfigMaps em `scripts/mission_control.py`, e regenere o manifesto (veja [Manutenção](#manutenção)).
+Para trocar a senha do banco antes de instalar, edite [openshift/base.yaml](openshift/base.yaml) e regenere o manifesto (veja [Manutenção](#manutenção)). Não escreva `namespace:` nos recursos do `base.yaml`: o gerador recusa, para que o manifesto continue servindo a qualquer projeto.
 
 #### Atualizar uma instalação
 
-Aplique o manifesto de novo e reinicie a aplicação:
+Entre no projeto da instalação, aplique o manifesto de novo e reinicie a aplicação:
 
 ```bash
+oc project <projeto-da-instalação>
 oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/mission-control/openshift/mission-control.yaml
-oc rollout restart deploy/mission-control -n lateralshield
-oc rollout status deploy/mission-control -n lateralshield
+oc rollout restart deploy/mission-control
+oc rollout status deploy/mission-control
 ```
 
+- Os comandos agem no projeto atual do `oc`. Aplicado em outro projeto, o manifesto cria uma segunda instalação, vazia, em vez de atualizar a existente. `oc project`, sem argumentos, mostra o projeto atual.
 - As respostas ficam no banco e não são afetadas. Só o Deployment `mission-control` reinicia: o MySQL, o volume e a senha do `admin` continuam como estavam.
 - A página e o código chegam por ConfigMaps, que o pod relê sozinho em cerca de um minuto. O reinício garante que a versão nova entre de imediato.
 - Para aplicar uma versão que ainda não está na `main` do GitHub, use o arquivo de uma cópia do repositório: `oc apply -f mission-control/openshift/mission-control.yaml`.
@@ -119,10 +125,10 @@ Nessa forma as respostas ficam em um arquivo SQLite no volume `/dados`. Sem `MC_
 - A senha fica no banco na forma de hash. A senha inicial do Secret `mission-control-admin` só vale na primeira execução.
 - Depois da troca, o navegador pode pedir a senha de novo: informe a nova.
 
-Para voltar à senha inicial quando ela for esquecida, apague o usuário no banco. Ele é recriado no acesso seguinte, e a troca volta a ser exigida. As respostas não são afetadas.
+Para voltar à senha inicial quando ela for esquecida, apague o usuário no banco, a partir do projeto da instalação. Ele é recriado no acesso seguinte, e a troca volta a ser exigida. As respostas não são afetadas.
 
 ```bash
-oc exec -n lateralshield deploy/mission-control-mysql -- /bin/sh -c \
+oc exec deploy/mission-control-mysql -- /bin/sh -c \
   'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" -h 127.0.0.1 "$MYSQL_DATABASE" -e "DELETE FROM mc_usuario"'
 ```
 
