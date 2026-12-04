@@ -4,9 +4,9 @@
 
 Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Hat igual ou superior a 9,5, publicadas nos últimos 60 dias, que afetam RHEL, OpenShift Container Platform, JBoss EAP (incluindo o JBoss Core Services) ou Ansible Automation Platform. A fonte é a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index); a página de cada CVE no portal da Red Hat é a referência completa e a que vale em caso de divergência.
 
-- **Gerada em:** 2026-12-02
-- **Janela:** de 2026-10-03 a 2026-12-02
-- **CVEs na lista:** 16
+- **Gerada em:** 2026-12-04
+- **Janela:** de 2026-10-05 a 2026-12-04
+- **CVEs na lista:** 17
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
 
@@ -14,6 +14,7 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 
 | CVE | Nota | Publicada | Componente e descrição | Tecnologias |
 |---|---|---|---|---|
+| [CVE-2026-143150](https://access.redhat.com/security/cve/CVE-2026-143150) | 9,8 | 2026-12-03 | kernel: kernel: Denial of service via use-after-free in TCP Fast Open accept processing | RHEL, OpenShift |
 | [CVE-2026-140094](https://access.redhat.com/security/cve/CVE-2026-140094) | 9,9 | 2026-11-30 | openshift-apiserver: OpenShift: unauthorized TemplateInstance spec.requester.groups privilege escalation | OpenShift |
 | [CVE-2026-139120](https://access.redhat.com/security/cve/CVE-2026-139120) | 9,8 | 2026-11-30 | kernel: kernel: arbitrary code execution via race condition in blk-mq queue initialization | RHEL, OpenShift |
 | [CVE-2026-115422](https://access.redhat.com/security/cve/CVE-2026-115422) | 9,8 | 2026-11-30 | 389-ds-base: 389-ds-base: VLV response metadata exposes protected LDAP attribute values | RHEL |
@@ -32,6 +33,17 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | [CVE-2026-110152](https://access.redhat.com/security/cve/CVE-2026-110152) | 9,6 | 2026-10-13 | chromium-browser: angle: Buffer overflow in ANGLE | RHEL |
 
 ## Produtos afetados
+
+### CVE-2026-143150
+
+| Tecnologia | Produto | Situação | Advisory |
+|---|---|---|---|
+| RHEL | Red Hat Enterprise Linux 10 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 6 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 8 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 9 | Afetado, sem correção publicada | — |
+| OpenShift | Red Hat OpenShift Container Platform 4 | Afetado, sem correção publicada | — |
+| OpenShift | Red Hat OpenShift Container Platform 5 | Afetado, sem correção publicada | — |
 
 ### CVE-2026-140094
 
@@ -55,21 +67,33 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 
 | Tecnologia | Produto | Situação | Advisory |
 |---|---|---|---|
-| RHEL | Red Hat Enterprise Linux 10 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 10 | Correção publicada | [RHSA-2026:105345](https://access.redhat.com/errata/RHSA-2026:105345) |
+| RHEL | Red Hat Enterprise Linux 10.0 Extended Update Support | Correção publicada | [RHSA-2026:105336](https://access.redhat.com/errata/RHSA-2026:105336) |
+| RHEL | Red Hat Enterprise Linux 10.2 Extended Update Support | Correção publicada | [RHSA-2026:105343](https://access.redhat.com/errata/RHSA-2026:105343) |
 | RHEL | Red Hat Enterprise Linux 6 | Afetado, sem correção publicada | — |
 | RHEL | Red Hat Enterprise Linux 7 Extended Lifecycle Support | Correção publicada | [RHSA-2026:105342](https://access.redhat.com/errata/RHSA-2026:105342) |
-| RHEL | Red Hat Enterprise Linux 8 | Afetado, sem correção publicada | — |
-| RHEL | Red Hat Enterprise Linux 9 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 8 | Correção publicada | [RHSA-2026:105341](https://access.redhat.com/errata/RHSA-2026:105341) |
+| RHEL | Red Hat Enterprise Linux 8.4 Advanced Mission Critical Update Support | Correção publicada | [RHSA-2026:105337](https://access.redhat.com/errata/RHSA-2026:105337) |
+| RHEL | Red Hat Enterprise Linux 8.4 Extended Update Support Long-Life Add-On | Correção publicada | [RHSA-2026:105337](https://access.redhat.com/errata/RHSA-2026:105337) |
+| RHEL | Red Hat Enterprise Linux 8.6 Advanced Mission Critical Update Support | Correção publicada | [RHSA-2026:105335](https://access.redhat.com/errata/RHSA-2026:105335) |
+| RHEL | Red Hat Enterprise Linux 8.6 Extended Update Support Long-Life Add-On | Correção publicada | [RHSA-2026:105335](https://access.redhat.com/errata/RHSA-2026:105335) |
+| RHEL | Red Hat Enterprise Linux 8.8 Telecommunications Update Service | Correção publicada | [RHSA-2026:105340](https://access.redhat.com/errata/RHSA-2026:105340) |
+| RHEL | Red Hat Enterprise Linux 8.8 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:105340](https://access.redhat.com/errata/RHSA-2026:105340) |
+| RHEL | Red Hat Enterprise Linux 9 | Correção publicada | [RHSA-2026:105344](https://access.redhat.com/errata/RHSA-2026:105344) |
+| RHEL | Red Hat Enterprise Linux 9.2 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:105334](https://access.redhat.com/errata/RHSA-2026:105334) |
+| RHEL | Red Hat Enterprise Linux 9.4 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:105697](https://access.redhat.com/errata/RHSA-2026:105697) |
+| RHEL | Red Hat Enterprise Linux 9.6 Extended Update Support | Correção publicada | [RHSA-2026:105698](https://access.redhat.com/errata/RHSA-2026:105698) |
+| RHEL | Red Hat Enterprise Linux 9.8 Extended Update Support | Correção publicada | [RHSA-2026:105346](https://access.redhat.com/errata/RHSA-2026:105346) |
 
 ### CVE-2026-108122
 
 | Tecnologia | Produto | Situação | Advisory |
 |---|---|---|---|
-| RHEL | Red Hat Enterprise Linux 10 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 10 | Correção publicada | [RHSA-2026:105882](https://access.redhat.com/errata/RHSA-2026:105882) |
 | RHEL | Red Hat Enterprise Linux 6 | Fora do escopo de suporte | — |
 | RHEL | Red Hat Enterprise Linux 7 | Fora do escopo de suporte | — |
 | RHEL | Red Hat Enterprise Linux 8 | Afetado, sem correção publicada | — |
-| RHEL | Red Hat Enterprise Linux 9 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 9 | Correção publicada | [RHSA-2026:105881](https://access.redhat.com/errata/RHSA-2026:105881) |
 
 ### CVE-2026-136411
 
@@ -106,6 +130,10 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | RHEL | Red Hat Enterprise Linux 7 | Fora do escopo de suporte | — |
 | RHEL | Red Hat Enterprise Linux 8 | Correção publicada | [RHSA-2026:102842](https://access.redhat.com/errata/RHSA-2026:102842) |
 | RHEL | Red Hat Enterprise Linux 9 | Correção publicada | [RHSA-2026:102841](https://access.redhat.com/errata/RHSA-2026:102841) |
+| RHEL | Red Hat Enterprise Linux 9.2 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:107652](https://access.redhat.com/errata/RHSA-2026:107652) |
+| RHEL | Red Hat Enterprise Linux 9.4 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:107654](https://access.redhat.com/errata/RHSA-2026:107654) |
+| RHEL | Red Hat Enterprise Linux 9.6 Extended Update Support | Correção publicada | [RHSA-2026:107653](https://access.redhat.com/errata/RHSA-2026:107653) |
+| RHEL | Red Hat Enterprise Linux 9.8 Extended Update Support | Correção publicada | [RHSA-2026:107655](https://access.redhat.com/errata/RHSA-2026:107655) |
 
 ### CVE-2026-114938
 
@@ -171,6 +199,9 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | RHEL | Red Hat Enterprise Linux 8.8 Telecommunications Update Service | Correção publicada | [RHSA-2026:104850](https://access.redhat.com/errata/RHSA-2026:104850) |
 | RHEL | Red Hat Enterprise Linux 8.8 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:104850](https://access.redhat.com/errata/RHSA-2026:104850) |
 | RHEL | Red Hat Enterprise Linux 9 | Correção publicada | [RHSA-2026:95194](https://access.redhat.com/errata/RHSA-2026:95194), [RHSA-2026:98455](https://access.redhat.com/errata/RHSA-2026:98455) |
+| RHEL | Red Hat Enterprise Linux 9.2 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:107652](https://access.redhat.com/errata/RHSA-2026:107652) |
+| RHEL | Red Hat Enterprise Linux 9.4 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:107654](https://access.redhat.com/errata/RHSA-2026:107654) |
+| RHEL | Red Hat Enterprise Linux 9.6 Extended Update Support | Correção publicada | [RHSA-2026:107653](https://access.redhat.com/errata/RHSA-2026:107653) |
 
 ### CVE-2026-113341
 
@@ -209,7 +240,7 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | OpenShift | Red Hat OpenShift Container Platform 4.20 | Correção publicada | [RHSA-2026:95377](https://access.redhat.com/errata/RHSA-2026:95377) |
 | OpenShift | Red Hat OpenShift Container Platform 4.21 | Correção publicada | [RHSA-2026:95408](https://access.redhat.com/errata/RHSA-2026:95408) |
 | OpenShift | Red Hat OpenShift Container Platform 4.22 | Correção publicada | [RHSA-2026:95346](https://access.redhat.com/errata/RHSA-2026:95346) |
-| OpenShift | Red Hat OpenShift Container Platform 5.0 | Correção publicada | [RHSA-2026:102895](https://access.redhat.com/errata/RHSA-2026:102895), [RHSA-2026:94537](https://access.redhat.com/errata/RHSA-2026:94537) |
+| OpenShift | Red Hat OpenShift Container Platform 5.0 | Correção publicada | [RHSA-2026:94537](https://access.redhat.com/errata/RHSA-2026:94537) |
 
 ### CVE-2026-97229
 

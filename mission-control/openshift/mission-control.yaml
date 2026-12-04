@@ -4678,7 +4678,7 @@ data:
      "mitigacao": {
       "arquivo": "docs/cves-criticas.md",
       "pagina": "docs/mitigacao-imediata.md",
-      "gerada": "2026-12-02",
+      "gerada": "2026-12-04",
       "janela_dias": 60,
       "nota_minima": 9.5,
       "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
@@ -4702,6 +4702,38 @@ data:
        }
       },
       "cves": [
+       {
+        "id": "CVE-2026-143150",
+        "nota": 9.8,
+        "publicada": "2026-12-03",
+        "descricao": "kernel: kernel: Denial of service via use-after-free in TCP Fast Open accept processing",
+        "tecnologias": [
+         "rhel",
+         "openshift"
+        ],
+        "grupos": [
+         {
+          "tecnologia": "rhel",
+          "situacao": "Afetado, sem correção publicada",
+          "produtos": [
+           "RHEL 10",
+           "RHEL 6",
+           "RHEL 8",
+           "RHEL 9"
+          ],
+          "advisories": []
+         },
+         {
+          "tecnologia": "openshift",
+          "situacao": "Afetado, sem correção publicada",
+          "produtos": [
+           "OpenShift 4",
+           "OpenShift 5"
+          ],
+          "advisories": []
+         }
+        ]
+       },
        {
         "id": "CVE-2026-140094",
         "nota": 9.9,
@@ -4765,24 +4797,48 @@ data:
         "grupos": [
          {
           "tecnologia": "rhel",
-          "situacao": "Afetado, sem correção publicada",
+          "situacao": "Correção publicada",
           "produtos": [
            "RHEL 10",
-           "RHEL 6",
+           "RHEL 10.0 Extended Update Support",
+           "RHEL 10.2 Extended Update Support",
+           "RHEL 7 Extended Lifecycle Support",
            "RHEL 8",
-           "RHEL 9"
+           "RHEL 8.4 Advanced Mission Critical Update Support",
+           "RHEL 8.4 Extended Update Support Long-Life Add-On",
+           "RHEL 8.6 Advanced Mission Critical Update Support",
+           "RHEL 8.6 Extended Update Support Long-Life Add-On",
+           "RHEL 8.8 Telecommunications Update Service",
+           "RHEL 8.8 Update Services for SAP Solutions",
+           "RHEL 9",
+           "RHEL 9.2 Update Services for SAP Solutions",
+           "RHEL 9.4 Update Services for SAP Solutions",
+           "RHEL 9.6 Extended Update Support",
+           "RHEL 9.8 Extended Update Support"
           ],
-          "advisories": []
+          "advisories": [
+           "RHSA-2026:105345",
+           "RHSA-2026:105336",
+           "RHSA-2026:105343",
+           "RHSA-2026:105342",
+           "RHSA-2026:105341",
+           "RHSA-2026:105337",
+           "RHSA-2026:105335",
+           "RHSA-2026:105340",
+           "RHSA-2026:105344",
+           "RHSA-2026:105334",
+           "RHSA-2026:105697",
+           "RHSA-2026:105698",
+           "RHSA-2026:105346"
+          ]
          },
          {
           "tecnologia": "rhel",
-          "situacao": "Correção publicada",
+          "situacao": "Afetado, sem correção publicada",
           "produtos": [
-           "RHEL 7 Extended Lifecycle Support"
+           "RHEL 6"
           ],
-          "advisories": [
-           "RHSA-2026:105342"
-          ]
+          "advisories": []
          }
         ]
        },
@@ -4797,13 +4853,15 @@ data:
         "grupos": [
          {
           "tecnologia": "rhel",
-          "situacao": "Afetado, sem correção publicada",
+          "situacao": "Correção publicada",
           "produtos": [
            "RHEL 10",
-           "RHEL 8",
            "RHEL 9"
           ],
-          "advisories": []
+          "advisories": [
+           "RHSA-2026:105882",
+           "RHSA-2026:105881"
+          ]
          },
          {
           "tecnologia": "rhel",
@@ -4811,6 +4869,14 @@ data:
           "produtos": [
            "RHEL 6",
            "RHEL 7"
+          ],
+          "advisories": []
+         },
+         {
+          "tecnologia": "rhel",
+          "situacao": "Afetado, sem correção publicada",
+          "produtos": [
+           "RHEL 8"
           ],
           "advisories": []
          }
@@ -4921,11 +4987,19 @@ data:
           "situacao": "Correção publicada",
           "produtos": [
            "RHEL 8",
-           "RHEL 9"
+           "RHEL 9",
+           "RHEL 9.2 Update Services for SAP Solutions",
+           "RHEL 9.4 Update Services for SAP Solutions",
+           "RHEL 9.6 Extended Update Support",
+           "RHEL 9.8 Extended Update Support"
           ],
           "advisories": [
            "RHSA-2026:102842",
-           "RHSA-2026:102841"
+           "RHSA-2026:102841",
+           "RHSA-2026:107652",
+           "RHSA-2026:107654",
+           "RHSA-2026:107653",
+           "RHSA-2026:107655"
           ]
          }
         ]
@@ -5095,7 +5169,10 @@ data:
            "RHEL 8.6 Extended Update Support Long-Life Add-On",
            "RHEL 8.8 Telecommunications Update Service",
            "RHEL 8.8 Update Services for SAP Solutions",
-           "RHEL 9"
+           "RHEL 9",
+           "RHEL 9.2 Update Services for SAP Solutions",
+           "RHEL 9.4 Update Services for SAP Solutions",
+           "RHEL 9.6 Extended Update Support"
           ],
           "advisories": [
            "RHSA-2026:96080",
@@ -5103,7 +5180,10 @@ data:
            "RHSA-2026:104849",
            "RHSA-2026:104850",
            "RHSA-2026:95194",
-           "RHSA-2026:98455"
+           "RHSA-2026:98455",
+           "RHSA-2026:107652",
+           "RHSA-2026:107654",
+           "RHSA-2026:107653"
           ]
          }
         ]
@@ -5210,7 +5290,6 @@ data:
            "RHSA-2026:95377",
            "RHSA-2026:95408",
            "RHSA-2026:95346",
-           "RHSA-2026:102895",
            "RHSA-2026:94537"
           ]
          }
