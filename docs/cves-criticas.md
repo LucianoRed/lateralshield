@@ -4,9 +4,9 @@
 
 Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Hat igual ou superior a 9,5, publicadas nos últimos 60 dias, que afetam RHEL, OpenShift Container Platform, JBoss EAP (incluindo o JBoss Core Services) ou Ansible Automation Platform. A fonte é a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index); a página de cada CVE no portal da Red Hat é a referência completa e a que vale em caso de divergência.
 
-- **Gerada em:** 2026-12-04
-- **Janela:** de 2026-10-05 a 2026-12-04
-- **CVEs na lista:** 17
+- **Gerada em:** 2026-12-05
+- **Janela:** de 2026-10-06 a 2026-12-05
+- **CVEs na lista:** 18
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
 
@@ -20,6 +20,7 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | [CVE-2026-115422](https://access.redhat.com/security/cve/CVE-2026-115422) | 9,8 | 2026-11-30 | 389-ds-base: 389-ds-base: VLV response metadata exposes protected LDAP attribute values | RHEL |
 | [CVE-2026-108122](https://access.redhat.com/security/cve/CVE-2026-108122) | 9,8 | 2026-11-30 | freeipa: freeipa: predictable all-zero NT hash accepted for Samba pass-the-hash authentication when NTHash generation is disabled | RHEL |
 | [CVE-2026-136411](https://access.redhat.com/security/cve/CVE-2026-136411) | 9,8 | 2026-11-24 | busybox: BusyBox through 1.38.0 tftpd Absolute Path Traversal via networking/tftp.c | RHEL |
+| [CVE-2026-116032](https://access.redhat.com/security/cve/CVE-2026-116032) | 9,8 | 2026-11-23 | mod_perl: Apache Perl: Stack buffer overflow in Apache2::Module::loaded() | RHEL |
 | [CVE-2026-132825](https://access.redhat.com/security/cve/CVE-2026-132825) | 9,8 | 2026-11-19 | ruby: ruby: Heap-based buffer overflow via string case conversion | RHEL |
 | [CVE-2026-131054](https://access.redhat.com/security/cve/CVE-2026-131054) | 9,6 | 2026-11-17 | chromium-browser: angle: Out of bounds write in ANGLE | RHEL |
 | [CVE-2026-114938](https://access.redhat.com/security/cve/CVE-2026-114938) | 9,8 | 2026-11-17 | OpenJDK: OpenJDK: remote code execution via memory corruption on x86-64 systems with AVX-512 VBMI | RHEL, JBoss EAP |
@@ -96,6 +97,12 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | RHEL | Red Hat Enterprise Linux 9 | Correção publicada | [RHSA-2026:105881](https://access.redhat.com/errata/RHSA-2026:105881) |
 
 ### CVE-2026-136411
+
+| Tecnologia | Produto | Situação | Advisory |
+|---|---|---|---|
+| RHEL | Red Hat Enterprise Linux 6 | Fora do escopo de suporte | — |
+
+### CVE-2026-116032
 
 | Tecnologia | Produto | Situação | Advisory |
 |---|---|---|---|
