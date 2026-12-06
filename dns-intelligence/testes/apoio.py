@@ -64,3 +64,24 @@ def linhas(consultas):
         destino = "2001:db8::53" if ":" in origem else "192.0.2.53"
         saida.append(f"12:00:00.{n:06d} eth0  In  {ip} {origem}.{40000 + n} > {destino}.53: {n}+ {tipo}? {nome}. (40)")
     return "\n".join(saida) + "\n"
+
+
+def dubles(pasta, fixture):
+    """Cria em <pasta>/bin um tcpdump e um timeout de mentira e devolve o PATH com eles na frente.
+
+    O tcpdump escreve a fixture, e o timeout roda o comando e devolve 124, como o
+    de verdade faz quando o tempo acaba. Servem para exercitar o caminho de
+    captura sem privilégio e sem tráfego.
+    """
+    base = Path(pasta) / "bin"
+    base.mkdir(exist_ok=True)
+    origem = FIXTURES / fixture
+    textos = {
+        "tcpdump": f"#!/bin/sh\ncat {origem}.txt\ncat {origem}.err >&2\n",
+        "timeout": '#!/bin/sh\nwhile [ "$1" != "tcpdump" ]; do shift; done\n"$@" || exit $?\nexit 124\n',
+    }
+    for nome, texto in textos.items():
+        arquivo = base / nome
+        arquivo.write_text(texto)
+        arquivo.chmod(0o755)
+    return f"{base}:{os.environ.get('PATH', '/usr/bin:/bin')}"

@@ -41,8 +41,15 @@ Por ser amostragem, os números são do que foi **observado**, e não o total do
 | `openshift/` | DaemonSet, ServiceAccount, RBAC e, para o OpenShift, a SCC |
 | `linux/` | Instalador, desinstalador, unidades do systemd e alternativa com cron |
 | `testes/` | Testes do sensor e da API, com fixtures da saída real do tcpdump |
-| `docs/` | [Contrato JSON](docs/contrato.md), [segurança](docs/seguranca.md) e [limitações e overhead](docs/limitacoes.md) |
+| `exemplos/coleta-minima.sh` | A coleta inteira com `tcpdump`, `awk` e `curl`, em um arquivo: ponto de partida para um coletor próprio |
+| `docs/` | [O sensor em detalhe](docs/sensor.md), [contrato JSON](docs/contrato.md), [segurança](docs/seguranca.md) e [limitações e overhead](docs/limitacoes.md) |
 | `../mission-control/web/dns.php`, `dns.js` | API de ingestão e painel |
+
+## Antes de instalar
+
+O DaemonSet descrito abaixo é a forma sugerida, e não a única. [O sensor em detalhe](docs/sensor.md) mostra tudo o que ele executa e o privilégio de cada passo, e as alternativas: sem acesso à API do cluster, só em alguns nós, sob demanda e sem instalar nada, com a captura feita pelo procedimento do próprio cliente, ou com um [script próprio](docs/sensor.md#coleta-por-conta-própria) de `tcpdump` e `curl`. O Mission Control aceita qualquer amostra que siga o [contrato](docs/contrato.md), venha de onde vier.
+
+Para o time de segurança, o caminho é [segurança](docs/seguranca.md) e a seção [como conferir no seu ambiente](docs/sensor.md#como-conferir-no-seu-ambiente).
 
 ## Instalação
 

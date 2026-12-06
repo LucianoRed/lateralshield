@@ -9,18 +9,21 @@ a ingestão, as heurísticas e as consultas do painel.
 import base64
 import copy
 import datetime
+import http.server
 import json
 import os
 import shutil
 import socket
+import ssl
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
 import urllib.request
 
-from apoio import WEB, analisar
+from apoio import RAIZ, WEB, analisar, dubles
 
 SENHA = "senha-de-teste-123"
 
@@ -433,6 +436,89 @@ class Api(unittest.TestCase):
         # Importar uma cópia apaga as respostas, mas não os dados nem a configuração do DNS Intelligence.
         self.assertEqual(self.s.pedir("POST", "/api/importar", copia)[0], 200)
         self.assertGreater(self.s.pedir("GET", "/api/dns/painel?janela=1h")[1]["resumo"]["consultas"], 0)
+
+
+@unittest.skipUnless(PHP and shutil.which("openssl") and shutil.which("curl"), "php, openssl ou curl não encontrados")
+class ExemploDeColeta(unittest.TestCase):
+    """O exemplo de docs/sensor.md (exemplos/coleta-minima.sh) precisa continuar funcionando de ponta a ponta."""
+
+    EXEMPLO = RAIZ / "dns-intelligence" / "exemplos" / "coleta-minima.sh"
+
+    def test_coleta_minima_envia_por_https_e_a_api_aceita(self):
+        recebidos = []
+
+        class Recebedor(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                recebidos.append((self.headers.get("Authorization"), self.rfile.read(int(self.headers.get("Content-Length", 0)))))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"ok": true}')
+
+            def log_message(self, *args):
+                pass
+
+        with tempfile.TemporaryDirectory() as pasta:
+            # Um servidor HTTPS local, com certificado próprio: o curl do exemplo só aceita https e valida o certificado.
+            chave, certificado = os.path.join(pasta, "chave.pem"), os.path.join(pasta, "cert.pem")
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost",
+                            "-addext", "subjectAltName=DNS:localhost", "-keyout", chave, "-out", certificado],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            servidor = http.server.HTTPServer(("127.0.0.1", 0), Recebedor)
+            contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            contexto.load_cert_chain(certificado, chave)
+            servidor.socket = contexto.wrap_socket(servidor.socket, server_side=True)
+            threading.Thread(target=servidor.serve_forever, daemon=True).start()
+            token = os.path.join(pasta, "token")
+            with open(token, "w") as f:
+                f.write("lsdns_" + "b" * 48 + "\n")
+            env = {"PATH": dubles(pasta, "normal-tcpdump-4.99"), "SERVIDOR_DNS": "192.0.2.53", "NO": "no-proprio", "TOKEN_ARQUIVO": token,
+                   "URL": f"https://localhost:{servidor.server_address[1]}/api/dns/metrics", "CURL_CA_BUNDLE": certificado}
+            try:
+                r = subprocess.run(["bash", str(self.EXEMPLO)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                # Sem o certificado da autoridade, o envio é recusado: o exemplo não desliga a validação.
+                sem_ca = subprocess.run(["bash", str(self.EXEMPLO)], env={k: v for k, v in env.items() if k != "CURL_CA_BUNDLE"},
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+                self.assertNotEqual(sem_ca.returncode, 0)
+            finally:
+                servidor.shutdown()
+                servidor.server_close()
+        self.assertEqual(len(recebidos), 1)
+        autorizacao, corpo = recebidos[0]
+        self.assertEqual(autorizacao, "Bearer lsdns_" + "b" * 48)
+        amostra_propria = json.loads(corpo)
+        self.assertEqual(json.loads(r.stdout.splitlines()[0]), amostra_propria)
+        self.assertEqual((amostra_propria["node"], amostra_propria["total_queries"]), ("no-proprio", 25))
+
+        # A mensagem de recusa citada na documentação é a que a API devolve.
+        # O que o exemplo produz é aceito pelo Mission Control de verdade, e aparece no painel.
+        s = Servidor()
+        try:
+            destino = s.ambiente("coleta-propria")
+            amostra_propria["timestamp"] = carimbo(2)
+            self.assertEqual(s.pedir("POST", "/api/dns/metrics", amostra_propria, token=destino)[0], 200)
+            self.assertEqual(s.pedir("POST", "/api/dns/metrics", amostra_propria, token=destino)[1].get("duplicada"), True)
+            d = s.pedir("GET", "/api/dns/painel?janela=1h")[1]
+            self.assertEqual(d["resumo"]["consultas"], 25)
+            self.assertEqual(d["sensores"][0]["node"], "no-proprio")
+            # Sem a lista de sufixos públicos, o painel avisa que o agrupamento é simplificado.
+            self.assertEqual(d["fallback"], 1)
+            ruim = dict(amostra_propria, domains={"nome invalido!": {"queries": 1}}, total_queries=1)
+            codigo, r = s.pedir("POST", "/api/dns/metrics", ruim, token=destino)
+            self.assertEqual((codigo, r["mensagem"]), (422, "Amostra recusada: nome de domínio inválido em domains."))
+        finally:
+            s.parar()
+
+    def test_a_receita_do_documento_e_a_do_arquivo(self):
+        """O trecho de tcpdump e awk em docs/sensor.md precisa ser o mesmo do exemplo testado."""
+        exemplo = {linha.strip() for linha in self.EXEMPLO.read_text(encoding="utf-8").splitlines()}
+        documento = (RAIZ / "dns-intelligence" / "docs" / "sensor.md").read_text(encoding="utf-8")
+        inicio = documento.index("timeout --foreground -s INT \"$DURACAO\"")
+        trecho = documento[inicio:documento.index("```", inicio)]
+        diferentes = [linha for linha in trecho.splitlines()
+                      if linha.strip() and not linha.strip().startswith("#") and linha.strip() not in exemplo
+                      and "amostra.json" not in linha and "$(hostname)" not in linha and "nome vem da rede" not in linha]
+        self.assertEqual(diferentes, [])
 
 
 @unittest.skipUnless(PHP, "php com pdo_sqlite não encontrado")
