@@ -86,9 +86,9 @@ O que o manifesto faz e não faz:
 **Imagem.** O manifesto aponta para `quay.io/lagomes/dns-sensor:latest`, publicada pelo workflow `.github/workflows/imagem-dns-sensor.yml`. Para usar o seu registro, ou em ambiente desconectado:
 
 ```bash
-podman build -t registro.exemplo.com.br/lateralshield/dns-sensor:0.1.0 dns-intelligence/
-podman push registro.exemplo.com.br/lateralshield/dns-sensor:0.1.0
-oc -n lateralshield-dns set image daemonset/dns-sensor sensor=registro.exemplo.com.br/lateralshield/dns-sensor:0.1.0
+podman build -t registro.exemplo.com.br/lateralshield/dns-sensor:0.1.1 dns-intelligence/
+podman push registro.exemplo.com.br/lateralshield/dns-sensor:0.1.1
+oc -n lateralshield-dns set image daemonset/dns-sensor sensor=registro.exemplo.com.br/lateralshield/dns-sensor:0.1.1
 ```
 
 A imagem não acessa a internet em execução: a lista de sufixos públicos vai dentro dela.
@@ -234,7 +234,8 @@ dns-intelligence/testes/gerar_fixtures.sh                    # regrava as fixtur
 - a associação entre IP de origem e pod, pela listagem de pods da API;
 - a imagem construída no próprio cluster, com a capability do `tcpdump` preservada;
 - o envio pela rota do Mission Control, com o certificado validado pelas autoridades do sistema, e a gravação no `rhel9/mysql-80`;
-- consumo observado de cada sensor: 2 MiB de memória e até 9 millicores.
+- consumo observado de cada sensor: 2 MiB de memória e até 9 millicores;
+- 26 horas de operação contínua, sem reinício. Foi nesse período que apareceu um defeito que os testes curtos não mostravam: amostras com um único pacote eram enviadas como falha de captura. Corrigido na versão 0.1.1, com teste.
 
 **Testado em contêineres locais:**
 

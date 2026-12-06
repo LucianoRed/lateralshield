@@ -16,7 +16,7 @@
 
 set -u
 
-LS_VERSAO="0.1.0"
+LS_VERSAO="0.1.1"
 LS_ESQUEMA=1
 PROGRAMA="lateralshield-dns-sensor"
 TAB="$(printf '\t')"
@@ -540,8 +540,9 @@ agregar() {
   LC_ALL=C sort "$TRABALHO/meta.bruto" > "$TRABALHO/meta.tsv"
 }
 
+# O tcpdump escreve "1 packet captured", no singular, quando captura um pacote só.
 estatistica() {
-  sed -n "s/^\([0-9][0-9]*\) packets $1.*/\1/p" "$TRABALHO/tcpdump.err" 2>/dev/null | head -n 1
+  sed -n "s/^\([0-9][0-9]*\) packets\{0,1\} $1.*/\1/p" "$TRABALHO/tcpdump.err" 2>/dev/null | head -n 1
 }
 
 nova_amostra() {
@@ -589,7 +590,7 @@ capturar() {
   # 124: o timeout encerrou a captura, que é o esperado. 0: o limite de pacotes foi atingido antes.
   if [ "$rc" != "124" ] && [ "$rc" != "0" ]; then
     C_STATUS="failed"
-    C_ERRO="$(grep -v -E 'verbose output suppressed|listening on|data link type|dropped privs|packets (captured|received|dropped)' "$TRABALHO/tcpdump.err" 2> /dev/null | head -n 1 | cut -c1-200)"
+    C_ERRO="$(grep -v -E 'verbose output suppressed|listening on|data link type|dropped privs|packets? (captured|received|dropped)' "$TRABALHO/tcpdump.err" 2> /dev/null | head -n 1 | cut -c1-200)"
     [ -n "$C_ERRO" ] || C_ERRO="o tcpdump terminou com o código $rc"
     agregar < /dev/null
     return 0

@@ -101,6 +101,15 @@ class Agregacao(unittest.TestCase):
             d = json.loads(saida)
             self.assertEqual((d["capture_status"], d["packets_dropped"]), ("partial", 20))
 
+    def test_estatisticas_no_singular(self):
+        """Com um pacote só, o tcpdump escreve "1 packet captured": a amostra não pode virar falha."""
+        with tempfile.TemporaryDirectory() as pasta:
+            erros = Path(pasta) / "erros"
+            erros.write_text("1 packet captured\n1 packet received by filter\n0 packets dropped by kernel\n")
+            _, saida, _ = sensor(["analisar", "-", "--erros", str(erros)], entrada=linhas([("192.0.2.10", "A", "www.exemplo.com.br")]))
+            d = json.loads(saida)
+            self.assertEqual((d["capture_status"], d["packets_captured"], d["packets_received"], d["packets_dropped"]), ("ok", 1, 1, 0))
+
     def test_entrada_malformada(self):
         entrada = linhas([("192.0.2.10", "A", "www.exemplo.com.br")])
         entrada += "12:00:01.000001 eth0  In  IP 192.0.2.10.40001 > 192.0.2.53.53: 7+ A? nome\\032com\\\"aspas.exemplo.com.br. (40)\n"
@@ -281,7 +290,9 @@ class Envio(unittest.TestCase):
         (base / "bin").mkdir()
         fixture = FIXTURES / "normal-tcpdump-4.99"
         dubles = {
-            "tcpdump": f'#!/bin/sh\nif [ -n "$TCPDUMP_FALHA" ]; then echo "tcpdump: any: You don\'t have permission to capture on that device" >&2; exit 1; fi\ncat {fixture}.txt\ncat {fixture}.err >&2\n',
+            "tcpdump": f'#!/bin/sh\nif [ -n "$TCPDUMP_FALHA" ]; then echo "tcpdump: any: You don\'t have permission to capture on that device" >&2; exit 1; fi\n'
+                       f'if [ -n "$TCPDUMP_UM_PACOTE" ]; then head -n 1 {fixture}.txt; printf "1 packet captured\\n1 packet received by filter\\n0 packets dropped by kernel\\n" >&2; exit 0; fi\n'
+                       f'cat {fixture}.txt\ncat {fixture}.err >&2\n',
             # Roda o comando e devolve 124, como o timeout faz quando o tempo acaba.
             "timeout": '#!/bin/sh\nwhile [ "$1" != "tcpdump" ]; do shift; done\n"$@" || exit $?\nexit 124\n',
         }
@@ -315,6 +326,14 @@ class Envio(unittest.TestCase):
         self.assertEqual((d["capture_status"], d["capture_mode"], d["total_queries"]), ("ok", "sampled", 16))
         self.assertEqual((d["environment_id"], d["sensor_id"], d["packets_captured"]), ("laboratorio", "cluster-1/no-1", 55))
         self.assertRegex(d["sample_id"], r"^\d{8}T\d{6}Z-[0-9a-f]{8}$")
+
+    def test_captura_de_um_pacote_so_nao_e_falha(self):
+        """Regressão vista em cluster: uma captura com um único pacote era enviada como falha."""
+        codigo, _, erro = sensor(["coletar"], dict(self.env, TCPDUMP_UM_PACOTE="1"))
+        self.assertEqual(codigo, 0, erro)
+        d = Recebedor.recebidos[0][1]
+        self.assertEqual((d["capture_status"], d["packets_captured"], d["queries_seen"]), ("ok", 1, 1))
+        self.assertNotIn("captura falhou", erro)
 
     def test_falha_de_captura_tambem_e_enviada(self):
         codigo, _, erro = sensor(["coletar"], dict(self.env, TCPDUMP_FALHA="1"))

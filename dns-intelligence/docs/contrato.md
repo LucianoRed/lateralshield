@@ -16,7 +16,7 @@ Saída de `lateralshield-dns-sensor amostra`, encurtada:
   "environment_id": "producao",
   "cluster_id": "cluster-exemplo",
   "sensor_id": "cluster-exemplo/no-exemplo-1",
-  "sensor_version": "0.1.0",
+  "sensor_version": "0.1.1",
   "platform": "openshift",
   "node": "no-exemplo-1",
   "capture_status": "ok",
