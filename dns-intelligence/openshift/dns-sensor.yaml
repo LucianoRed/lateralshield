@@ -1,0 +1,227 @@
+---
+# Sensor DNS do LateralShield: um pod por nó, em DaemonSet.
+#
+#   oc apply -f dns-intelligence/openshift/dns-sensor.yaml
+#   oc apply -f dns-intelligence/openshift/scc.yaml          # só no OpenShift
+#   oc -n lateralshield-dns create secret generic dns-sensor-token --from-literal=token=<token>
+#
+# Antes de aplicar, ajuste o ConfigMap dns-sensor-config (endereço do Mission
+# Control, ambiente e cluster) e o campo "image" do DaemonSet. Os pods ficam
+# aguardando até o Secret com o token existir. Veja dns-intelligence/README.md.
+#
+# O sensor só observa: não altera o sistema operacional dos nós, o CoreDNS, o
+# OVN nem a configuração de rede. Remover é "oc delete" dos dois arquivos.
+#
+# O namespace é fixo porque as permissões de cluster (ClusterRoleBinding)
+# precisam citar o namespace da ServiceAccount.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lateralshield-dns
+  labels:
+    app.kubernetes.io/part-of: lateralshield-dns-intelligence
+    # O pod usa a rede do nó e a capability NET_RAW, que os perfis "baseline" e
+    # "restricted" de admissão não aceitam.
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged
+    security.openshift.io/scc.podSecurityLabelSync: "false"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dns-sensor
+  namespace: lateralshield-dns
+  labels:
+    app.kubernetes.io/part-of: lateralshield-dns-intelligence
+---
+# Única permissão na API do cluster: listar pods, para associar o IP de origem
+# de uma consulta ao pod que a fez. Não há leitura de Secrets nem escrita.
+# Para dispensar esta permissão, defina LS_DNS_CORRELACAO como "nao", remova
+# este ClusterRole e o ClusterRoleBinding e ponha automountServiceAccountToken
+# em false no DaemonSet.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lateralshield-dns-sensor
+  labels:
+    app.kubernetes.io/part-of: lateralshield-dns-intelligence
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: lateralshield-dns-sensor
+  labels:
+    app.kubernetes.io/part-of: lateralshield-dns-intelligence
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: lateralshield-dns-sensor
+subjects:
+  - kind: ServiceAccount
+    name: dns-sensor
+    namespace: lateralshield-dns
+---
+# Configuração do sensor. Todas as variáveis estão descritas em
+# dns-intelligence/sensor/dns-sensor.conf.exemplo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dns-sensor-config
+  namespace: lateralshield-dns
+  labels:
+    app.kubernetes.io/part-of: lateralshield-dns-intelligence
+data:
+  # Endereço da rota do Mission Control, sempre em HTTPS.
+  LS_DNS_URL: "https://mission-control.apps.exemplo.com.br/api/dns/metrics"
+  # Identificador do ambiente criado no Mission Control e nome deste cluster.
+  LS_DNS_AMBIENTE: "producao"
+  LS_DNS_CLUSTER: "cluster-exemplo"
+  # "openshift" ou "kubernetes".
+  LS_DNS_PLATAFORMA: "openshift"
+  # Captura de 10 segundos a cada 60. "continuo" captura sem intervalo, para incidentes.
+  LS_DNS_MODO: "amostrado"
+  LS_DNS_INTERVALO: "60"
+  LS_DNS_DURACAO: "10"
+  LS_DNS_JITTER: "10"
+  # "auto" usa o IP do serviço DNS do cluster, lido do resolv.conf do pod.
+  # Para fixar, informe o IP do serviço: oc -n openshift-dns get svc dns-default
+  LS_DNS_SERVIDORES: "auto"
+  # Sufixos internos fora da contagem. Os sufixos de busca do resolv.conf do
+  # pod (como compute.internal) entram sozinhos com LS_DNS_SUFIXOS_AUTO.
+  LS_DNS_SUFIXOS_INTERNOS: "cluster.local in-addr.arpa ip6.arpa"
+  LS_DNS_SUFIXOS_AUTO: "sim"
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: dns-sensor
+  namespace: lateralshield-dns
+  labels:
+    app.kubernetes.io/name: dns-sensor
+    app.kubernetes.io/part-of: lateralshield-dns-intelligence
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dns-sensor
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 10%
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dns-sensor
+        app.kubernetes.io/part-of: lateralshield-dns-intelligence
+    spec:
+      serviceAccountName: dns-sensor
+      # Rede do nó: é onde passam as consultas dos pods ao serviço DNS, antes
+      # do encaminhamento ao CoreDNS. Com ClusterFirstWithHostNet, o resolv.conf
+      # do pod aponta para o serviço DNS do cluster, de onde o sensor lê o IP.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      terminationGracePeriodSeconds: 20
+      # Por padrão o sensor roda em todos os nós Linux que aceitam pods comuns.
+      nodeSelector:
+        kubernetes.io/os: linux
+      # Para incluir os nós de controle, acrescente:
+      #   - key: node-role.kubernetes.io/master
+      #     operator: Exists
+      #     effect: NoSchedule
+      tolerations: []
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sensor
+          # Imagem construída a partir de dns-intelligence/Containerfile. Em
+          # ambiente desconectado, espelhe a imagem e troque este campo.
+          image: quay.io/lagomes/dns-sensor:latest
+          args:
+            - executar
+          envFrom:
+            - configMapRef:
+                name: dns-sensor-config
+          env:
+            - name: LS_DNS_NO
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: LS_DNS_TOKEN_ARQUIVO
+              value: /var/run/lateralshield/token/token
+            - name: LS_DNS_DIR_EXECUCAO
+              value: /run/lateralshield
+            - name: TMPDIR
+              value: /tmp
+          securityContext:
+            # Sem root e sem modo privilegiado. A única capability, NET_RAW,
+            # está no binário do tcpdump: o kernel só a concede se a elevação
+            # de privilégio não estiver proibida. Os demais processos do
+            # contêiner rodam sem nenhuma capability.
+            privileged: false
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - NET_RAW
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          # O sensor atualiza o arquivo "pulso" a cada ciclo. Sem atualização
+          # por dez minutos, o contêiner é reiniciado.
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - test -n "$(find /run/lateralshield/pulso -mmin -10)"
+            initialDelaySeconds: 180
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: token
+              mountPath: /var/run/lateralshield/token
+              readOnly: true
+            - name: ca
+              mountPath: /etc/lateralshield/ca
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: execucao
+              mountPath: /run/lateralshield
+      volumes:
+        # Token do ambiente, criado à parte para não ficar em arquivo versionado.
+        - name: token
+          secret:
+            secretName: dns-sensor-token
+            # 288 é 0440 em octal: leitura para o dono e para o grupo.
+            defaultMode: 288
+        # Opcional: certificado da autoridade que assina a rota do Mission
+        # Control. Crie o ConfigMap dns-sensor-ca com a chave ca.crt e defina
+        # LS_DNS_CA como /etc/lateralshield/ca/ca.crt no ConfigMap de configuração.
+        - name: ca
+          configMap:
+            name: dns-sensor-ca
+            optional: true
+        # Arquivos de trabalho de cada amostra, em memória: nada vai para o disco do nó.
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+        - name: execucao
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Mi

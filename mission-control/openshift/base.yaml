@@ -255,6 +255,8 @@ spec:
                   name: mission-control-web
               - configMap:
                   name: mission-control-dados
+              - configMap:
+                  name: mission-control-dns
 ---
 apiVersion: v1
 kind: Service

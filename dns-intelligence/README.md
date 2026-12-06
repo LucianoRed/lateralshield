@@ -1,0 +1,258 @@
+# DNS Intelligence
+
+Componente **opcional** do LateralShield que observa as consultas DNS dos ambientes e as mostra no [Mission Control](../mission-control/README.md): volume, domínios, quem consultou o quê e os padrões que merecem investigação.
+
+Consultas DNS são um canal comum entre uma carga comprometida e um servidor externo, inclusive por tunelamento. O DNS Intelligence serve para três coisas:
+
+- **encontrar** domínios com comportamento suspeito e as cargas que os consultam;
+- **medir** o efeito dos controles de contenção, comparando o antes e o depois;
+- **acompanhar** um incidente em andamento, com captura contínua.
+
+É observação passiva: o sensor **não bloqueia nada**, não altera o DNS, a rede nem o sistema operacional, e não guarda pacotes. Sem o sensor instalado, o restante do LateralShield funciona como antes.
+
+> **Estado: rascunho.** Testado em contêineres locais e em **um** cluster OpenShift 4.22 de laboratório, com dois nós. Veja [Estado](#estado) antes de instalar.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+  subgraph no["Nó do OpenShift ou servidor Linux"]
+    pods["Pods e processos"] -- "consulta DNS (porta 53)" --> dns["Serviço DNS"]
+    sensor["Sensor<br/>tcpdump + awk"] -. "observa" .-> dns
+  end
+  sensor -- "JSON agregado, HTTPS + token" --> api["Mission Control<br/>POST /api/dns/metrics"]
+  api --> banco[("Banco do<br/>Mission Control")]
+  banco --> painel["Seção DNS Intelligence"]
+```
+
+1. A cada intervalo (padrão: 60 segundos), o sensor captura as consultas por alguns segundos (padrão: 10).
+2. Ele agrega tudo em memória por domínio registrável (`exemplo.com.br`, e não `com.br`), usando a [Public Suffix List](https://publicsuffix.org) distribuída junto com ele.
+3. Envia um resumo em JSON ao Mission Control, que o guarda no mesmo banco das respostas da avaliação.
+4. A seção **DNS Intelligence** do painel mostra o resultado.
+
+Por ser amostragem, os números são do que foi **observado**, e não o total do período. Leia [limitações](docs/limitacoes.md) antes de tirar conclusões.
+
+| Caminho | Conteúdo |
+|---|---|
+| `sensor/lateralshield-dns-sensor` | O sensor: um script Bash, com a agregação em awk |
+| `sensor/sufixos-publicos.txt` | Regras da Public Suffix List. **Gerado por `scripts/dns_sufixos.py`. Não edite à mão** |
+| `sensor/dns-sensor.conf.exemplo` | Todas as variáveis de configuração, comentadas |
+| `Containerfile` | Imagem do sensor, baseada na UBI 9 |
+| `openshift/` | DaemonSet, ServiceAccount, RBAC e, para o OpenShift, a SCC |
+| `linux/` | Instalador, desinstalador, unidades do systemd e alternativa com cron |
+| `testes/` | Testes do sensor e da API, com fixtures da saída real do tcpdump |
+| `docs/` | [Contrato JSON](docs/contrato.md), [segurança](docs/seguranca.md) e [limitações e overhead](docs/limitacoes.md) |
+| `../mission-control/web/dns.php`, `dns.js` | API de ingestão e painel |
+
+## Instalação
+
+### 1. Criar o ambiente no Mission Control
+
+Em **DNS Intelligence > Sensores e ajustes**, crie um ambiente (por exemplo `producao`). O Mission Control mostra o **token** do ambiente uma única vez: guarde-o. Todos os sensores do ambiente usam o mesmo token, que só serve para enviar amostras.
+
+O Mission Control precisa estar instalado com servidor (OpenShift ou contêiner): no modo local, de arquivo aberto no navegador, a seção só informa que não está disponível.
+
+### 2a. OpenShift
+
+```bash
+# Ajuste antes o ConfigMap dns-sensor-config e o campo image do DaemonSet.
+oc apply -f dns-intelligence/openshift/dns-sensor.yaml
+oc apply -f dns-intelligence/openshift/scc.yaml
+
+# O token vem de um arquivo, para não ficar no histórico do terminal.
+oc -n lateralshield-dns create secret generic dns-sensor-token --from-file=token=./token.txt
+
+oc -n lateralshield-dns rollout status daemonset/dns-sensor
+oc -n lateralshield-dns logs daemonset/dns-sensor
+```
+
+No ConfigMap `dns-sensor-config`:
+
+| Variável | Valor |
+|---|---|
+| `LS_DNS_URL` | Endereço da rota do Mission Control, terminado em `/api/dns/metrics`. Sempre `https://` |
+| `LS_DNS_AMBIENTE` | O identificador criado no passo 1 |
+| `LS_DNS_CLUSTER` | Um nome para este cluster, que aparece no painel |
+
+O que o manifesto faz e não faz:
+
+- cria o namespace `lateralshield-dns`, uma ServiceAccount, o DaemonSet e uma SCC própria;
+- o pod usa a rede do nó (`hostNetwork`) e uma única capability, `NET_RAW`. Roda **sem root** e **sem modo privilegiado**, com o sistema de arquivos somente leitura. Veja [segurança](docs/seguranca.md);
+- o IP do serviço DNS do cluster é descoberto sozinho: com `dnsPolicy: ClusterFirstWithHostNet`, o `resolv.conf` do pod aponta para ele. Para fixar, defina `LS_DNS_SERVIDORES`;
+- os sufixos de busca do `resolv.conf` do pod (`cluster.local`, `compute.internal` e semelhantes) ficam fora da contagem. Para acrescentar outros, use `LS_DNS_SUFIXOS_INTERNOS`;
+- a única permissão na API do cluster é **listar pods**, para associar o IP de origem ao pod. Para dispensá-la, veja o comentário no manifesto;
+- **não** altera os nós, o CoreDNS, o OVN nem a configuração de rede, e não usa CronJob: o próprio pod controla o intervalo.
+
+**Imagem.** O manifesto aponta para `quay.io/lagomes/dns-sensor:latest`, publicada pelo workflow `.github/workflows/imagem-dns-sensor.yml`. Para usar o seu registro, ou em ambiente desconectado:
+
+```bash
+podman build -t registro.exemplo.com.br/lateralshield/dns-sensor:0.1.0 dns-intelligence/
+podman push registro.exemplo.com.br/lateralshield/dns-sensor:0.1.0
+oc -n lateralshield-dns set image daemonset/dns-sensor sensor=registro.exemplo.com.br/lateralshield/dns-sensor:0.1.0
+```
+
+A imagem não acessa a internet em execução: a lista de sufixos públicos vai dentro dela.
+
+Outra opção, sem registro externo, é construir a imagem no próprio cluster, a partir de uma cópia do repositório:
+
+```bash
+oc -n lateralshield-dns new-build --name dns-sensor --binary --strategy docker
+oc -n lateralshield-dns patch bc dns-sensor --type merge \
+  -p '{"spec":{"strategy":{"dockerStrategy":{"dockerfilePath":"Containerfile"}}}}'
+oc -n lateralshield-dns start-build dns-sensor --from-dir dns-intelligence --follow
+oc -n lateralshield-dns set image daemonset/dns-sensor \
+  sensor=image-registry.openshift-image-registry.svc:5000/lateralshield-dns/dns-sensor:latest
+```
+
+A construção baixa a imagem base e os pacotes dos repositórios da UBI: o cluster precisa alcançar `registry.access.redhat.com` e `cdn-ubi.redhat.com`.
+
+**Certificado da rota.** O sensor sempre valida o certificado do Mission Control. Se a rota usa uma autoridade interna, entregue o certificado dela:
+
+```bash
+oc -n lateralshield-dns create configmap dns-sensor-ca --from-file=ca.crt=./ca-da-rota.crt
+oc -n lateralshield-dns patch configmap dns-sensor-config --type merge \
+  -p '{"data":{"LS_DNS_CA":"/etc/lateralshield/ca/ca.crt"}}'
+oc -n lateralshield-dns rollout restart daemonset/dns-sensor
+```
+
+**Nós.** Por padrão o sensor roda nos nós Linux que aceitam pods comuns. Para incluir os nós de controle ou restringir a um grupo, edite `tolerations` e `nodeSelector` no DaemonSet.
+
+### 2b. Kubernetes
+
+Aplique só `openshift/dns-sensor.yaml`, sem a SCC, com `LS_DNS_PLATAFORMA: "kubernetes"` no ConfigMap. O namespace já leva os rótulos de admissão `privileged`, necessários para `hostNetwork` e `NET_RAW`.
+
+### 2c. Linux convencional
+
+Em RHEL, CentOS, Ubuntu e outras distribuições com Bash, `tcpdump`, `awk`, `timeout` e `curl`:
+
+```bash
+sudo dns-intelligence/linux/instalar.sh           # copia os arquivos e mostra o que falta configurar
+sudo vi /etc/lateralshield/dns-sensor.conf        # LS_DNS_URL e LS_DNS_AMBIENTE
+sudo vi /etc/lateralshield/dns-sensor.token       # o token do ambiente (o arquivo já existe, com permissão 0600)
+
+sudo lateralshield-dns-sensor verificar           # dependências e configuração em uso
+sudo lateralshield-dns-sensor amostra             # captura uma amostra e mostra o JSON, sem enviar
+
+sudo dns-intelligence/linux/instalar.sh           # de novo, para ativar o timer
+```
+
+- O **timer do systemd** é o mecanismo preferencial. O instalador ajusta o intervalo do timer ao `LS_DNS_INTERVALO` do arquivo: depois de mudar o intervalo, execute o instalador de novo.
+- Para sistemas sem systemd, `instalar.sh --cron` instala `/etc/cron.d/lateralshield-dns-sensor`, com uma amostra por minuto.
+- O instalador não instala pacotes: se faltar uma dependência, ele diz qual.
+- A unidade do systemd limita o serviço a quatro capabilities, 128 MiB de memória e 20% de uma CPU.
+
+**Qual tráfego observar.** Em Linux o padrão é `LS_DNS_SERVIDORES=todos`: qualquer consulta destinada à porta 53, sem presumir a topologia. Em um servidor com **resolvedor local** (systemd-resolved, dnsmasq, unbound) isso contaria cada consulta duas vezes, a do aplicativo para o resolvedor e a do resolvedor para fora. O instalador detecta esse caso e grava `LS_DNS_SERVIDORES=auto`, que observa só os servidores do `/etc/resolv.conf`. As opções estão em [dns-sensor.conf.exemplo](sensor/dns-sensor.conf.exemplo).
+
+## Uso
+
+| Seção do painel | Para quê |
+|---|---|
+| **Visão geral** | Consultas por segundo observado, domínios e FQDNs distintos, sensores ativos, cobertura, pacotes descartados e consultas suspeitas. Gráficos de volume, por domínio e por carga, com os marcadores dos controles. Rankings |
+| **Explorar** | Navegar de cluster a nó, namespace, pod, domínio e hostname. Escolhido um domínio, mostra todas as cargas que o consultaram |
+| **Suspeitos** | Domínios com algum sinal, com a explicação e os números de cada um |
+| **Antes e depois** | Comparar o mesmo tamanho de período antes e depois de um marcador |
+| **Sensores e ajustes** | Ambientes e tokens, situação dos sensores, limites das heurísticas, lista de permitidos e retenção |
+
+### Durante um incidente: captura contínua
+
+```bash
+# OpenShift
+oc -n lateralshield-dns patch configmap dns-sensor-config --type merge \
+  -p '{"data":{"LS_DNS_MODO":"continuo","LS_DNS_DURACAO":"60"}}'
+oc -n lateralshield-dns rollout restart daemonset/dns-sensor
+
+# Linux
+sudo systemctl start lateralshield-dns-sensor-continuo
+```
+
+Para voltar, restaure `LS_DNS_MODO` para `amostrado` e `LS_DNS_DURACAO` para `10` (OpenShift), ou pare o serviço contínuo e inicie de novo `lateralshield-dns-sensor.timer` (Linux). A captura contínua consome mais CPU e ocupa mais espaço no banco: veja [limitações e overhead](docs/limitacoes.md).
+
+### Medir o efeito de um controle
+
+1. Deixe o sensor coletar por alguns dias antes de aplicar o controle.
+2. Aplique o controle. Ao registrá-lo como `aplicado` no Mission Control, um marcador entra sozinho nos gráficos, com a data do registro. Se a aplicação aconteceu em outro momento, crie o marcador à mão em **Antes e depois**.
+3. Em **Antes e depois**, escolha o marcador e o período.
+
+Uma queda depois do controle é compatível com a contenção, mas não a comprova sozinha. Confira também o sinal do próprio controle, como descrito na seção **Detecção** dele.
+
+## Remoção
+
+```bash
+# OpenShift e Kubernetes
+oc delete -f dns-intelligence/openshift/scc.yaml          # só no OpenShift
+oc delete -f dns-intelligence/openshift/dns-sensor.yaml   # remove o namespace, com o Secret do token
+
+# Linux
+sudo dns-intelligence/linux/desinstalar.sh          # mantém a configuração e o token
+sudo dns-intelligence/linux/desinstalar.sh --tudo   # remove também a configuração, o token e o buffer
+```
+
+Nenhum dos dois deixa alteração nos nós ou nos servidores. Os dados já enviados continuam no Mission Control até a retenção expirar. Para apagá-los antes, remova o sensor ou o ambiente em **Sensores e ajustes**.
+
+Para desligar o componente no Mission Control, defina `MC_DNS=off` no Deployment: a seção some do menu e o endereço de ingestão deixa de existir. Os dados ficam no banco.
+
+## Configuração do Mission Control
+
+Variáveis de ambiente do Deployment `mission-control`, todas opcionais:
+
+| Variável | Padrão | Efeito |
+|---|---|---|
+| `MC_DNS` | `on` | `off` desliga o componente |
+| `MC_DNS_MAX_CARGA` | `1048576` | Tamanho máximo de uma amostra, em bytes |
+| `MC_DNS_AMOSTRAS_POR_MINUTO` | `30` | Amostras aceitas por minuto de cada sensor |
+| `MC_DNS_MAX_SENSORES` | `2000` | Sensores por ambiente |
+| `MC_DNS_MAX_DOMINIOS` | `1000` | Domínios por amostra |
+| `MC_DNS_MAX_DETALHES` | `20000` | Pares de origem e nome por amostra |
+| `MC_DNS_EXEMPLOS` | `25` | Nomes guardados por domínio em cada amostra; o restante é somado por origem |
+
+A retenção (7 dias para os detalhes, 90 para os agregados) e os limites das heurísticas ficam na própria página, em **Sensores e ajustes**.
+
+Os dados do DNS Intelligence **não entram** na cópia de segurança em JSON nem nos relatórios em PDF e Excel do Mission Control, e importar uma cópia não os apaga.
+
+## Manutenção
+
+```bash
+python3 -m unittest discover -s dns-intelligence/testes -v   # testes do sensor e da API (a API exige php com SQLite)
+python3 scripts/dns_sufixos.py                               # atualiza a lista de sufixos públicos (usa a rede)
+python3 scripts/dns_sufixos.py --check                       # valida o formato da lista, sem usar a rede
+python3 scripts/mission_control.py                           # regenera o manifesto do Mission Control depois de mexer em dns.php ou dns.js
+dns-intelligence/testes/gerar_fixtures.sh                    # regrava as fixtures, em contêiner
+```
+
+- As fixtures são a saída de texto **real** do tcpdump, capturada em contêiner com consultas entre endereços das faixas de documentação. Não ponha nelas capturas de ambientes reais.
+- Ao mudar o JSON, atualize o [contrato](docs/contrato.md) e a validação em `dns_validar()`. Uma mudança incompatível exige um novo `schema_version`.
+- Ao mudar as tabelas, acrescente uma migração numerada em `dns_migracoes()`: as já publicadas não mudam.
+- A lista de sufixos públicos é da Mozilla Foundation e está sob a licença MPL 2.0, indicada no próprio arquivo.
+
+## Estado
+
+**Testado em um cluster de laboratório** (ROSA, OpenShift 4.22, OVN-Kubernetes, dois nós amd64 com RHCOS 9.8):
+
+- os dois manifestos de `openshift/`: os pods foram admitidos pela SCC `lateralshield-dns-sensor` e rodaram com UID 1001, nenhuma capability efetiva, só `NET_RAW` no conjunto permitido e sistema de arquivos somente leitura;
+- a captura no caminho real dos pods: amostras de 10 segundos, sem pacotes descartados, inclusive com um pod de teste fazendo cerca de 150 consultas por segundo;
+- a descoberta do IP do serviço DNS e dos sufixos de busca pelo `resolv.conf` do pod, e a exclusão das tentativas do resolvedor;
+- a associação entre IP de origem e pod, pela listagem de pods da API;
+- a imagem construída no próprio cluster, com a capability do `tcpdump` preservada;
+- o envio pela rota do Mission Control, com o certificado validado pelas autoridades do sistema, e a gravação no `rhel9/mysql-80`;
+- consumo observado de cada sensor: 2 MiB de memória e até 9 millicores.
+
+**Testado em contêineres locais:**
+
+- o sensor, com `tcpdump` 4.99 (UBI 9) e 4.9 (reconstrução do RHEL 8), `gawk` 4.2 e 5.1, `mawk` 1.3.4 e o awk do macOS, em Bash 3.2 a 5.2;
+- a captura real, na imagem do sensor, **sem root, só com `NET_RAW`** e com o sistema de arquivos somente leitura. `NET_ADMIN` não foi necessário;
+- o ciclo completo: captura, envio e painel, com o Mission Control na imagem `ubi9/php-82` e um MySQL 8.0 (a imagem comunitária `quay.io/sclorg/mysql-80-c9s`), e também com SQLite;
+- a instalação em Linux com systemd 252 (imagem `ubi9/ubi-init`), com as restrições da unidade em vigor;
+- o painel, no Chrome.
+
+**Não testado, e depende de laboratório:**
+
+- outras versões do OpenShift, outro plugin de rede e clusters com muitos nós: o teste foi em um cluster só, pequeno;
+- Kubernetes sem OpenShift;
+- nós de controle (o cluster de teste não os expõe), `tolerations` e `nodeSelector` diferentes do padrão;
+- a captura contínua, o certificado de uma autoridade interna (`LS_DNS_CA`) e a instalação em ambiente desconectado;
+- a sonda que reinicia um sensor travado;
+- a instalação em Ubuntu, CentOS e RHEL 7 e 8 (só os testes do sensor rodaram em Ubuntu 24.04 e em uma reconstrução do RHEL 8);
+- o instalador com cron;
+- volume real: os números de [overhead](docs/limitacoes.md#overhead) vêm de uma máquina de desenvolvimento;
+- o painel em Firefox e Safari;
+- a imagem `quay.io/lagomes/dns-sensor` só existe depois da primeira execução do workflow.

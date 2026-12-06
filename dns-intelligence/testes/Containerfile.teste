@@ -1,0 +1,9 @@
+# Imagem descartável para gerar as fixtures e testar a captura em contêiner.
+# Não é a imagem do sensor: acrescenta o Python e o iproute, usados só para
+# produzir consultas DNS de teste em endereços das faixas de documentação.
+ARG BASE=registry.access.redhat.com/ubi9/ubi-minimal:latest
+FROM ${BASE}
+ARG PACOTES="tcpdump gawk jq util-linux-core python3 iproute findutils libcap"
+RUN microdnf install -y --nodocs ${PACOTES} && microdnf clean all
+# O sensor roda sem root: a capability de captura fica no binário do tcpdump.
+RUN setcap cap_net_raw+ep /usr/sbin/tcpdump && getcap /usr/sbin/tcpdump

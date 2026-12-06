@@ -32,10 +32,12 @@ REPOSITORIO = "https://github.com/LucianoRed/lateralshield"
 NOMES_CURTOS = {"openshift": "OpenShift", "rhel": "RHEL", "jboss-eap": "JBoss EAP", "aap": "AAP"}
 
 # Um ConfigMap aplicado com "oc apply" guarda uma cópia de si mesmo em uma anotação
-# limitada a 262144 bytes. Por isso os arquivos são divididos em dois ConfigMaps.
+# limitada a 262144 bytes. Por isso os arquivos são divididos em mais de um ConfigMap.
 CONFIGMAPS = {
     "mission-control-web": ["index.html", "index.php", "relatorio.php", ".htaccess"],
     "mission-control-dados": ["data.js"],
+    # DNS Intelligence, componente opcional: API de ingestão e painel.
+    "mission-control-dns": ["dns.php", "dns.js"],
 }
 LIMITE_CONFIGMAP = 200_000
 

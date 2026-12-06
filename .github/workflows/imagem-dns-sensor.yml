@@ -1,0 +1,66 @@
+---
+name: Imagem do sensor DNS (Quay.io)
+
+"on":
+  push:
+    branches: [main]
+    paths:
+      - "dns-intelligence/Containerfile"
+      - "dns-intelligence/sensor/**"
+      - ".github/workflows/imagem-dns-sensor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Validar configurações do Quay.io
+        id: config
+        env:
+          QUAY_NS: ${{ vars.QUAY_NAMESPACE || secrets.QUAY_NAMESPACE }}
+        run: |
+          if [ -z "$QUAY_NS" ]; then
+            echo "Erro: defina QUAY_NAMESPACE como Variable ou Secret nas configurações do repositório." >&2
+            exit 1
+          fi
+          echo "namespace=$QUAY_NS" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Autenticar no Quay.io
+        uses: docker/login-action@v3
+        with:
+          registry: quay.io
+          username: ${{ secrets.QUAY_USERNAME }}
+          password: ${{ secrets.QUAY_PASSWORD }}
+
+      - name: Gerar tags e metadados
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: quay.io/${{ steps.config.outputs.namespace }}/dns-sensor
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Construir e enviar imagem
+        uses: docker/build-push-action@v6
+        with:
+          context: dns-intelligence
+          file: dns-intelligence/Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

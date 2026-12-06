@@ -1,0 +1,6 @@
+dropped privs to root
+tcpdump: verbose output suppressed, use -v or -vv for full protocol decode
+listening on any, link-type LINUX_SLL (Linux cooked v1), capture size 262144 bytes
+55 packets captured
+110 packets received by filter
+0 packets dropped by kernel

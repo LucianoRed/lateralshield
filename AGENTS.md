@@ -25,9 +25,13 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
 | `automacao/playbooks/` | Playbooks `avaliar_*` (somente leitura) e `aplicar_*` | |
 | `automacao/roles/` | Uma role por controle aplicável | |
 | `scripts/catalogo.py` | Valida controles e gera o índice | Fonte da verdade das regras de metadados |
-| `scripts/cves_criticas.py` | Consulta a API Red Hat Security Data e gera a lista de CVEs críticas | Único script que usa a rede. `--check` valida só o formato |
+| `scripts/cves_criticas.py` | Consulta a API Red Hat Security Data e gera a lista de CVEs críticas | Usa a rede. `--check` valida só o formato |
+| `scripts/dns_sufixos.py` | Baixa a Public Suffix List e gera a lista de sufixos do sensor DNS | Usa a rede. `--check` valida só o formato. Com `cves_criticas.py`, são os dois únicos scripts que usam a rede |
 | `mission-control/` | Painel de avaliação: página, API em PHP e manifesto do OpenShift | Segue `mission-control/README.md` |
 | `mission-control/web/data.js`, `mission-control/openshift/mission-control.yaml` | Dados da página e manifesto pronto para `oc apply` | **Gerados por `scripts/mission_control.py`. Nunca edite à mão** |
+| `dns-intelligence/` | Componente opcional: sensor de consultas DNS, imagem, manifestos, instalação Linux e testes | Segue `dns-intelligence/README.md`. Veja a seção própria |
+| `dns-intelligence/sensor/sufixos-publicos.txt` | Regras da Public Suffix List usadas pelo sensor | **Gerado por `scripts/dns_sufixos.py`. Nunca edite à mão** |
+| `mission-control/web/dns.php`, `mission-control/web/dns.js` | API de ingestão e painel do DNS Intelligence | Escritos à mão; entram no manifesto pelo ConfigMap `mission-control-dns` |
 | `apresentacao/` | Decks HTML: o do projeto, em `cliente/` a proposta de trabalho para clientes e, em `repasse/`, o repasse para TAMs e Consultores | Atualize os números quando o catálogo ou o roadmap mudarem |
 | `app-vulneravel-demo/` | Aplicação deliberadamente vulnerável, alvo de teste | Fora do catálogo. Veja a seção própria e `app-vulneravel-demo/README.md` |
 
@@ -131,6 +135,22 @@ A existência de syslog central é a primeira verificação em qualquer ambiente
 - a seção "Sala de crise" mostra o guia de crise e o texto completo das recomendações dentro da página, sem depender de links para o repositório. Mantenha assim: durante um incidente a equipe pode estar sem acesso à internet;
 - nunca versione respostas, relatórios, registros de crise ou exportações de um ambiente real.
 
+## DNS Intelligence
+
+[dns-intelligence/](dns-intelligence/README.md) é um componente **opcional**: um sensor passivo que observa as consultas DNS nos nós do OpenShift, do Kubernetes e em servidores Linux, e uma seção do Mission Control que mostra o resultado. Não é um controle do catálogo: não tem identificador, status nem validador. Ao mexer nele:
+
+- o sensor **só observa**. Não escreva nele bloqueio, resposta a consultas nem alteração do DNS, da rede ou do sistema operacional, e não guarde pacotes (PCAP);
+- mantenha o sensor em Bash, `tcpdump`, `awk` e coreutils, sem dependências novas obrigatórias. O awk precisa funcionar em `gawk`, `mawk` e no awk do macOS: nada de extensões do `gawk`;
+- o privilégio é o mínimo já testado: sem root e só com `NET_RAW` no contêiner. Não acrescente capability, `privileged`, `hostPath`, `hostPID` nem permissão de RBAC sem um teste que mostre a necessidade, e registre o teste em `dns-intelligence/docs/seguranca.md`;
+- o JSON segue `dns-intelligence/docs/contrato.md`. Campo novo e opcional entra sem mudar a versão; qualquer mudança incompatível exige um novo `schema_version`, e a validação em `dns_validar()` muda junto;
+- nomes de domínio, de host e de pod são **dados não confiáveis**, escolhidos por quem faz a consulta. Valide na entrada, use consultas parametrizadas, escape na página e nunca os escreva em log;
+- o painel não apresenta amostras como contagens exatas do período: taxas são "por segundo observado", e contagens são "observadas". Um sinal de heurística é sempre um indício, nunca a comprovação de um comprometimento, e a ausência de sinais não comprova que um ambiente está limpo;
+- as tabelas mudam por migração numerada em `dns_migracoes()`. Não altere uma migração já publicada;
+- os dados do DNS Intelligence ficam fora da cópia de segurança em JSON e dos relatórios, e a importação não os apaga. Mantenha assim: são volumosos e sensíveis;
+- o componente continua opcional: o Mission Control precisa funcionar sem `dns.php` e `dns.js`, e com `MC_DNS=off`;
+- as fixtures de `dns-intelligence/testes/fixtures/` são a saída real do tcpdump, gerada em contêiner entre endereços das faixas de documentação por `gerar_fixtures.sh`. Nunca versione uma captura de ambiente real;
+- não invente o comportamento do OpenShift: o que não foi testado em cluster fica listado em "Estado", no README do componente.
+
 ## App vulnerável de demonstração
 
 [app-vulneravel-demo/](app-vulneravel-demo/README.md) é uma aplicação **deliberadamente vulnerável**, usada só como alvo de teste para demonstrar o quanto a defesa contém um componente invadido. É a exceção à regra "sem material ofensivo": ela existe para ser atacada em laboratório, não para o catálogo. Ao mexer nela:
@@ -163,6 +183,8 @@ python3 scripts/cves_criticas.py --check   # valida o formato da lista de CVEs c
 python3 scripts/mission_control.py     # regenera os dados e o manifesto do Mission Control
 python3 scripts/mission_control.py --check
 python3 scripts/app_vulneravel.py --check   # confirma o manifesto do app vulnerável de demonstração
+python3 scripts/dns_sufixos.py --check      # valida o formato da lista de sufixos do sensor DNS, sem usar a rede
+python3 -m unittest discover -s dns-intelligence/testes   # testes do sensor DNS e da API (a API exige php com SQLite)
 yamllint .
 ( cd automacao && ansible-playbook --syntax-check playbooks/*.yml && ansible-lint )
 ```

@@ -1,0 +1,110 @@
+# Configuração do sensor DNS do LateralShield.
+#
+# Em Linux convencional, copie para /etc/lateralshield/dns-sensor.conf (o
+# instalar.sh faz isso). No OpenShift e no Kubernetes as mesmas variáveis vêm
+# do ConfigMap dns-sensor-config.
+#
+# O arquivo é lido como dado: uma variável por linha, no formato NOME=valor,
+# sem expansão de variáveis nem comandos. Uma variável já definida no ambiente
+# tem precedência sobre o arquivo.
+
+# ---------------------------------------------------------------- identificação
+# Identificador do ambiente, criado no Mission Control em
+# "DNS Intelligence > Sensores e ajustes". Obrigatório para enviar.
+LS_DNS_AMBIENTE=
+
+# Nome do cluster ou do grupo de servidores dentro do ambiente. Opcional.
+LS_DNS_CLUSTER=
+
+# Nome deste nó ou servidor. Padrão: o nome do host.
+#LS_DNS_NO=
+
+# ---------------------------------------------------------------- envio
+# Endereço de ingestão do Mission Control. Sem ele, o sensor escreve o JSON na
+# saída padrão em vez de enviar.
+LS_DNS_URL=
+#LS_DNS_URL=https://mission-control.apps.exemplo.com.br/api/dns/metrics
+
+# Token do ambiente. Prefira o arquivo, com permissão 0600. Quando existe
+# /etc/lateralshield/dns-sensor.token, ele é usado sem precisar desta linha.
+#LS_DNS_TOKEN_ARQUIVO=/etc/lateralshield/dns-sensor.token
+
+# Certificado da autoridade que assina o Mission Control, quando ela não está
+# entre as confiadas pelo sistema. O certificado do servidor é sempre validado.
+#LS_DNS_CA=/etc/lateralshield/ca.crt
+
+# Tentativas de envio, espera inicial entre elas (dobra a cada tentativa) e
+# tempo limite de cada uma, em segundos.
+#LS_DNS_TENTATIVAS=3
+#LS_DNS_ESPERA=2
+#LS_DNS_TEMPO_LIMITE=10
+
+# Buffer local opcional: guarda as amostras que não puderam ser enviadas e as
+# reenvia depois. Limitado em quantidade; diretório 0700 e arquivos 0600.
+# Os arquivos contêm os nomes consultados: trate o diretório como sensível.
+#LS_DNS_BUFFER_DIR=/var/lib/lateralshield/dns-buffer
+#LS_DNS_BUFFER_MAX=50
+
+# ---------------------------------------------------------------- coleta
+# "amostrado": captura LS_DNS_DURACAO segundos a cada LS_DNS_INTERVALO.
+# "continuo": uma captura atrás da outra, para uso durante incidentes.
+#LS_DNS_MODO=amostrado
+#LS_DNS_INTERVALO=60
+#LS_DNS_DURACAO=10
+
+# Atraso aleatório máximo, em segundos, para os sensores não enviarem todos ao
+# mesmo tempo.
+#LS_DNS_JITTER=10
+
+# Interface de captura: "any" ou o nome de uma interface.
+#LS_DNS_INTERFACE=any
+
+# Portas de destino observadas, separadas por espaço.
+#LS_DNS_PORTAS=53
+
+# Servidores DNS observados:
+#   todos   qualquer destino nas portas acima (padrão em Linux convencional)
+#   auto    os "nameserver" do /etc/resolv.conf (padrão no Kubernetes e no OpenShift,
+#           onde o resolv.conf do pod aponta para o serviço DNS do cluster)
+#   lista   endereços IPv4 ou IPv6 separados por espaço
+# Em um servidor com resolvedor local (systemd-resolved, dnsmasq, unbound),
+# "todos" conta a mesma consulta duas vezes: a do aplicativo para o resolvedor
+# local e a do resolvedor para fora. Use "auto" ou informe só um dos dois lados.
+#LS_DNS_SERVIDORES=todos
+
+# Sufixos internos, que não entram na contagem, separados por espaço. Padrão:
+# "in-addr.arpa ip6.arpa", mais "cluster.local" no Kubernetes e no OpenShift.
+#LS_DNS_SUFIXOS_INTERNOS=in-addr.arpa ip6.arpa
+
+# "sim" acrescenta à lista acima os sufixos de busca do /etc/resolv.conf, como
+# compute.internal. Padrão: "sim" no Kubernetes e no OpenShift, "nao" em Linux.
+#LS_DNS_SUFIXOS_AUTO=nao
+
+# "nao" desliga o descarte de pacotes repetidos (o mesmo pacote visto em mais
+# de uma interface).
+#LS_DNS_DEDUP=sim
+
+# Opções extras do tcpdump, como "-p" para não usar o modo promíscuo.
+#LS_DNS_TCPDUMP_OPCOES=
+
+# ---------------------------------------------------------------- limites
+# Pacotes por amostra: limita memória e CPU. Ao atingir o limite, a captura
+# termina antes e a amostra é marcada como parcial.
+#LS_DNS_MAX_PACOTES=20000
+
+# Cardinalidade do JSON: domínios por amostra e, por domínio, nomes, origens e
+# pares de origem e nome. Os totais continuam exatos; o que passa do limite
+# deixa de ser listado.
+#LS_DNS_MAX_DOMINIOS=300
+#LS_DNS_MAX_FQDNS=50
+#LS_DNS_MAX_ORIGENS=50
+#LS_DNS_MAX_DETALHES=100
+
+# Tamanho máximo do JSON, em bytes. Se passar, os limites acima são reduzidos
+# até caber.
+#LS_DNS_MAX_CARGA=524288
+
+# ---------------------------------------------------------------- Kubernetes
+# "nao" desliga a associação entre IP de origem e pod, que lista os pods do nó
+# pela API do cluster.
+#LS_DNS_CORRELACAO=auto

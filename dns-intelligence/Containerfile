@@ -1,0 +1,25 @@
+# Sensor do DNS Intelligence do LateralShield.
+#
+# Imagem mínima, baseada na UBI 9: o sensor (Bash e awk), o tcpdump e a lista
+# de sufixos públicos. O jq serve só para associar os IPs de origem aos pods do
+# nó, e o util-linux-core traz o flock, que impede execuções sobrepostas.
+#
+#   podman build -t lateralshield-dns-sensor dns-intelligence/
+#
+# O sensor roda sem root (UID 1001). A única capability, NET_RAW, fica no
+# binário do tcpdump: o Bash, o awk e o curl rodam sem nenhuma. Para isso o
+# contêiner precisa de NET_RAW no conjunto permitido e não pode proibir a
+# elevação de privilégio (allowPrivilegeEscalation), ou o kernel ignora a
+# capability do arquivo. Veja docs/seguranca.md.
+FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
+
+RUN microdnf install -y --nodocs --setopt=install_weak_deps=0 tcpdump jq util-linux-core libcap \
+    && microdnf clean all \
+    && setcap cap_net_raw+ep /usr/sbin/tcpdump
+
+COPY sensor/lateralshield-dns-sensor /usr/local/bin/lateralshield-dns-sensor
+COPY sensor/sufixos-publicos.txt /usr/share/lateralshield/sufixos-publicos.txt
+
+USER 1001
+ENTRYPOINT ["/usr/local/bin/lateralshield-dns-sensor"]
+CMD ["executar"]

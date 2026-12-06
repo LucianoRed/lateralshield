@@ -1,0 +1,957 @@
+#!/usr/bin/env bash
+# Sensor do DNS Intelligence do LateralShield.
+#
+# Observa de forma passiva as consultas DNS que passam pelo nó ou servidor,
+# agrega os nomes consultados por domínio e envia um resumo em JSON ao Mission
+# Control. Não guarda pacotes (PCAP), não bloqueia nada e não altera o sistema.
+#
+# Dependências: bash, tcpdump, awk, sort, timeout e date. O envio usa curl.
+# flock (trava entre execuções) e jq (correlação com pods) são opcionais.
+#
+# Configuração: variáveis LS_DNS_* do ambiente ou do arquivo indicado em
+# LS_DNS_CONFIG (padrão /etc/lateralshield/dns-sensor.conf). O ambiente tem
+# precedência. Todas as variáveis estão descritas em dns-sensor.conf.exemplo.
+#
+# Uso: lateralshield-dns-sensor ajuda
+
+set -u
+
+LS_VERSAO="0.1.0"
+LS_ESQUEMA=1
+PROGRAMA="lateralshield-dns-sensor"
+TAB="$(printf '\t')"
+TRABALHO=""
+FILHO=""
+
+# --------------------------------------------------------------- agregação
+# Lê a saída de texto do tcpdump e conta as consultas por domínio registrável.
+# Escreve um registro por linha, separado por tabulação:
+#   <consultas do domínio> <domínio> D <consultas> <FQDNs> <origens> <maior rótulo> <maior nome>
+#   <consultas do domínio> <domínio> H <consultas> <FQDN>
+#   <consultas do domínio> <domínio> P <consultas> <origem> <FQDN>
+#   <consultas do domínio> <domínio> Q <consultas> <tipo>
+#   <consultas do domínio> <domínio> S <consultas> <origem>
+# Os totais vão para o arquivo indicado em "meta".
+AWK_AGREGAR='
+function registravel(nome,    n, lab, i, s, suf, r) {
+  n = split(nome, lab, ".")
+  s = ""
+  for (i = n; i >= 1; i--) { s = (s == "" ? lab[i] : lab[i] "." s); suf[i] = s }
+  r = ""
+  if (tem_psl) {
+    # Do sufixo mais longo para o mais curto: vale a primeira regra encontrada.
+    for (i = 1; i <= n; i++) {
+      if (suf[i] in excecao) { r = suf[i]; break }
+      if ((suf[i] in regra) || (i < n && (suf[i + 1] in curinga))) { r = (i > 1 ? suf[i - 1] : suf[i]); break }
+    }
+  }
+  # Sem regra aplicável: os dois últimos rótulos.
+  if (r == "") r = (n >= 2 ? suf[n - 1] : nome)
+  return r
+}
+function medir(dom, nome,    resto, n, lab, i) {
+  if (length(nome) > mnome[dom]) mnome[dom] = length(nome)
+  if (length(nome) <= length(dom)) return
+  resto = substr(nome, 1, length(nome) - length(dom) - 1)
+  n = split(resto, lab, ".")
+  for (i = 1; i <= n; i++) if (length(lab[i]) > mrot[dom]) mrot[dom] = length(lab[i])
+}
+BEGIN {
+  nsuf = split(sufixos, suf_int, " ")
+  tem_psl = 0
+  if (psl != "") {
+    while ((getline linha < psl) > 0) {
+      if (linha == "" || substr(linha, 1, 1) == "/") continue
+      if (substr(linha, 1, 1) == "!") excecao[substr(linha, 2)] = 1
+      else if (substr(linha, 1, 2) == "*.") curinga[substr(linha, 3)] = 1
+      else regra[linha] = 1
+      tem_psl = 1
+    }
+    close(psl)
+  }
+}
+{
+  linhas++
+  origem = ""; qi = 0
+  for (i = 1; i < NF; i++) {
+    if (origem == "" && ($i == "IP" || $i == "IP6")) origem = $(i + 1)
+    else if ($i ~ /^[A-Za-z][A-Za-z0-9-]*[?]$/) { qi = i; break }
+  }
+  if (origem == "" || qi == 0) next
+  vistas++
+  porta = origem
+  sub(/^.*[.]/, "", porta)
+  sub(/[.][0-9]+$/, "", origem)
+  tipo = substr($qi, 1, length($qi) - 1)
+  nome = tolower($(qi + 1))
+  if (substr(nome, length(nome)) == ".") nome = substr(nome, 1, length(nome) - 1)
+  # Consulta à raiz (".").
+  if (nome == "") { excluidas++; next }
+  if (length(nome) > 253 || nome !~ /^[a-z0-9_-]+([.][a-z0-9_-]+)*$/ || origem !~ /^[0-9a-fA-F:.]+$/) { invalidas++; next }
+
+  # O mesmo pacote visto em mais de uma interface tem origem, porta, identificador, tipo e nome iguais.
+  if (dedup) {
+    id = ""
+    for (j = qi - 1; j >= 1 && j >= qi - 3; j--) if ($j ~ /^[0-9]+[^0-9]*$/) { id = $j + 0; break }
+    if (id != "") {
+      chave = origem SUBSEP porta SUBSEP id SUBSEP tipo SUBSEP nome
+      if (chave in visto) { duplicadas++; next }
+      visto[chave] = 1
+    }
+  }
+
+  if (nome == ignorar) { excluidas++; next }
+  tam = length(nome)
+  for (k = 1; k <= nsuf; k++) {
+    ts = length(suf_int[k])
+    if (nome == suf_int[k] || (tam > ts && substr(nome, tam - ts) == "." suf_int[k])) { excluidas++; next }
+  }
+
+  if (nome in dom_de) dom = dom_de[nome]
+  else { dom = registravel(nome); dom_de[nome] = dom; nfq++; dfq[dom]++; medir(dom, nome) }
+  total++
+  if ($0 ~ /Flags \[/) tcp++
+  tq[tipo]++
+  dq[dom]++
+  dtq[dom, tipo]++
+  hq[nome]++
+  if (!((dom, origem) in sq)) dsrc[dom]++
+  sq[dom, origem]++
+  pq[dom, origem, nome]++
+}
+END {
+  OFS = "\t"
+  nd = 0
+  for (d in dq) { nd++; print dq[d], d, "D", dq[d], dfq[d], dsrc[d], mrot[d] + 0, mnome[d] + 0 }
+  for (n in hq) print dq[dom_de[n]], dom_de[n], "H", hq[n], n
+  for (k in sq) { split(k, a, SUBSEP); print dq[a[1]], a[1], "S", sq[k], a[2] }
+  for (k in pq) { split(k, a, SUBSEP); print dq[a[1]], a[1], "P", pq[k], a[2], a[3] }
+  for (k in dtq) { split(k, a, SUBSEP); print dq[a[1]], a[1], "Q", dtq[k], a[2] }
+  print "m", "vistas", vistas + 0 > meta
+  print "m", "excluidas", excluidas + 0 > meta
+  print "m", "invalidas", invalidas + 0 > meta
+  print "m", "duplicadas", duplicadas + 0 > meta
+  print "m", "tcp", tcp + 0 > meta
+  print "m", "total", total + 0 > meta
+  print "m", "dominios", nd > meta
+  print "m", "fqdns", nfq + 0 > meta
+  print "m", "metodo", (tem_psl ? "psl" : "fallback") > meta
+  for (t in tq) print "t", t, tq[t] > meta
+}
+'
+
+# --------------------------------------------------------------- JSON
+# Recebe os registros ordenados (domínios por volume, e dentro de cada um os
+# itens por volume) e escreve o JSON, aplicando os limites de cardinalidade.
+AWK_FORMATAR='
+function q(s,    i, c, r) {
+  r = ""
+  for (i = 1; i <= length(s); i++) {
+    c = substr(s, i, 1)
+    if (c == "\\") r = r "\\\\"
+    else if (c == "\"") r = r "\\\""
+    else if (c < " ") r = r " "
+    else r = r c
+  }
+  return "\"" r "\""
+}
+function recuo(n,    s) { s = ""; if (bonito) while (n-- > 0) s = s "  "; return s }
+function sai(s) { buf = buf s; if (length(buf) > 4096) { printf "%s", buf; buf = "" } }
+function item() { if (!prim[nivel]) sai(","); prim[nivel] = 0; sai(NL recuo(nivel)) }
+function abre(k, ch) { if (nivel > 0) item(); sai((k == "" ? "" : q(k) SEP) ch); nivel++; prim[nivel] = 1 }
+function fecha(ch) { nivel--; if (!prim[nivel + 1]) sai(NL recuo(nivel)); sai(ch) }
+function par(k, v) { item(); sai(q(k) SEP v) }
+function num(v) { return (v == "" ? "null" : v + 0) }
+function lista(k, texto,    n, a, i, s) {
+  n = split(texto, a, " ")
+  s = "["
+  for (i = 1; i <= n; i++) s = s (i > 1 ? "," ESP : "") q(a[i])
+  par(k, s "]")
+}
+function detalhe(origem, nome, n) {
+  item()
+  sai("{" q("source") SEP q(origem) "," ESP q("hostname") SEP q(nome) "," ESP q("queries") SEP (n + 0) "}")
+}
+function limpar() {
+  nh = 0; np = 0; nq = 0; ns = 0
+  split("", resto)
+}
+function descarrega(    i, soltos, sobra) {
+  if (atual == "" || pulado) return
+  abre(atual, "{")
+  par("queries", d_q + 0); par("unique_fqdns", d_f + 0); par("unique_sources", d_s + 0)
+  par("max_label_length", d_r + 0); par("max_name_length", d_n + 0)
+  abre("query_types", "{"); for (i = 1; i <= nq; i++) par(qn[i], qc[i] + 0); fecha("}")
+  abre("hostnames", "{"); for (i = 1; i <= nh; i++) par(hn[i], hc[i] + 0); fecha("}")
+  abre("sources", "{"); for (i = 1; i <= ns && i <= max_src; i++) par(sn[i], sc[i] + 0); fecha("}")
+  abre("details", "[")
+  for (i = 1; i <= np; i++) detalhe(ps[i], ph[i], pc[i])
+  # O que passou do limite de pares fica somado por origem, com o nome vazio:
+  # a soma dos detalhes continua igual ao total do domínio.
+  soltos = 0; sobra = 0
+  for (i = 1; i <= ns; i++) {
+    if (!(sn[i] in resto)) continue
+    if (soltos < max_src) { soltos++; usado[sn[i]] = 1; detalhe(sn[i], "", resto[sn[i]]) }
+    else sobra += resto[sn[i]]
+  }
+  if (sobra > 0) detalhe("", "", sobra)
+  fecha("]")
+  fecha("}")
+}
+BEGIN {
+  NL = (bonito ? "\n" : ""); SEP = (bonito ? ": " : ":"); ESP = (bonito ? " " : "")
+  nivel = 0; buf = ""; ntipos = 0; npods = 0
+  while ((getline linha < meta) > 0) {
+    split(linha, a, "\t")
+    if (a[1] == "m") m[a[2]] = a[3]
+    else if (a[1] == "t") { ntipos++; tn[ntipos] = a[2]; tc[ntipos] = a[3] }
+  }
+  close(meta)
+  if (pods != "") {
+    while ((getline linha < pods) > 0) {
+      if (split(linha, a, "\t") != 3) continue
+      npods++; pip[npods] = a[1]; pns[npods] = a[2]; ppod[npods] = a[3]
+    }
+    close(pods)
+  }
+  abre("", "{")
+  par("schema_version", ENVIRON["LS_J_ESQUEMA"] + 0)
+  par("sample_id", q(ENVIRON["LS_J_ID"]))
+  par("timestamp", q(ENVIRON["LS_J_TS"]))
+  par("environment_id", q(ENVIRON["LS_J_AMBIENTE"]))
+  par("cluster_id", q(ENVIRON["LS_J_CLUSTER"]))
+  par("sensor_id", q(ENVIRON["LS_J_SENSOR"]))
+  par("sensor_version", q(ENVIRON["LS_J_VERSAO"]))
+  par("platform", q(ENVIRON["LS_J_PLATAFORMA"]))
+  par("node", q(ENVIRON["LS_J_NO"]))
+  par("capture_status", q(ENVIRON["LS_J_STATUS"]))
+  if (ENVIRON["LS_J_ERRO"] != "") par("capture_error", q(ENVIRON["LS_J_ERRO"]))
+  par("capture_mode", q(ENVIRON["LS_J_MODO"]))
+  par("interval_seconds", ENVIRON["LS_J_INTERVALO"] + 0)
+  par("sample_seconds", ENVIRON["LS_J_DURACAO"] + 0)
+  par("capture_duration", sprintf("%.2f", ENVIRON["LS_J_DURACAO_REAL"] + 0))
+  par("interface", q(ENVIRON["LS_J_INTERFACE"]))
+  lista("dns_servers", ENVIRON["LS_J_SERVIDORES"])
+  lista("ports", ENVIRON["LS_J_PORTAS"])
+  lista("excluded_suffixes", ENVIRON["LS_J_SUFIXOS"])
+  par("domain_method", q(m["metodo"] == "" ? "fallback" : m["metodo"]))
+  par("packets_captured", num(ENVIRON["LS_J_CAPTURADOS"]))
+  par("packets_received", num(ENVIRON["LS_J_RECEBIDOS"]))
+  par("packets_dropped", num(ENVIRON["LS_J_DESCARTADOS"]))
+  par("queries_seen", m["vistas"] + 0)
+  par("queries_excluded", m["excluidas"] + 0)
+  par("queries_invalid", m["invalidas"] + 0)
+  par("queries_duplicated", m["duplicadas"] + 0)
+  par("queries_tcp", m["tcp"] + 0)
+  par("total_queries", m["total"] + 0)
+  par("unique_domains", m["dominios"] + 0)
+  par("unique_fqdns", m["fqdns"] + 0)
+  abre("query_types", "{"); for (i = 1; i <= ntipos; i++) par(tn[i], tc[i] + 0); fecha("}")
+  abre("domains", "{")
+  atual = ""; nd = 0; pulado = 0
+  limpar()
+}
+{
+  if ($2 != atual) {
+    descarrega()
+    atual = $2; nd++; pulado = (nd > max_dom)
+    limpar()
+  }
+  if ($3 == "D") {
+    if (pulado) { omit_d++; omit_q += $4; corte["domains"] = 1 }
+    d_q = $4; d_f = $5; d_s = $6; d_r = $7; d_n = $8
+  }
+  if (pulado) next
+  if ($3 == "H") {
+    if (nh < max_fq) { nh++; hn[nh] = $5; hc[nh] = $4 } else corte["hostnames"] = 1
+  } else if ($3 == "P") {
+    if (np < max_det) { np++; ps[np] = $5; ph[np] = $6; pc[np] = $4; usado[$5] = 1 }
+    else { corte["details"] = 1; resto[$5] += $4 }
+  } else if ($3 == "Q") {
+    nq++; qn[nq] = $5; qc[nq] = $4
+  } else if ($3 == "S") {
+    ns++; sn[ns] = $5; sc[ns] = $4
+    if (ns > max_src) corte["sources"] = 1
+  }
+}
+END {
+  descarrega()
+  fecha("}")
+  par("omitted_domains", omit_d + 0)
+  par("omitted_queries", omit_q + 0)
+  if (ENVIRON["LS_J_CORTE_PACOTES"] == "1") corte["packets"] = 1
+  if (ENVIRON["LS_J_CORTE_CARGA"] == "1") corte["payload"] = 1
+  n = split("packets domains hostnames sources details payload", ordem, " ")
+  cortes = ""
+  for (i = 1; i <= n; i++) if (ordem[i] in corte) cortes = cortes (cortes == "" ? "" : " ") ordem[i]
+  lista("limits_hit", cortes)
+  abre("workloads", "{")
+  for (i = 1; i <= npods; i++) {
+    if (!(pip[i] in usado) || (pip[i] in posto)) continue
+    posto[pip[i]] = 1
+    item()
+    sai(q(pip[i]) SEP "{" q("namespace") SEP q(pns[i]) "," ESP q("pod") SEP q(ppod[i]) "}")
+  }
+  fecha("}")
+  fecha("}")
+  sai("\n")
+  printf "%s", buf
+}
+'
+
+# --------------------------------------------------------------- utilitários
+registrar() {
+  printf '%s %s: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PROGRAMA" "$*" >&2
+}
+
+falhar() {
+  registrar "ERRO: $*"
+  exit 1
+}
+
+limpar_trabalho() {
+  if [ -n "$TRABALHO" ] && [ -d "$TRABALHO" ]; then rm -rf "$TRABALHO"; fi
+}
+
+encerrar() {
+  if [ -n "$FILHO" ]; then kill "$FILHO" 2>/dev/null; fi
+  limpar_trabalho
+  exit 0
+}
+
+# Segundos desde 1970, com milésimos quando o date os fornece.
+agora_s() {
+  local t
+  t="$(date +%s.%N 2>/dev/null)"
+  case "$t" in
+    *N* | "") date +%s ;;
+    *) printf '%s\n' "${t%??????}" ;;
+  esac
+}
+
+aleatorio() {
+  local h
+  h="$(od -An -N4 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')"
+  if [ -n "$h" ]; then printf '%s' "$h"; else printf '%04x%04x' "$RANDOM" "$RANDOM"; fi
+}
+
+# Dorme sem impedir que um sinal encerre o processo.
+dormir() {
+  [ "$1" -gt 0 ] 2>/dev/null || return 0
+  sleep "$1" &
+  FILHO=$!
+  wait "$FILHO"
+  FILHO=""
+}
+
+sim() {
+  case "$1" in sim | SIM | Sim | s | 1 | true | yes) return 0 ;; *) return 1 ;; esac
+}
+
+# Recusa valores que não sejam inteiros dentro da faixa.
+inteiro() {
+  local nome="$1" minimo="$2" maximo="$3" valor
+  eval "valor=\"\${$nome}\""
+  case "$valor" in '' | *[!0-9]*) falhar "$nome precisa ser um número inteiro (valor atual: '$valor')" ;; esac
+  if [ "$valor" -lt "$minimo" ] || [ "$valor" -gt "$maximo" ]; then
+    falhar "$nome precisa estar entre $minimo e $maximo (valor atual: $valor)"
+  fi
+}
+
+# --------------------------------------------------------------- configuração
+# O arquivo é lido como dado, linha a linha: nada nele é executado.
+ler_configuracao() {
+  local arquivo="${LS_DNS_CONFIG:-/etc/lateralshield/dns-sensor.conf}" linha nome valor definida do_arquivo=" "
+  [ -r "$arquivo" ] || return 0
+  while IFS= read -r linha || [ -n "$linha" ]; do
+    case "$linha" in LS_DNS_[A-Z]*=*) ;; *) continue ;; esac
+    nome="${linha%%=*}"
+    valor="${linha#*=}"
+    [[ "$nome" =~ ^LS_DNS_[A-Z_]+$ ]] || continue
+    case "$valor" in
+      \"*\") valor="${valor#\"}"; valor="${valor%\"}" ;;
+      \'*\') valor="${valor#\'}"; valor="${valor%\'}" ;;
+    esac
+    # O ambiente tem precedência sobre o arquivo. Dentro do arquivo, vale a última ocorrência.
+    eval "definida=\"\${$nome+x}\""
+    case "$do_arquivo" in *" $nome "*) definida="" ;; esac
+    if [ -z "$definida" ]; then
+      printf -v "$nome" '%s' "$valor"
+      do_arquivo="$do_arquivo$nome "
+    fi
+  done < "$arquivo"
+}
+
+definir_padroes() {
+  if [ -z "${LS_DNS_PLATAFORMA:-}" ]; then
+    if [ -n "${KUBERNETES_SERVICE_HOST:-}" ]; then LS_DNS_PLATAFORMA="kubernetes"; else LS_DNS_PLATAFORMA="linux"; fi
+  fi
+  : "${LS_DNS_AMBIENTE:=}"
+  : "${LS_DNS_CLUSTER:=}"
+  : "${LS_DNS_NO:=$(hostname 2> /dev/null || uname -n 2> /dev/null || echo desconhecido)}"
+  : "${LS_DNS_SENSOR_ID:=${LS_DNS_CLUSTER:+$LS_DNS_CLUSTER/}$LS_DNS_NO}"
+  : "${LS_DNS_MODO:=amostrado}"
+  : "${LS_DNS_INTERVALO:=60}"
+  : "${LS_DNS_DURACAO:=10}"
+  : "${LS_DNS_JITTER:=10}"
+  : "${LS_DNS_INTERFACE:=any}"
+  : "${LS_DNS_PORTAS:=53}"
+  : "${LS_DNS_SNAPLEN:=0}"
+  : "${LS_DNS_TCPDUMP_OPCOES:=}"
+  : "${LS_DNS_RESOLV:=/etc/resolv.conf}"
+  : "${LS_DNS_DEDUP:=sim}"
+  : "${LS_DNS_MAX_PACOTES:=20000}"
+  : "${LS_DNS_MAX_DOMINIOS:=300}"
+  : "${LS_DNS_MAX_FQDNS:=50}"
+  : "${LS_DNS_MAX_ORIGENS:=50}"
+  : "${LS_DNS_MAX_DETALHES:=100}"
+  : "${LS_DNS_MAX_CARGA:=524288}"
+  : "${LS_DNS_URL:=}"
+  : "${LS_DNS_TOKEN:=}"
+  if [ -z "${LS_DNS_TOKEN_ARQUIVO+x}" ]; then
+    LS_DNS_TOKEN_ARQUIVO=""
+    [ ! -r /etc/lateralshield/dns-sensor.token ] || LS_DNS_TOKEN_ARQUIVO="/etc/lateralshield/dns-sensor.token"
+  fi
+  : "${LS_DNS_CA:=}"
+  : "${LS_DNS_PERMITIR_HTTP:=nao}"
+  : "${LS_DNS_TENTATIVAS:=3}"
+  : "${LS_DNS_ESPERA:=2}"
+  : "${LS_DNS_TEMPO_LIMITE:=10}"
+  : "${LS_DNS_BUFFER_DIR:=}"
+  : "${LS_DNS_BUFFER_MAX:=50}"
+  : "${LS_DNS_DIR_EXECUCAO:=/run/lateralshield}"
+  : "${LS_DNS_AWK:=awk}"
+  : "${LS_DNS_CORRELACAO:=auto}"
+  : "${LS_DNS_SA:=/var/run/secrets/kubernetes.io/serviceaccount}"
+  # No Kubernetes, o resolv.conf do pod aponta para o DNS do cluster e traz os
+  # sufixos de busca. Em Linux convencional o padrão é observar todo o tráfego
+  # destinado às portas configuradas, sem presumir a topologia. As zonas de
+  # resolução reversa ficam de fora nos dois casos: são ruído para esta análise.
+  case "$LS_DNS_PLATAFORMA" in
+    kubernetes | openshift)
+      [ -n "${LS_DNS_SERVIDORES+x}" ] || LS_DNS_SERVIDORES="auto"
+      [ -n "${LS_DNS_SUFIXOS_INTERNOS+x}" ] || LS_DNS_SUFIXOS_INTERNOS="cluster.local in-addr.arpa ip6.arpa"
+      : "${LS_DNS_SUFIXOS_AUTO:=sim}"
+      ;;
+    *)
+      [ -n "${LS_DNS_SERVIDORES+x}" ] || LS_DNS_SERVIDORES="todos"
+      [ -n "${LS_DNS_SUFIXOS_INTERNOS+x}" ] || LS_DNS_SUFIXOS_INTERNOS="in-addr.arpa ip6.arpa"
+      : "${LS_DNS_SUFIXOS_AUTO:=nao}"
+      ;;
+  esac
+  if [ -z "${LS_DNS_PSL+x}" ]; then
+    LS_DNS_PSL="/usr/share/lateralshield/sufixos-publicos.txt"
+    [ -r "$LS_DNS_PSL" ] || LS_DNS_PSL="$(cd "$(dirname "$0")" && pwd)/sufixos-publicos.txt"
+  fi
+}
+
+validar_configuracao() {
+  local item
+  inteiro LS_DNS_INTERVALO 5 86400
+  inteiro LS_DNS_DURACAO 1 3600
+  inteiro LS_DNS_JITTER 0 3600
+  inteiro LS_DNS_SNAPLEN 0 262144
+  inteiro LS_DNS_MAX_PACOTES 100 5000000
+  inteiro LS_DNS_MAX_DOMINIOS 1 5000
+  inteiro LS_DNS_MAX_FQDNS 1 1000
+  inteiro LS_DNS_MAX_ORIGENS 1 1000
+  inteiro LS_DNS_MAX_DETALHES 1 5000
+  inteiro LS_DNS_MAX_CARGA 4096 8388608
+  inteiro LS_DNS_TENTATIVAS 1 10
+  inteiro LS_DNS_ESPERA 1 300
+  inteiro LS_DNS_TEMPO_LIMITE 1 300
+  inteiro LS_DNS_BUFFER_MAX 1 10000
+  case "$LS_DNS_MODO" in amostrado | continuo) ;; *) falhar "LS_DNS_MODO precisa ser 'amostrado' ou 'continuo'" ;; esac
+  if [ "$LS_DNS_MODO" = "amostrado" ] && [ "$LS_DNS_DURACAO" -gt "$LS_DNS_INTERVALO" ]; then
+    falhar "LS_DNS_DURACAO ($LS_DNS_DURACAO s) não pode ser maior que LS_DNS_INTERVALO ($LS_DNS_INTERVALO s)"
+  fi
+  [[ "$LS_DNS_INTERFACE" =~ ^[A-Za-z0-9_.:@-]+$ ]] || falhar "LS_DNS_INTERFACE inválida: '$LS_DNS_INTERFACE'"
+  for item in $LS_DNS_PORTAS; do
+    case "$item" in '' | *[!0-9]*) falhar "LS_DNS_PORTAS só aceita números separados por espaço" ;; esac
+    if [ "$item" -lt 1 ] || [ "$item" -gt 65535 ]; then falhar "porta fora da faixa: $item"; fi
+  done
+  [ -n "$LS_DNS_PORTAS" ] || falhar "LS_DNS_PORTAS está vazia"
+  [[ "$LS_DNS_AMBIENTE" =~ ^[A-Za-z0-9._-]{0,64}$ ]] || falhar "LS_DNS_AMBIENTE aceita até 64 letras, números, ponto, hífen e sublinhado"
+}
+
+# Servidores DNS observados: "todos" (nenhum filtro de destino), "auto" (os do resolv.conf) ou uma lista de IPs.
+resolver_servidores() {
+  local lista="" ip
+  case "$LS_DNS_SERVIDORES" in
+    todos | "") SERVIDORES=""; return 0 ;;
+    auto) lista="$("$LS_DNS_AWK" '$1 == "nameserver" { sub(/%.*/, "", $2); print $2 }' "$LS_DNS_RESOLV" 2>/dev/null | tr '\n' ' ')" ;;
+    *) lista="$LS_DNS_SERVIDORES" ;;
+  esac
+  SERVIDORES=""
+  for ip in $lista; do
+    [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] || falhar "servidor DNS inválido: '$ip'"
+    SERVIDORES="${SERVIDORES:+$SERVIDORES }$ip"
+  done
+  [ -n "$SERVIDORES" ] || falhar "nenhum servidor DNS encontrado em $LS_DNS_RESOLV: informe LS_DNS_SERVIDORES"
+}
+
+# Sufixos internos, que não entram na contagem: os configurados e, se pedido, os de busca do resolv.conf.
+resolver_sufixos() {
+  local lista="$LS_DNS_SUFIXOS_INTERNOS" s
+  if sim "$LS_DNS_SUFIXOS_AUTO"; then
+    lista="$lista $("$LS_DNS_AWK" '$1 == "search" || $1 == "domain" { for (i = 2; i <= NF; i++) print $i }' "$LS_DNS_RESOLV" 2>/dev/null | tr '\n' ' ')"
+  fi
+  SUFIXOS=""
+  for s in $lista; do
+    s="$(printf '%s' "$s" | tr 'A-Z' 'a-z')"
+    s="${s#.}"
+    s="${s%.}"
+    [[ "$s" =~ ^[a-z0-9_-]+(\.[a-z0-9_-]+)*$ ]] || continue
+    case " $SUFIXOS " in *" $s "*) ;; *) SUFIXOS="${SUFIXOS:+$SUFIXOS }$s" ;; esac
+  done
+}
+
+montar_filtro() {
+  local destinos="" portas="" item
+  for item in $LS_DNS_PORTAS; do portas="${portas:+$portas or }dst port $item"; done
+  for item in $SERVIDORES; do destinos="${destinos:+$destinos or }dst host $item"; done
+  if [ -n "$destinos" ]; then FILTRO="($destinos) and ($portas)"; else FILTRO="($portas)"; fi
+}
+
+preparar() {
+  ler_configuracao
+  definir_padroes
+  validar_configuracao
+  resolver_servidores
+  resolver_sufixos
+  montar_filtro
+  if sim "$LS_DNS_DEDUP"; then DEDUP=1; else DEDUP=0; fi
+  [ -r "$LS_DNS_PSL" ] || LS_DNS_PSL=""
+  # O nome do próprio Mission Control não entra na contagem.
+  IGNORAR=""
+  if [ -n "$LS_DNS_URL" ]; then
+    IGNORAR="$(printf '%s' "$LS_DNS_URL" | sed -e 's#^[a-zA-Z]*://##' -e 's#[/:].*$##' | tr 'A-Z' 'a-z')"
+  fi
+  TRABALHO="$(mktemp -d "${TMPDIR:-/tmp}/ls-dns.XXXXXX")" || falhar "não foi possível criar o diretório temporário"
+  chmod 700 "$TRABALHO"
+  : > "$TRABALHO/pods.tsv"
+}
+
+# --------------------------------------------------------------- captura
+agregar() {
+  : > "$TRABALHO/meta.bruto"
+  "$LS_DNS_AWK" -v sufixos="$SUFIXOS" -v psl="$LS_DNS_PSL" -v dedup="$DEDUP" -v ignorar="$IGNORAR" \
+    -v meta="$TRABALHO/meta.bruto" "$AWK_AGREGAR" > "$TRABALHO/registros.tsv"
+  LC_ALL=C sort "$TRABALHO/meta.bruto" > "$TRABALHO/meta.tsv"
+}
+
+estatistica() {
+  sed -n "s/^\([0-9][0-9]*\) packets $1.*/\1/p" "$TRABALHO/tcpdump.err" 2>/dev/null | head -n 1
+}
+
+nova_amostra() {
+  A_TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  A_ID="$(date -u +%Y%m%dT%H%M%SZ)-$(aleatorio)"
+  C_STATUS="ok"; C_ERRO=""; C_CAPTURADOS=""; C_RECEBIDOS=""; C_DESCARTADOS=""
+  C_CORTE_PACOTES=0; C_CORTE_CARGA=0; C_DURACAO_REAL=0
+  : > "$TRABALHO/tcpdump.err"
+}
+
+falha_de_captura() {
+  C_STATUS="failed"
+  C_ERRO="$1"
+  agregar < /dev/null
+}
+
+capturar() {
+  local inicio fim rc dependencia
+  nova_amostra
+  for dependencia in tcpdump timeout; do
+    if ! command -v "$dependencia" > /dev/null 2>&1; then
+      falha_de_captura "$dependencia não encontrado"
+      return 0
+    fi
+  done
+  inicio="$(agora_s)"
+  # O --foreground faz o timeout sinalizar só o tcpdump: sem ele, a agregação
+  # era interrompida junto. O SIGINT faz o tcpdump imprimir as estatísticas, e
+  # o -k garante o fim da captura se ele não responder.
+  (
+    # shellcheck disable=SC2086
+    timeout --foreground -s INT -k 5 "$LS_DNS_DURACAO" tcpdump -i "$LS_DNS_INTERFACE" -nn -l \
+      -s "$LS_DNS_SNAPLEN" -c "$LS_DNS_MAX_PACOTES" $LS_DNS_TCPDUMP_OPCOES "$FILTRO" 2> "$TRABALHO/tcpdump.err" | agregar
+    echo "${PIPESTATUS[0]}" > "$TRABALHO/rc"
+  ) &
+  FILHO=$!
+  wait "$FILHO"
+  FILHO=""
+  fim="$(agora_s)"
+  C_DURACAO_REAL="$("$LS_DNS_AWK" -v a="$inicio" -v b="$fim" 'BEGIN { printf "%.2f", b - a }')"
+  rc="$(cat "$TRABALHO/rc" 2> /dev/null || echo 1)"
+  C_CAPTURADOS="$(estatistica captured)"
+  C_RECEBIDOS="$(estatistica 'received by filter')"
+  C_DESCARTADOS="$(estatistica 'dropped by kernel')"
+  # 124: o timeout encerrou a captura, que é o esperado. 0: o limite de pacotes foi atingido antes.
+  if [ "$rc" != "124" ] && [ "$rc" != "0" ]; then
+    C_STATUS="failed"
+    C_ERRO="$(grep -v -E 'verbose output suppressed|listening on|data link type|dropped privs|packets (captured|received|dropped)' "$TRABALHO/tcpdump.err" 2> /dev/null | head -n 1 | cut -c1-200)"
+    [ -n "$C_ERRO" ] || C_ERRO="o tcpdump terminou com o código $rc"
+    agregar < /dev/null
+    return 0
+  fi
+  if [ -z "$C_CAPTURADOS" ]; then
+    C_STATUS="failed"
+    C_ERRO="o tcpdump terminou sem informar as estatísticas da captura"
+    return 0
+  fi
+  if [ "$rc" = "0" ]; then
+    C_STATUS="partial"
+    C_CORTE_PACOTES=1
+  fi
+  if [ -n "$C_DESCARTADOS" ] && [ "$C_DESCARTADOS" -gt 0 ]; then C_STATUS="partial"; fi
+}
+
+# Lê a lista de pods em JSON, como a API do Kubernetes a devolve, e escreve "IP, namespace, pod".
+# Pods na rede do nó ficam de fora: compartilham o IP do nó, e a associação seria ambígua.
+extrair_pods() {
+  jq -r '.items[]? | select(.spec.hostNetwork != true) | . as $p | (.status.podIPs // [])[] | [.ip, $p.metadata.namespace, $p.metadata.name] | @tsv' 2> /dev/null |
+    grep -E "^[0-9A-Fa-f:.]+${TAB}[a-z0-9.-]+${TAB}[a-z0-9.-]+\$" | LC_ALL=C sort -u
+}
+
+# Associa os IPs de origem aos pods deste nó, no momento da captura.
+correlacionar() {
+  : > "$TRABALHO/pods.tsv"
+  case "$LS_DNS_CORRELACAO" in nao | NAO | off | 0) return 0 ;; esac
+  [ -n "${KUBERNETES_SERVICE_HOST:-}" ] && [ -r "$LS_DNS_SA/token" ] || return 0
+  command -v jq > /dev/null 2>&1 && command -v curl > /dev/null 2>&1 || return 0
+  local servidor="$KUBERNETES_SERVICE_HOST" no
+  case "$servidor" in *:*) servidor="[$servidor]" ;; esac
+  no="$(printf '%s' "$LS_DNS_NO" | tr -c 'A-Za-z0-9._-' '_')"
+  printf 'header = "Authorization: Bearer %s"\n' "$(cat "$LS_DNS_SA/token")" |
+    curl --config - --silent --show-error --max-time 8 --connect-timeout 4 --cacert "$LS_DNS_SA/ca.crt" \
+      "https://$servidor:${KUBERNETES_SERVICE_PORT:-443}/api/v1/pods?fieldSelector=spec.nodeName%3D$no" 2> "$TRABALHO/k8s.err" |
+    extrair_pods > "$TRABALHO/pods.tsv"
+  if [ ! -s "$TRABALHO/pods.tsv" ] && [ -s "$TRABALHO/k8s.err" ]; then
+    registrar "correlação com pods indisponível: $(head -n 1 "$TRABALHO/k8s.err" | cut -c1-160)"
+  fi
+  return 0
+}
+
+# Escreve o JSON da amostra. $1: 1 para o formato legível. $2: divisor aplicado aos limites.
+montar() {
+  local bonito="$1" divisor="${2:-1}"
+  LC_ALL=C sort -t "$TAB" -k1,1nr -k2,2 -k3,3 -k4,4nr -k5,5 -k6,6 "$TRABALHO/registros.tsv" |
+    LS_J_ESQUEMA="$LS_ESQUEMA" LS_J_ID="$A_ID" LS_J_TS="$A_TS" LS_J_AMBIENTE="$LS_DNS_AMBIENTE" \
+      LS_J_CLUSTER="$LS_DNS_CLUSTER" LS_J_SENSOR="$LS_DNS_SENSOR_ID" LS_J_VERSAO="$LS_VERSAO" \
+      LS_J_PLATAFORMA="$LS_DNS_PLATAFORMA" LS_J_NO="$LS_DNS_NO" LS_J_STATUS="$C_STATUS" LS_J_ERRO="$C_ERRO" \
+      LS_J_MODO="$A_MODO" LS_J_INTERVALO="$A_INTERVALO" LS_J_DURACAO="$LS_DNS_DURACAO" \
+      LS_J_DURACAO_REAL="$C_DURACAO_REAL" LS_J_INTERFACE="$LS_DNS_INTERFACE" LS_J_SERVIDORES="$SERVIDORES" \
+      LS_J_PORTAS="$LS_DNS_PORTAS" LS_J_SUFIXOS="$SUFIXOS" LS_J_CAPTURADOS="$C_CAPTURADOS" \
+      LS_J_RECEBIDOS="$C_RECEBIDOS" LS_J_DESCARTADOS="$C_DESCARTADOS" LS_J_CORTE_PACOTES="$C_CORTE_PACOTES" \
+      LS_J_CORTE_CARGA="$C_CORTE_CARGA" \
+      "$LS_DNS_AWK" -F "$TAB" -v bonito="$bonito" -v meta="$TRABALHO/meta.tsv" -v pods="$TRABALHO/pods.tsv" \
+      -v max_dom="$((LS_DNS_MAX_DOMINIOS / divisor > 0 ? LS_DNS_MAX_DOMINIOS / divisor : 1))" \
+      -v max_fq="$((LS_DNS_MAX_FQDNS / divisor > 0 ? LS_DNS_MAX_FQDNS / divisor : 1))" \
+      -v max_src="$((LS_DNS_MAX_ORIGENS / divisor > 0 ? LS_DNS_MAX_ORIGENS / divisor : 1))" \
+      -v max_det="$((LS_DNS_MAX_DETALHES / divisor > 0 ? LS_DNS_MAX_DETALHES / divisor : 1))" \
+      "$AWK_FORMATAR"
+}
+
+# Gera o JSON compacto dentro do limite de tamanho, reduzindo os limites de cardinalidade se for preciso.
+montar_carga() {
+  local divisor=1 tamanho
+  while :; do
+    montar 0 "$divisor" > "$TRABALHO/carga.json"
+    tamanho="$(wc -c < "$TRABALHO/carga.json" | tr -d ' ')"
+    if [ "$tamanho" -le "$LS_DNS_MAX_CARGA" ] || [ "$divisor" -ge 64 ]; then break; fi
+    divisor=$((divisor * 2))
+    C_CORTE_CARGA=1
+  done
+}
+
+# --------------------------------------------------------------- envio
+ler_token() {
+  TOKEN="$LS_DNS_TOKEN"
+  if [ -z "$TOKEN" ] && [ -n "$LS_DNS_TOKEN_ARQUIVO" ]; then
+    [ -r "$LS_DNS_TOKEN_ARQUIVO" ] || falhar "não foi possível ler LS_DNS_TOKEN_ARQUIVO ($LS_DNS_TOKEN_ARQUIVO)"
+    TOKEN="$(tr -d ' \r\n' < "$LS_DNS_TOKEN_ARQUIVO")"
+  fi
+  [ -n "$TOKEN" ] || falhar "o envio exige LS_DNS_TOKEN ou LS_DNS_TOKEN_ARQUIVO"
+  [[ "$TOKEN" =~ ^[A-Za-z0-9._~+/=-]+$ ]] || falhar "o token contém caracteres inesperados"
+}
+
+validar_envio() {
+  [ -n "$LS_DNS_AMBIENTE" ] || falhar "o envio exige LS_DNS_AMBIENTE, o identificador do ambiente criado no Mission Control"
+  command -v curl > /dev/null 2>&1 || falhar "curl não encontrado: ele é necessário para o envio"
+  PROTOCOLO="=https"
+  case "$LS_DNS_URL" in
+    https://*) ;;
+    http://*)
+      sim "$LS_DNS_PERMITIR_HTTP" || falhar "LS_DNS_URL precisa usar https://"
+      PROTOCOLO="=http,https"
+      registrar "AVISO: envio sem TLS (LS_DNS_PERMITIR_HTTP=sim). Use apenas em teste local."
+      ;;
+    *) falhar "LS_DNS_URL precisa começar com https://" ;;
+  esac
+  if [ -n "$LS_DNS_CA" ] && [ ! -r "$LS_DNS_CA" ]; then falhar "não foi possível ler LS_DNS_CA ($LS_DNS_CA)"; fi
+  ler_token
+}
+
+# Envia um arquivo. Devolve 0 se o servidor aceitou, 1 se vale tentar de novo e 2 se foi recusado.
+enviar_arquivo() {
+  local arquivo="$1" codigo
+  # O token vai pela entrada padrão do curl, e não pela linha de comando, para não aparecer na lista de processos.
+  # shellcheck disable=SC2086
+  codigo="$(printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" |
+    curl --config - --silent --show-error --output "$TRABALHO/resposta" --write-out '%{http_code}' \
+      --proto "$PROTOCOLO" --max-time "$LS_DNS_TEMPO_LIMITE" --connect-timeout 5 \
+      ${LS_DNS_CA:+--cacert "$LS_DNS_CA"} --header 'Content-Type: application/json' \
+      --user-agent "$PROGRAMA/$LS_VERSAO" --data-binary "@$arquivo" "$LS_DNS_URL" 2> "$TRABALHO/curl.err")" || codigo="000"
+  ULTIMO_CODIGO="$codigo"
+  case "$codigo" in
+    200 | 201 | 202) return 0 ;;
+    000 | 408 | 429 | 5??) return 1 ;;
+    *) return 2 ;;
+  esac
+}
+
+motivo_da_falha() {
+  if [ "$ULTIMO_CODIGO" = "000" ]; then
+    head -n 1 "$TRABALHO/curl.err" 2> /dev/null | cut -c1-160
+  else
+    printf 'HTTP %s %s' "$ULTIMO_CODIGO" "$(tr -d '\r\n' < "$TRABALHO/resposta" 2> /dev/null | cut -c1-160)"
+  fi
+}
+
+guardar_no_buffer() {
+  local total
+  [ -n "$LS_DNS_BUFFER_DIR" ] || return 0
+  mkdir -p "$LS_DNS_BUFFER_DIR" 2> /dev/null && chmod 700 "$LS_DNS_BUFFER_DIR" 2> /dev/null || {
+    registrar "buffer indisponível em $LS_DNS_BUFFER_DIR"
+    return 0
+  }
+  ( umask 077 && cp "$TRABALHO/carga.json" "$LS_DNS_BUFFER_DIR/$A_ID.json" ) || return 0
+  # O buffer é limitado: passando do máximo, as amostras mais antigas são descartadas.
+  total="$(find "$LS_DNS_BUFFER_DIR" -maxdepth 1 -name '*.json' | wc -l | tr -d ' ')"
+  if [ "$total" -gt "$LS_DNS_BUFFER_MAX" ]; then
+    find "$LS_DNS_BUFFER_DIR" -maxdepth 1 -name '*.json' | LC_ALL=C sort | head -n "$((total - LS_DNS_BUFFER_MAX))" |
+      while IFS= read -r antigo; do rm -f "$antigo"; done
+  fi
+}
+
+esvaziar_buffer() {
+  local arquivo rc
+  [ -n "$LS_DNS_BUFFER_DIR" ] && [ -d "$LS_DNS_BUFFER_DIR" ] || return 0
+  find "$LS_DNS_BUFFER_DIR" -maxdepth 1 -name '*.json' | LC_ALL=C sort | head -n 5 > "$TRABALHO/buffer.lista"
+  while IFS= read -r arquivo; do
+    enviar_arquivo "$arquivo"
+    rc=$?
+    # Uma amostra recusada de forma definitiva também sai do buffer.
+    if [ "$rc" -eq 1 ]; then break; fi
+    rm -f "$arquivo"
+  done < "$TRABALHO/buffer.lista"
+}
+
+enviar() {
+  local tentativa=1 rc=1
+  while [ "$tentativa" -le "$LS_DNS_TENTATIVAS" ]; do
+    enviar_arquivo "$TRABALHO/carga.json"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      esvaziar_buffer
+      return 0
+    fi
+    if [ "$rc" -eq 2 ]; then break; fi
+    if [ "$tentativa" -lt "$LS_DNS_TENTATIVAS" ]; then
+      dormir $((LS_DNS_ESPERA * (1 << (tentativa - 1)) + RANDOM % 2))
+    fi
+    tentativa=$((tentativa + 1))
+  done
+  if [ "$rc" -eq 2 ]; then
+    registrar "amostra $A_ID recusada pelo Mission Control: $(motivo_da_falha)"
+  else
+    registrar "amostra $A_ID não enviada depois de $LS_DNS_TENTATIVAS tentativas: $(motivo_da_falha)"
+    guardar_no_buffer
+  fi
+  return 1
+}
+
+# --------------------------------------------------------------- execução
+# Impede duas execuções ao mesmo tempo. Com flock, a trava some com o processo.
+travar() {
+  local diretorio="$LS_DNS_DIR_EXECUCAO" dono
+  if ! mkdir -p "$diretorio" 2> /dev/null || [ ! -w "$diretorio" ]; then
+    registrar "AVISO: $diretorio indisponível; execução sem trava"
+    return 0
+  fi
+  if command -v flock > /dev/null 2>&1; then
+    exec 9> "$diretorio/dns-sensor.lock" || return 0
+    flock -n 9 || { registrar "outra execução está em andamento; esta foi cancelada"; limpar_trabalho; exit 0; }
+    return 0
+  fi
+  if ! mkdir "$diretorio/dns-sensor.trava" 2> /dev/null; then
+    dono="$(cat "$diretorio/dns-sensor.trava/pid" 2> /dev/null || true)"
+    if [ -n "$dono" ] && kill -0 "$dono" 2> /dev/null; then
+      registrar "outra execução está em andamento (PID $dono); esta foi cancelada"
+      limpar_trabalho
+      exit 0
+    fi
+    rm -rf "$diretorio/dns-sensor.trava"
+    mkdir "$diretorio/dns-sensor.trava" 2> /dev/null || return 0
+  fi
+  echo "$$" > "$diretorio/dns-sensor.trava/pid"
+  TRAVA_DIR="$diretorio/dns-sensor.trava"
+}
+
+destravar() {
+  if [ -n "${TRAVA_DIR:-}" ]; then rm -rf "$TRAVA_DIR"; fi
+}
+
+definir_modo() {
+  A_MODO="sampled"
+  A_INTERVALO="$LS_DNS_INTERVALO"
+  if [ "$LS_DNS_MODO" = "continuo" ]; then
+    A_MODO="continuous"
+    A_INTERVALO="$LS_DNS_DURACAO"
+  fi
+}
+
+# Uma amostra: captura, monta e envia. Sem LS_DNS_URL, escreve o JSON compacto na saída padrão.
+ciclo() {
+  # Sinal de vida, usado pela sonda do DaemonSet para reiniciar um sensor travado.
+  : > "$LS_DNS_DIR_EXECUCAO/pulso" 2> /dev/null || true
+  capturar
+  if [ "$C_STATUS" != "failed" ]; then correlacionar; fi
+  montar_carga
+  if [ "$C_STATUS" = "failed" ]; then registrar "captura falhou: $C_ERRO"; fi
+  if [ -n "$LS_DNS_URL" ]; then enviar; else cat "$TRABALHO/carga.json"; fi
+}
+
+cmd_amostra() {
+  preparar
+  definir_modo
+  A_MODO="manual"
+  capturar
+  if [ "$C_STATUS" != "failed" ]; then correlacionar; fi
+  if [ "${1:-}" = "--compacto" ]; then montar_carga; cat "$TRABALHO/carga.json"; else montar 1; fi
+  if [ "$C_STATUS" = "failed" ]; then registrar "captura falhou: $C_ERRO"; return 1; fi
+}
+
+cmd_analisar() {
+  local entrada="-" erros="" compacto=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --compacto) compacto=1 ;;
+      --erros) erros="${2:-}"; shift ;;
+      *) entrada="$1" ;;
+    esac
+    shift
+  done
+  preparar
+  definir_modo
+  A_MODO="manual"
+  nova_amostra
+  [ -z "${LS_DNS_AMOSTRA_ID:-}" ] || A_ID="$LS_DNS_AMOSTRA_ID"
+  [ -z "${LS_DNS_AMOSTRA_TS:-}" ] || A_TS="$LS_DNS_AMOSTRA_TS"
+  C_DURACAO_REAL="$LS_DNS_DURACAO"
+  if [ "$entrada" = "-" ]; then agregar; else agregar < "$entrada"; fi
+  if [ -n "$erros" ]; then
+    cp "$erros" "$TRABALHO/tcpdump.err"
+    C_CAPTURADOS="$(estatistica captured)"
+    C_RECEBIDOS="$(estatistica 'received by filter')"
+    C_DESCARTADOS="$(estatistica 'dropped by kernel')"
+    if [ -n "$C_DESCARTADOS" ] && [ "$C_DESCARTADOS" -gt 0 ]; then C_STATUS="partial"; fi
+  fi
+  if [ -n "${LS_DNS_PODS:-}" ] && [ -r "$LS_DNS_PODS" ]; then LC_ALL=C sort -u "$LS_DNS_PODS" > "$TRABALHO/pods.tsv"; fi
+  if [ "$compacto" -eq 1 ]; then montar_carga; cat "$TRABALHO/carga.json"; else montar 1; fi
+}
+
+cmd_coletar() {
+  preparar
+  definir_modo
+  if [ -n "$LS_DNS_URL" ]; then validar_envio; fi
+  travar
+  # O timer ou o cron disparam todos os sensores no mesmo segundo: o atraso aleatório espalha os envios.
+  if [ "$LS_DNS_JITTER" -gt 0 ]; then dormir $((RANDOM % (LS_DNS_JITTER + 1))); fi
+  ciclo
+  local rc=$?
+  destravar
+  return "$rc"
+}
+
+cmd_executar() {
+  local inicio resto
+  preparar
+  definir_modo
+  if [ -n "$LS_DNS_URL" ]; then validar_envio; fi
+  travar
+  registrar "sensor $LS_VERSAO iniciado: plataforma $LS_DNS_PLATAFORMA, nó $LS_DNS_NO, modo $LS_DNS_MODO, captura de $LS_DNS_DURACAO s a cada $A_INTERVALO s, interface $LS_DNS_INTERFACE, filtro '$FILTRO'"
+  if [ -z "$LS_DNS_PSL" ]; then registrar "AVISO: lista de sufixos públicos não encontrada; domínios agrupados pelos dois últimos rótulos"; fi
+  if [ "$LS_DNS_JITTER" -gt 0 ]; then dormir $((RANDOM % (LS_DNS_JITTER + 1))); fi
+  while :; do
+    inicio="$(date +%s)"
+    ciclo
+    if [ "$LS_DNS_MODO" = "continuo" ]; then continue; fi
+    resto=$((LS_DNS_INTERVALO - ($(date +%s) - inicio)))
+    dormir "$resto"
+  done
+}
+
+cmd_verificar() {
+  local dependencia faltam=0
+  preparar
+  definir_modo
+  echo "Sensor DNS do LateralShield $LS_VERSAO"
+  for dependencia in tcpdump "$LS_DNS_AWK" sort timeout date; do
+    if command -v "$dependencia" > /dev/null 2>&1; then echo "  ok        $dependencia"; else echo "  FALTA     $dependencia"; faltam=1; fi
+  done
+  for dependencia in curl flock jq; do
+    if command -v "$dependencia" > /dev/null 2>&1; then echo "  ok        $dependencia"; else echo "  opcional  $dependencia (ausente)"; fi
+  done
+  echo "Plataforma:        $LS_DNS_PLATAFORMA"
+  echo "Ambiente:          ${LS_DNS_AMBIENTE:-(não definido)}"
+  echo "Cluster:           ${LS_DNS_CLUSTER:-(não definido)}"
+  echo "Nó:                $LS_DNS_NO"
+  echo "Sensor:            $LS_DNS_SENSOR_ID"
+  echo "Modo:              $LS_DNS_MODO (captura de $LS_DNS_DURACAO s a cada $A_INTERVALO s)"
+  echo "Interface:         $LS_DNS_INTERFACE"
+  echo "Servidores DNS:    ${SERVIDORES:-todos}"
+  echo "Filtro:            $FILTRO"
+  echo "Sufixos excluídos: ${SUFIXOS:-(nenhum)}"
+  echo "Sufixos públicos:  ${LS_DNS_PSL:-não encontrada (agrupamento pelos dois últimos rótulos)}"
+  echo "Envio:             ${LS_DNS_URL:-desligado (o JSON vai para a saída padrão)}"
+  if [ -n "$LS_DNS_URL" ]; then validar_envio; echo "Token:             definido"; fi
+  if [ "$(id -u 2> /dev/null)" != "0" ]; then echo "AVISO: sem ser root, a captura depende de o tcpdump ter a capability CAP_NET_RAW."; fi
+  return "$faltam"
+}
+
+ajuda() {
+  cat << FIM
+Sensor DNS do LateralShield $LS_VERSAO: observação passiva de consultas DNS.
+
+Uso: $PROGRAMA <comando>
+
+  amostra [--compacto]       captura uma amostra e escreve o JSON na saída padrão, sem enviar
+  coletar                    captura uma amostra e envia (para o timer do systemd ou o cron)
+  executar                   captura e envia em laço, no intervalo configurado (DaemonSet ou serviço)
+  analisar [arquivo] [--erros <arquivo>] [--compacto]
+                             agrega uma saída de texto do tcpdump já gravada, sem capturar
+  verificar                  mostra as dependências e a configuração em uso
+  versao                     mostra a versão
+
+A configuração vem das variáveis LS_DNS_* do ambiente ou de
+${LS_DNS_CONFIG:-/etc/lateralshield/dns-sensor.conf}.
+FIM
+}
+
+trap limpar_trabalho EXIT
+trap encerrar INT TERM
+
+comando="${1:-ajuda}"
+[ $# -gt 0 ] && shift
+case "$comando" in
+  amostra) cmd_amostra "$@" ;;
+  coletar) cmd_coletar "$@" ;;
+  executar) cmd_executar "$@" ;;
+  analisar) cmd_analisar "$@" ;;
+  verificar) cmd_verificar "$@" ;;
+  extrair-pods) extrair_pods ;;
+  versao | --version) echo "$LS_VERSAO" ;;
+  ajuda | -h | --help) ajuda ;;
+  *) ajuda >&2; exit 2 ;;
+esac

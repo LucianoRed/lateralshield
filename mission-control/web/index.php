@@ -9,6 +9,10 @@
 declare(strict_types=1);
 
 require __DIR__ . '/relatorio.php';
+// DNS Intelligence: componente opcional. Sem o arquivo, o restante funciona como antes.
+if (is_file(__DIR__ . '/dns.php')) {
+    require __DIR__ . '/dns.php';
+}
 
 const MC_STATUS = [
     'controle' => ['nao-avaliado', 'exposto', 'em-implantacao', 'aplicado', 'nao-se-aplica'],
@@ -331,6 +335,13 @@ try {
     }
 
     $pdo = banco();
+    $dns = function_exists('dns_ativo') && dns_ativo();
+
+    // Os sensores DNS não usam a senha do painel: cada ambiente tem um token, que só serve para enviar amostras.
+    if ($dns && $rota === '/api/dns/metrics') {
+        dns_ingerir($pdo, $metodo);
+    }
+
     $sessao = autenticar($pdo);
 
     // Requisições que alteram dados precisam do cabeçalho abaixo: um site de
@@ -344,6 +355,9 @@ try {
     }
     if ($metodo === 'GET' && $rota === '/data.js') {
         entregar_arquivo('data.js', 'application/javascript; charset=utf-8');
+    }
+    if ($metodo === 'GET' && $rota === '/dns.js' && is_file(__DIR__ . '/dns.js')) {
+        entregar_arquivo('dns.js', 'application/javascript; charset=utf-8');
     }
 
     if ($metodo === 'POST' && $rota === '/api/senha') {
@@ -370,8 +384,12 @@ try {
         erro(403, 'Troque a senha inicial antes de continuar.', 'trocar_senha');
     }
 
+    if ($dns && str_starts_with($rota, '/api/dns/')) {
+        dns_api($pdo, $sessao, $metodo, $rota);
+    }
+
     if ($metodo === 'GET' && $rota === '/api/estado') {
-        responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento()]);
+        responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns]);
     }
 
     if ($metodo === 'PUT' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {

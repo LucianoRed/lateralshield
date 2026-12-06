@@ -1,0 +1,82 @@
+---
+# SCC do sensor DNS do LateralShield, só para OpenShift.
+#
+# Mais restritiva que "hostnetwork-v2" no que o sensor não usa (portas do nó,
+# volumes do nó, root) e mais permissiva em um único ponto: a capability
+# NET_RAW, necessária para a captura. Não permite contêiner privilegiado, PID
+# ou IPC do nó, hostPath nem execução como root.
+#
+# allowPrivilegeEscalation precisa ser verdadeiro: a capability fica no binário
+# do tcpdump, e o kernel a ignora quando a elevação está proibida. O conjunto
+# permitido continua limitado a NET_RAW.
+apiVersion: security.openshift.io/v1
+kind: SecurityContextConstraints
+metadata:
+  name: lateralshield-dns-sensor
+  labels:
+    app.kubernetes.io/part-of: lateralshield-dns-intelligence
+  annotations:
+    kubernetes.io/description: >-
+      Sensor DNS do LateralShield: rede do nó e NET_RAW, sem root, sem modo
+      privilegiado e sem volumes do nó.
+allowHostNetwork: true
+allowHostPorts: false
+allowHostPID: false
+allowHostIPC: false
+allowHostDirVolumePlugin: false
+allowPrivilegedContainer: false
+allowPrivilegeEscalation: true
+allowedCapabilities:
+  - NET_RAW
+defaultAddCapabilities: []
+requiredDropCapabilities:
+  - ALL
+readOnlyRootFilesystem: true
+runAsUser:
+  type: MustRunAsNonRoot
+seLinuxContext:
+  type: MustRunAs
+fsGroup:
+  type: RunAsAny
+supplementalGroups:
+  type: RunAsAny
+seccompProfiles:
+  - runtime/default
+volumes:
+  - configMap
+  - downwardAPI
+  - emptyDir
+  - projected
+  - secret
+users: []
+groups: []
+---
+# Só a ServiceAccount do sensor pode usar a SCC, e só no namespace dele.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: usar-scc-dns-sensor
+  namespace: lateralshield-dns
+  labels:
+    app.kubernetes.io/part-of: lateralshield-dns-intelligence
+rules:
+  - apiGroups: ["security.openshift.io"]
+    resources: ["securitycontextconstraints"]
+    resourceNames: ["lateralshield-dns-sensor"]
+    verbs: ["use"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: usar-scc-dns-sensor
+  namespace: lateralshield-dns
+  labels:
+    app.kubernetes.io/part-of: lateralshield-dns-intelligence
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: usar-scc-dns-sensor
+subjects:
+  - kind: ServiceAccount
+    name: dns-sensor
+    namespace: lateralshield-dns

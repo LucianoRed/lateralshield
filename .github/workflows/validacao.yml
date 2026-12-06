@@ -25,6 +25,13 @@ jobs:
         run: python3 scripts/mission_control.py --check
       - name: Conferir o manifesto gerado do app vulnerável de demonstração
         run: python3 scripts/app_vulneravel.py --check
+      - name: Validar o formato da lista de sufixos do sensor DNS
+        run: python3 scripts/dns_sufixos.py --check
+      - name: Testes do DNS Intelligence (sensor e API)
+        # LS_DNS_EXIGIR_PHP faz a falta do PHP com SQLite ser um erro, e não um teste pulado.
+        env:
+          LS_DNS_EXIGIR_PHP: "1"
+        run: python3 -m unittest discover -s dns-intelligence/testes -v
       - name: Instalar ferramentas de lint
         run: pip install ansible-core ansible-lint yamllint
       - name: Lint de YAML

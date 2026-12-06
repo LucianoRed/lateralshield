@@ -1,0 +1,40 @@
+# Sensor DNS do LateralShield: uma amostra por execução, disparada pelo timer.
+[Unit]
+Description=Sensor DNS do LateralShield (uma amostra)
+Documentation=https://github.com/LucianoRed/lateralshield/tree/main/dns-intelligence
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lateralshield-dns-sensor coletar
+# Folga sobre a duração da captura e as tentativas de envio.
+TimeoutStartSec=300
+
+# O sensor precisa de root só para abrir o socket de captura. NET_RAW abre o
+# socket; SETUID e SETGID deixam o tcpdump trocar para o usuário sem
+# privilégio, como ele faz por padrão; KILL deixa o timeout encerrá-lo depois
+# da troca. Nenhuma outra capability fica disponível.
+CapabilityBoundingSet=CAP_NET_RAW CAP_SETUID CAP_SETGID CAP_KILL
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_PACKET AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RuntimeDirectory=lateralshield
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+StateDirectory=lateralshield
+StateDirectoryMode=0700
+
+# Limites de consumo: o sensor não deve competir com a carga do servidor.
+Nice=10
+CPUQuota=20%
+MemoryMax=128M

@@ -108,6 +108,8 @@ Outras tecnologias Red Hat podem entrar no escopo conforme a relevância dos ris
 8. Use a [automação Ansible](automacao/README.md) para repetir avaliação e aplicação em escala.
 9. Registre a situação de cada controle, de cada pergunta e de cada CVE da lista no [Mission Control](mission-control/README.md), que guarda o checklist e emite o relatório em PDF e Excel. Ele abre direto no navegador ou é instalado no OpenShift: veja [Instalação do Mission Control](#instalação-do-mission-control).
 
+Quer ver o que as cargas consultam no DNS, encontrar domínios com padrão de tunelamento e medir o efeito de um controle de contenção? O [DNS Intelligence](dns-intelligence/README.md) é um componente opcional: um sensor passivo nos nós e uma seção própria no Mission Control. Está em rascunho: foi testado em um único cluster de laboratório.
+
 Está com um incidente em andamento? O [guia de crise](docs/guia-de-crise.md) é um checklist para organizar a sala de crise, do levantamento do incidente à volta dos serviços. As [recomendações gerais para incidentes](docs/recomendacoes-para-incidentes.md) reúnem as medidas de emergência, como restringir a entrada no perímetro a endereços do Brasil, com os cuidados e a forma de desfazer cada uma. Os dois estão na seção "Sala de crise" do Mission Control, onde cada item do guia pode ser marcado e registrado.
 
 ## Instalação do Mission Control
@@ -141,7 +143,7 @@ Os comandos agem no projeto atual do `oc`. Aplicado em outro projeto, o manifest
 
 As respostas ficam no banco e não são afetadas: só a aplicação reinicia, e o MySQL, o volume e a senha do `admin` continuam como estavam. Depois, recarregue a página no navegador.
 
-Pré-requisitos, execução em contêiner fora do OpenShift e como recuperar a senha estão no [README do Mission Control](mission-control/README.md). O manifesto foi testado em contêineres locais e **ainda não foi aplicado em um cluster OpenShift**.
+Pré-requisitos, execução em contêiner fora do OpenShift e como recuperar a senha estão no [README do Mission Control](mission-control/README.md). O manifesto foi testado em contêineres locais e em um cluster OpenShift 4.22 de laboratório, na atualização de uma instalação existente.
 
 ## Estrutura do repositório
 
@@ -151,8 +153,9 @@ Pré-requisitos, execução em contêiner fora do OpenShift e como recuperar a s
 | [catalogo/](catalogo/) | Controles, um arquivo por controle, organizados por tecnologia |
 | [automacao/](automacao/) | Playbooks e roles Ansible de avaliação e aplicação |
 | [mission-control/](mission-control/) | Painel de avaliação: checklist dos controles e dos processos, plano de ação e relatório |
+| [dns-intelligence/](dns-intelligence/) | Componente **opcional**: sensor passivo de consultas DNS para OpenShift, Kubernetes e Linux, com a seção "DNS Intelligence" no Mission Control |
 | [app-vulneravel-demo/](app-vulneravel-demo/) | Aplicação **deliberadamente vulnerável**, alvo de teste para demonstrar a contenção. Separada do catálogo, para laboratório isolado |
-| [scripts/](scripts/) | Validação do catálogo e geração do índice, da lista de CVEs críticas e dos arquivos do Mission Control |
+| [scripts/](scripts/) | Validação do catálogo e geração do índice, da lista de CVEs críticas, dos arquivos do Mission Control e da lista de sufixos do sensor DNS |
 | [apresentacao/](apresentacao/) | Deck de apresentação do projeto |
 
 ## Estado atual

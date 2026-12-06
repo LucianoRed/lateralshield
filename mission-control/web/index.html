@@ -325,6 +325,7 @@
   <section class="sec" id="s-processos"></section>
   <section class="sec" id="s-plano"></section>
   <section class="sec" id="s-incidentes"></section>
+  <section class="sec" id="s-dns"></section>
   <section class="sec" id="s-relatorio"></section>
 </main>
 
@@ -351,6 +352,7 @@
 <div id="impressao"></div>
 
 <script src="data.js"></script>
+<script src="dns.js"></script>
 <script>
 (function () {
   'use strict';
@@ -371,7 +373,7 @@
   const LACUNA = ['exposto', 'em-implantacao', 'mitigado', 'nao', 'parcial', 'no-plano'];
   const SECOES = [
     ['visao', 'Visão geral'], ['topologia', 'Topologia de ataque'], ['controles', 'Controles'], ['prioridades', 'Matriz 80/20'], ['mitigacao', 'Mitigação imediata'], ['processos', 'Processos'],
-    ['plano', 'Plano de ação'], ['incidentes', 'Sala de crise'], ['relatorio', 'Relatório e dados']
+    ['plano', 'Plano de ação'], ['incidentes', 'Sala de crise'], ['dns', 'DNS Intelligence'], ['relatorio', 'Relatório e dados']
   ];
   const CHAVE = 'lateralshield-mission-control-v1';
   const BASE = location.protocol === 'file:' ? '../../' : D.repositorio + '/blob/main/';
@@ -379,7 +381,9 @@
   const API = location.origin + location.pathname.replace(/[^/]*$/, '') + 'api/';
 
   const E = { meta: {}, itens: {} };
-  let modo = 'local', usuario = '', armazenamento = '', senhaMinima = 10, salvo = null, trocaObrigatoria = false;
+  let modo = 'local', usuario = '', armazenamento = '', senhaMinima = 10, salvo = null, trocaObrigatoria = false, dnsNoServidor = false;
+  // DNS Intelligence é opcional: a seção só existe se dns.js foi carregado e, no servidor, se o componente está ligado.
+  const temDns = () => !!window.LS_DNS && (modo === 'local' || dnsNoServidor);
   const F = { tec: '', pilar: '', pri: '', st: '', q: '' };
   const abertos = new Set();
 
@@ -585,7 +589,7 @@
     const lacunasProcesso = (c.processo.nao || 0) + (c.processo.parcial || 0);
     const numeros = { controles: [c.controle.exposto || 0, true], mitigacao: [contarCrise(cvesDaJanela()).exposto || 0, true], processos: [lacunasProcesso, true], plano: [n, false] };
     const atual = (location.hash.slice(1).split('/')[0]) || 'visao';
-    $('#nav').innerHTML = SECOES.map(([id, nome]) => {
+    $('#nav').innerHTML = SECOES.filter(s => s[0] !== 'dns' || temDns()).map(([id, nome]) => {
       const num = numeros[id];
       const cnt = num && num[0] ? '<span class="cnt' + (num[1] ? ' hot' : '') + '">' + num[0] + '</span>' : '';
       return '<a href="#' + id + '"' + (id === atual ? ' class="on"' : '') + '>' + nome + cnt + '</a>';
@@ -1307,7 +1311,11 @@
     $('#s-relatorio').innerHTML = h;
   }
 
-  const DESENHAR = { visao: visao, topologia: topologia, controles: controles, prioridades: prioridades, mitigacao: mitigacao, processos: processos, plano: plano, incidentes: incidentes, relatorio: relatorio };
+  function dns() {
+    if (!temDns()) { location.hash = '#visao'; return; }
+    window.LS_DNS.desenhar({ el: $('#s-dns'), api: api, esc: esc, cabecalho: cabecalho, link: link, modo: () => modo, controles: D.controles });
+  }
+  const DESENHAR = { visao: visao, topologia: topologia, controles: controles, prioridades: prioridades, mitigacao: mitigacao, processos: processos, plano: plano, incidentes: incidentes, dns: dns, relatorio: relatorio };
 
   function navegar() {
     const partes = location.hash.slice(1).split('/');
@@ -1587,7 +1595,7 @@
         if ((r.headers.get('content-type') || '').includes('json')) {
           const j = await r.json();
           if (!r.ok) { indisponivel(j.mensagem || ('Erro ' + r.status)); return; }
-          modo = 'servidor'; usuario = j.usuario; armazenamento = j.armazenamento || ''; senhaMinima = j.senha_minima || senhaMinima;
+          modo = 'servidor'; usuario = j.usuario; armazenamento = j.armazenamento || ''; senhaMinima = j.senha_minima || senhaMinima; dnsNoServidor = !!j.dns;
           if (j.deve_trocar) { menu(); rodape(); abrirSenha(true); return; }
           E.meta = j.meta || {}; E.itens = j.itens || {};
         } else if (r.status !== 404) {

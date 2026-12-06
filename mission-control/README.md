@@ -12,6 +12,7 @@ Painel de avaliação do LateralShield: uma página única, com menu fixo à esq
 | **Processos** | As perguntas de pessoas e processos, com resposta `sim`, `parcial` ou `não`. Sem nota e sem nível de maturidade |
 | **Plano de ação** | Itens do guia de crise marcados como `no plano de ação`, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação e perguntas com resposta `não` ou `parcial`, com responsável, prazo e destaque para o que venceu |
 | **Sala de crise** | O [guia de crise](../docs/guia-de-crise.md) como checklist marcável, com situação, responsável e registro por item, e o texto completo das [recomendações gerais para incidentes](../docs/recomendacoes-para-incidentes.md), sem sair da página |
+| **DNS Intelligence** | Opcional: o que os sensores DNS observaram nos ambientes, com rankings, navegação de cluster a hostname, domínios com sinais de comportamento suspeito e comparação de antes e depois de um controle. Ver [DNS Intelligence](../dns-intelligence/README.md) |
 | **Relatório e dados** | Relatório em PDF e Excel, cópia de segurança em JSON (exportar e importar) e troca de senha |
 
 A situação registrada aqui é a do **ambiente avaliado**. Ela não muda o status do controle no catálogo, que continua `rascunho` até a validação em laboratório.
@@ -51,6 +52,16 @@ A seção tem duas abas. **Guia de crise** é o checklist: cada item recebe uma 
 - "Zerar para um novo incidente" limpa a situação e os registros do guia, e tira do plano de ação os itens que estavam nele. Imprima ou exporte antes.
 - O guia guarda um incidente por vez.
 - **Use o guia fora do ambiente afetado.** Se o cluster onde o Mission Control está instalado faz parte do incidente, abra `web/index.html` em uma estação fora dele, ou use o guia impresso.
+
+## DNS Intelligence
+
+A seção só existe na instalação com servidor e só mostra dados depois que um [sensor DNS](../dns-intelligence/README.md) é instalado. Sem sensores, o restante do Mission Control não muda.
+
+- Os sensores enviam amostras para `POST /api/dns/metrics`, pela mesma rota do painel, com um **token por ambiente** criado em "Sensores e ajustes". O token só envia amostras: não lê nem altera nada, e a senha do painel não serve para enviar.
+- Os dados ficam em tabelas próprias (`mc_dns_*`), no mesmo banco. Eles **não entram** na cópia de segurança em JSON nem nos relatórios, e importar uma cópia não os apaga.
+- O volume padrão do MySQL, de 1 Gi, serve para poucos nós. Antes de instalar o sensor em um cluster inteiro, veja o dimensionamento em [limitações e overhead](../dns-intelligence/docs/limitacoes.md#no-mission-control).
+- Os nomes consultados são informação sensível: podem revelar fornecedores, serviços internos e até o dado levado para fora em um tunelamento. O acesso é o do usuário único do painel.
+- Para desligar o componente, defina `MC_DNS=off` no Deployment. As demais variáveis estão no [README do componente](../dns-intelligence/README.md#configuração-do-mission-control).
 
 ## Três formas de usar
 
@@ -169,7 +180,7 @@ Dois arquivos são **gerados** e não devem ser editados à mão:
 | Arquivo | Gerado a partir de |
 |---|---|
 | `web/data.js` | `catalogo/`, `docs/avaliacao-de-processos.md`, `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, `docs/cves-criticas.md`, `docs/mitigacao-imediata.md`, a tabela de logs de `docs/metodologia.md` e a tabela de caminhos de `docs/modelo-de-ameaca.md` |
-| `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/` |
+| `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/`, em três ConfigMaps: página e código, dados e DNS Intelligence |
 
 ```bash
 python3 scripts/mission_control.py           # regenera os dois
@@ -183,6 +194,8 @@ Rode o script sempre que um controle, uma pergunta, a lista de CVEs críticas ou
 | `web/index.html` | A página. Funciona sozinha, com `data.js` |
 | `web/index.php` | Autenticação, API e roteamento. Todas as requisições passam por ele |
 | `web/relatorio.php` | Geração do PDF e da planilha, sem bibliotecas externas |
+| `web/dns.php` | DNS Intelligence: ingestão das amostras, migrações das tabelas `mc_dns_*`, heurísticas e consultas do painel. Opcional: sem ele, o `index.php` segue funcionando |
+| `web/dns.js` | DNS Intelligence: a seção da página. Carregado pelo `index.html` quando existe |
 | `web/.htaccess` | Encaminha tudo para o `index.php` |
 | `openshift/base.yaml` | Secrets, MySQL, Deployment, Service, Route e NetworkPolicies |
 | `Containerfile` | Imagem única, para uso fora do OpenShift |
@@ -201,4 +214,6 @@ A situação `no plano de ação` do guia de crise (página, PDF e planilha), o 
 
 A seção de mitigação imediata, o plano de ação e os relatórios com CVEs, e a cópia de segurança (exportar, aviso de sobrescrita, restauração com data e autor, recusa de arquivos inválidos) foram conferidos no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, e também em modo local. A lista de CVEs foi gerada com uma consulta real à API da Red Hat.
 
-**O manifesto ainda não foi aplicado em um cluster OpenShift.** Rota, NetworkPolicies, volume persistente e a leitura dos ConfigMaps pelo pod dependem de teste em laboratório.
+A seção DNS Intelligence foi conferida no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, com amostras enviadas pelo sensor de verdade (em contêiner e sob o systemd) e com amostras derivadas das fixtures. Os testes automatizados da API rodam com o servidor PHP local e SQLite. Não foi conferida com dezenas de sensores nem com meses de histórico.
+
+O manifesto foi aplicado em um cluster de laboratório (ROSA, OpenShift 4.22) para **atualizar** uma instalação existente: os três ConfigMaps foram lidos pelo pod, a rota HTTPS respondeu, a aplicação continuou falando com o `rhel9/mysql-80` sob as NetworkPolicies e as respostas guardadas no volume não foram afetadas. Uma instalação do zero com esta versão do manifesto, e outras versões do OpenShift, não foram conferidas.

@@ -1,0 +1,15 @@
+# Dispara o sensor DNS do LateralShield a cada intervalo. O instalar.sh ajusta
+# OnUnitActiveSec ao LS_DNS_INTERVALO do arquivo de configuração.
+[Unit]
+Description=Coleta periódica do sensor DNS do LateralShield
+Documentation=https://github.com/LucianoRed/lateralshield/tree/main/dns-intelligence
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=1s
+# O sensor também aplica um atraso aleatório próprio (LS_DNS_JITTER).
+RandomizedDelaySec=5s
+
+[Install]
+WantedBy=timers.target

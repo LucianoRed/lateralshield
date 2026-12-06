@@ -1,0 +1,43 @@
+# Captura contínua, para uso durante um incidente. Fica desligada por padrão.
+#
+#   systemctl start lateralshield-dns-sensor-continuo     # liga, e para o timer
+#   systemctl stop lateralshield-dns-sensor-continuo
+#   systemctl start lateralshield-dns-sensor.timer        # volta à coleta por amostras
+[Unit]
+Description=Sensor DNS do LateralShield (captura contínua)
+Documentation=https://github.com/LucianoRed/lateralshield/tree/main/dns-intelligence
+After=network-online.target
+Wants=network-online.target
+Conflicts=lateralshield-dns-sensor.timer lateralshield-dns-sensor.service
+
+[Service]
+Type=simple
+Environment=LS_DNS_MODO=continuo
+# Janelas de um minuto, uma atrás da outra.
+Environment=LS_DNS_DURACAO=60
+ExecStart=/usr/local/sbin/lateralshield-dns-sensor executar
+Restart=on-failure
+RestartSec=30
+
+CapabilityBoundingSet=CAP_NET_RAW CAP_SETUID CAP_SETGID CAP_KILL
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_PACKET AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RuntimeDirectory=lateralshield
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+StateDirectory=lateralshield
+StateDirectoryMode=0700
+
+Nice=10
+CPUQuota=30%
+MemoryMax=192M
