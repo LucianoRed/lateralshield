@@ -36,7 +36,8 @@ if [ "$TUDO" = "1" ]; then
   rm -f /etc/lateralshield/dns-sensor.conf /etc/lateralshield/dns-sensor.token /var/log/lateralshield-dns-sensor.log
   rmdir /etc/lateralshield 2> /dev/null || true
   rm -rf /var/lib/lateralshield
-  echo "Sensor, configuração, token e buffer removidos."
+  echo "Sensor, configuração, token e o buffer em /var/lib/lateralshield removidos."
+  echo "Se LS_DNS_BUFFER_DIR apontava para outro lugar, apague esse diretório: ele guarda os nomes consultados."
 else
   echo "Sensor removido. A configuração e o token continuam em /etc/lateralshield (use --tudo para removê-los)."
 fi

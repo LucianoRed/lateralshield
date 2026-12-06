@@ -15,8 +15,12 @@
 # Uso: lateralshield-dns-sensor ajuda
 
 set -u
+# Sem expansão de curingas: nenhum valor vindo da configuração ou da rede vira nome de arquivo.
+set -f
+# Comparações, ordenação e classes de caracteres iguais em qualquer sistema.
+export LC_ALL=C
 
-LS_VERSAO="0.1.1"
+LS_VERSAO="0.1.2"
 LS_ESQUEMA=1
 PROGRAMA="lateralshield-dns-sensor"
 TAB="$(printf '\t')"
@@ -58,6 +62,10 @@ function medir(dom, nome,    resto, n, lab, i) {
 }
 BEGIN {
   nsuf = split(sufixos, suf_int, " ")
+  # Tipos contados pelo nome. Qualquer outro vira OTHER: quem consulta escolhe o tipo, e uma
+  # lista sem limite deixaria um workload inflar a amostra até o servidor recusá-la.
+  n = split("A AAAA ANY CAA CNAME DNSKEY DS HTTPS MX NAPTR NS PTR SOA SRV SVCB TXT", lista_tipos, " ")
+  for (i = 1; i <= n; i++) tipo_conhecido[lista_tipos[i]] = 1
   tem_psl = 0
   if (psl != "") {
     while ((getline linha < psl) > 0) {
@@ -73,9 +81,11 @@ BEGIN {
 {
   linhas++
   origem = ""; qi = 0
+  # A pergunta é o primeiro campo terminado em "?" depois da origem: "A?", "TXT?" e também as
+  # formas com classe, como "A (Class 5)?", que de outro modo passariam sem ser vistas.
   for (i = 1; i < NF; i++) {
-    if (origem == "" && ($i == "IP" || $i == "IP6")) origem = $(i + 1)
-    else if ($i ~ /^[A-Za-z][A-Za-z0-9-]*[?]$/) { qi = i; break }
+    if (origem == "" && ($i == "IP" || $i == "IP6")) { origem = $(i + 1); i++ }
+    else if (origem != "" && $i ~ /[?]$/) { qi = i; break }
   }
   if (origem == "" || qi == 0) next
   vistas++
@@ -83,7 +93,14 @@ BEGIN {
   sub(/^.*[.]/, "", porta)
   sub(/[.][0-9]+$/, "", origem)
   tipo = substr($qi, 1, length($qi) - 1)
+  if (tipo == "Type65") tipo = "HTTPS"
+  else if (tipo == "Type64") tipo = "SVCB"
+  if (!(tipo in tipo_conhecido)) tipo = "OTHER"
   nome = tolower($(qi + 1))
+  # Depois do nome vem o tamanho, "(N)", ou outra pergunta. Qualquer outra coisa quer dizer que o
+  # nome tinha um espaço: o pedaço lido não é o nome consultado e não pode ser contado como tal.
+  seguinte = (qi + 2 <= NF ? $(qi + 2) : "")
+  if (seguinte !~ /^[(][0-9]+[)]$/ && seguinte !~ /[?]$/) { invalidas++; next }
   if (substr(nome, length(nome)) == ".") nome = substr(nome, 1, length(nome) - 1)
   # Consulta à raiz (".").
   if (nome == "") { excluidas++; next }
@@ -362,6 +379,9 @@ inteiro() {
 # O arquivo é lido como dado, linha a linha: nada nele é executado.
 ler_configuracao() {
   local arquivo="${LS_DNS_CONFIG:-/etc/lateralshield/dns-sensor.conf}" linha nome valor definida do_arquivo=" "
+  # Um arquivo que existe e não pode ser lido é erro: seguir com os valores padrão, em silêncio,
+  # faria o sensor observar e enviar algo diferente do que foi configurado.
+  if [ -e "$arquivo" ] && [ ! -r "$arquivo" ]; then falhar "não foi possível ler a configuração em $arquivo"; fi
   [ -r "$arquivo" ] || return 0
   while IFS= read -r linha || [ -n "$linha" ]; do
     case "$linha" in LS_DNS_[A-Z]*=*) ;; *) continue ;; esac
@@ -472,6 +492,29 @@ validar_configuracao() {
   done
   [ -n "$LS_DNS_PORTAS" ] || falhar "LS_DNS_PORTAS está vazia"
   [[ "$LS_DNS_AMBIENTE" =~ ^[A-Za-z0-9._-]{0,64}$ ]] || falhar "LS_DNS_AMBIENTE aceita até 64 letras, números, ponto, hífen e sublinhado"
+  # O awk é escolhido pelo nome, e não por um caminho: a configuração não pode apontar para outro programa.
+  case "$LS_DNS_AWK" in awk | gawk | mawk | nawk | original-awk) ;; *) falhar "LS_DNS_AWK aceita awk, gawk, mawk, nawk ou original-awk" ;; esac
+  validar_opcoes_do_tcpdump
+}
+
+# As opções extras do tcpdump vêm de uma lista fechada. Ficam de fora, de propósito, as que
+# gravam pacotes (-w), leem arquivos (-r, -F, -V) ou executam um comando (-z).
+validar_opcoes_do_tcpdump() {
+  local item anterior=""
+  for item in $LS_DNS_TCPDUMP_OPCOES; do
+    case "$anterior" in
+      -B) [[ "$item" =~ ^[0-9]{1,7}$ ]] || falhar "LS_DNS_TCPDUMP_OPCOES: -B pede um tamanho em KiB" ;;
+      -Q) case "$item" in in | out | inout) ;; *) falhar "LS_DNS_TCPDUMP_OPCOES: -Q aceita in, out ou inout" ;; esac ;;
+      -Z) [[ "$item" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || falhar "LS_DNS_TCPDUMP_OPCOES: -Z pede um nome de usuário" ;;
+    esac
+    if [ -n "$anterior" ]; then anterior=""; continue; fi
+    case "$item" in
+      -p | -K | --immediate-mode) ;;
+      -B | -Q | -Z) anterior="$item" ;;
+      *) falhar "LS_DNS_TCPDUMP_OPCOES só aceita -p, -K, --immediate-mode, -B <KiB>, -Q <in|out|inout> e -Z <usuário>; recusado: '$item'" ;;
+    esac
+  done
+  [ -z "$anterior" ] || falhar "LS_DNS_TCPDUMP_OPCOES: falta o valor de $anterior"
 }
 
 # Servidores DNS observados: "todos" (nenhum filtro de destino), "auto" (os do resolv.conf) ou uma lista de IPs.
@@ -484,7 +527,8 @@ resolver_servidores() {
   esac
   SERVIDORES=""
   for ip in $lista; do
-    [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] || falhar "servidor DNS inválido: '$ip'"
+    # Forma de IPv4 ou de IPv6: um nome aqui seria resolvido pelo tcpdump ao montar o filtro.
+    [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "$ip" =~ ^[0-9A-Fa-f]*:[0-9A-Fa-f:.]*$ ]] || falhar "servidor DNS inválido: '$ip'"
     SERVIDORES="${SERVIDORES:+$SERVIDORES }$ip"
   done
   [ -n "$SERVIDORES" ] || falhar "nenhum servidor DNS encontrado em $LS_DNS_RESOLV: informe LS_DNS_SERVIDORES"
@@ -492,18 +536,32 @@ resolver_servidores() {
 
 # Sufixos internos, que não entram na contagem: os configurados e, se pedido, os de busca do resolv.conf.
 resolver_sufixos() {
-  local lista="$LS_DNS_SUFIXOS_INTERNOS" s
-  if sim "$LS_DNS_SUFIXOS_AUTO"; then
-    lista="$lista $("$LS_DNS_AWK" '$1 == "search" || $1 == "domain" { for (i = 2; i <= NF; i++) print $i }' "$LS_DNS_RESOLV" 2>/dev/null | tr '\n' ' ')"
-  fi
+  local s
   SUFIXOS=""
-  for s in $lista; do
-    s="$(printf '%s' "$s" | tr 'A-Z' 'a-z')"
-    s="${s#.}"
-    s="${s%.}"
-    [[ "$s" =~ ^[a-z0-9_-]+(\.[a-z0-9_-]+)*$ ]] || continue
-    case " $SUFIXOS " in *" $s "*) ;; *) SUFIXOS="${SUFIXOS:+$SUFIXOS }$s" ;; esac
-  done
+  for s in $LS_DNS_SUFIXOS_INTERNOS; do acrescentar_sufixo "$s" configurado; done
+  if sim "$LS_DNS_SUFIXOS_AUTO"; then
+    for s in $("$LS_DNS_AWK" '$1 == "search" || $1 == "domain" { for (i = 2; i <= NF; i++) print $i }' "$LS_DNS_RESOLV" 2> /dev/null); do
+      acrescentar_sufixo "$s" descoberto
+    done
+  fi
+}
+
+# Um sufixo descoberto no resolv.conf só entra se não puder esconder a internet inteira: um
+# rótulo só ("com") ou um sufixo público ("com.br") excluiriam todos os domínios abaixo dele.
+acrescentar_sufixo() {
+  local s
+  s="$(printf '%s' "$1" | tr 'A-Z' 'a-z')"
+  s="${s#.}"
+  s="${s%.}"
+  [[ "$s" =~ ^[a-z0-9_-]+(\.[a-z0-9_-]+)*$ ]] || return 0
+  if [ "$2" = "descoberto" ]; then
+    case "$s" in *.*) ;; *) registrar "AVISO: sufixo de busca '$s' ignorado: tem um rótulo só"; return 0 ;; esac
+    if [ -r "$LS_DNS_PSL" ] && grep -q -x -F -e "$s" "$LS_DNS_PSL"; then
+      registrar "AVISO: sufixo de busca '$s' ignorado: é um sufixo público"
+      return 0
+    fi
+  fi
+  case " $SUFIXOS " in *" $s "*) ;; *) SUFIXOS="${SUFIXOS:+$SUFIXOS }$s" ;; esac
 }
 
 montar_filtro() {
@@ -620,15 +678,18 @@ correlacionar() {
   case "$LS_DNS_CORRELACAO" in nao | NAO | off | 0) return 0 ;; esac
   [ -n "${KUBERNETES_SERVICE_HOST:-}" ] && [ -r "$LS_DNS_SA/token" ] || return 0
   command -v jq > /dev/null 2>&1 && command -v curl > /dev/null 2>&1 || return 0
-  local servidor="$KUBERNETES_SERVICE_HOST" no
+  local servidor="$KUBERNETES_SERVICE_HOST" no credencial
   case "$servidor" in *:*) servidor="[$servidor]" ;; esac
   no="$(printf '%s' "$LS_DNS_NO" | tr -c 'A-Za-z0-9._-' '_')"
-  printf 'header = "Authorization: Bearer %s"\n' "$(cat "$LS_DNS_SA/token")" |
-    curl --config - --silent --show-error --max-time 8 --connect-timeout 4 --cacert "$LS_DNS_SA/ca.crt" \
-      "https://$servidor:${KUBERNETES_SERVICE_PORT:-443}/api/v1/pods?fieldSelector=spec.nodeName%3D$no" 2> "$TRABALHO/k8s.err" |
+  credencial="$(tr -d ' \r\n' < "$LS_DNS_SA/token")"
+  [[ "$credencial" =~ ^[A-Za-z0-9._~+/=-]+$ ]] || return 0
+  # Só os pods em execução: um pod encerrado guarda o IP, que pode já ser de outro.
+  printf 'header = "Authorization: Bearer %s"\n' "$credencial" |
+    curl -q --config - --silent --show-error --max-time 8 --connect-timeout 4 --max-filesize 67108864 --cacert "$LS_DNS_SA/ca.crt" \
+      "https://$servidor:${KUBERNETES_SERVICE_PORT:-443}/api/v1/pods?fieldSelector=spec.nodeName%3D$no%2Cstatus.phase%3DRunning" 2> "$TRABALHO/k8s.err" |
     extrair_pods > "$TRABALHO/pods.tsv"
   if [ ! -s "$TRABALHO/pods.tsv" ] && [ -s "$TRABALHO/k8s.err" ]; then
-    registrar "correlação com pods indisponível: $(head -n 1 "$TRABALHO/k8s.err" | cut -c1-160)"
+    registrar "correlação com pods indisponível: $(head -n 1 "$TRABALHO/k8s.err" | tr -d '\000-\037\177' | cut -c1-160)"
   fi
   return 0
 }
@@ -663,6 +724,11 @@ montar_carga() {
     divisor=$((divisor * 2))
     C_CORTE_CARGA=1
   done
+  # Nem com os limites no mínimo coube: vão só os totais, sem a lista de domínios.
+  if [ "$tamanho" -gt "$LS_DNS_MAX_CARGA" ]; then
+    : > "$TRABALHO/registros.tsv"
+    montar 0 64 > "$TRABALHO/carga.json"
+  fi
 }
 
 # --------------------------------------------------------------- envio
@@ -699,8 +765,8 @@ enviar_arquivo() {
   # O token vai pela entrada padrão do curl, e não pela linha de comando, para não aparecer na lista de processos.
   # shellcheck disable=SC2086
   codigo="$(printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" |
-    curl --config - --silent --show-error --output "$TRABALHO/resposta" --write-out '%{http_code}' \
-      --proto "$PROTOCOLO" --max-time "$LS_DNS_TEMPO_LIMITE" --connect-timeout 5 \
+    curl -q --config - --silent --show-error --output "$TRABALHO/resposta" --write-out '%{http_code}' \
+      --proto "$PROTOCOLO" --max-time "$LS_DNS_TEMPO_LIMITE" --connect-timeout 5 --max-filesize 65536 \
       ${LS_DNS_CA:+--cacert "$LS_DNS_CA"} --header 'Content-Type: application/json' \
       --user-agent "$PROGRAMA/$LS_VERSAO" --data-binary "@$arquivo" "$LS_DNS_URL" 2> "$TRABALHO/curl.err")" || codigo="000"
   ULTIMO_CODIGO="$codigo"
@@ -711,12 +777,28 @@ enviar_arquivo() {
   esac
 }
 
+# O texto vem do servidor ou do curl: vai para o log sem caracteres de controle e com tamanho limitado.
 motivo_da_falha() {
   if [ "$ULTIMO_CODIGO" = "000" ]; then
-    head -n 1 "$TRABALHO/curl.err" 2> /dev/null | cut -c1-160
+    head -n 1 "$TRABALHO/curl.err" 2> /dev/null | tr -d '\000-\037\177' | cut -c1-160
   else
-    printf 'HTTP %s %s' "$ULTIMO_CODIGO" "$(tr -d '\r\n' < "$TRABALHO/resposta" 2> /dev/null | cut -c1-160)"
+    printf 'HTTP %s %s' "$ULTIMO_CODIGO" "$(head -c 400 "$TRABALHO/resposta" 2> /dev/null | tr -d '\000-\037\177' | cut -c1-160)"
   fi
+}
+
+# Uma amostra recusada não pode virar silêncio no painel: o sensor avisa, com uma amostra
+# mínima, que capturou e que o resultado foi recusado. Sem isso, bastaria a um workload
+# provocar a recusa para o nó parecer apenas sem consultas.
+avisar_recusa() {
+  case "$ULTIMO_CODIGO" in 400 | 413 | 422) ;; *) return 0 ;; esac
+  A_ID="$(date -u +%Y%m%dT%H%M%SZ)-$(aleatorio)"
+  C_STATUS="failed"
+  C_ERRO="amostra recusada pelo Mission Control (HTTP $ULTIMO_CODIGO): os dados desta captura não foram gravados"
+  C_CAPTURADOS=""; C_RECEBIDOS=""; C_DESCARTADOS=""; C_CORTE_PACOTES=0; C_CORTE_CARGA=0; C_DURACAO_REAL=0
+  agregar < /dev/null
+  : > "$TRABALHO/pods.tsv"
+  montar 0 > "$TRABALHO/carga.json"
+  enviar_arquivo "$TRABALHO/carga.json" || true
 }
 
 guardar_no_buffer() {
@@ -726,6 +808,11 @@ guardar_no_buffer() {
     registrar "buffer indisponível em $LS_DNS_BUFFER_DIR"
     return 0
   }
+  # O diretório precisa ser deste usuário, e não um atalho: as amostras guardadas têm os nomes consultados.
+  if [ -L "$LS_DNS_BUFFER_DIR" ] || [ ! -O "$LS_DNS_BUFFER_DIR" ]; then
+    registrar "buffer recusado: $LS_DNS_BUFFER_DIR não pertence a este usuário"
+    return 0
+  fi
   ( umask 077 && cp "$TRABALHO/carga.json" "$LS_DNS_BUFFER_DIR/$A_ID.json" ) || return 0
   # O buffer é limitado: passando do máximo, as amostras mais antigas são descartadas.
   total="$(find "$LS_DNS_BUFFER_DIR" -maxdepth 1 -name '*.json' | wc -l | tr -d ' ')"
@@ -737,8 +824,8 @@ guardar_no_buffer() {
 
 esvaziar_buffer() {
   local arquivo rc
-  [ -n "$LS_DNS_BUFFER_DIR" ] && [ -d "$LS_DNS_BUFFER_DIR" ] || return 0
-  find "$LS_DNS_BUFFER_DIR" -maxdepth 1 -name '*.json' | LC_ALL=C sort | head -n 5 > "$TRABALHO/buffer.lista"
+  [ -n "$LS_DNS_BUFFER_DIR" ] && [ -d "$LS_DNS_BUFFER_DIR" ] && [ ! -L "$LS_DNS_BUFFER_DIR" ] && [ -O "$LS_DNS_BUFFER_DIR" ] || return 0
+  find "$LS_DNS_BUFFER_DIR" -maxdepth 1 -type f -name '*.json' | LC_ALL=C sort | head -n 5 > "$TRABALHO/buffer.lista"
   while IFS= read -r arquivo; do
     enviar_arquivo "$arquivo"
     rc=$?
@@ -765,6 +852,7 @@ enviar() {
   done
   if [ "$rc" -eq 2 ]; then
     registrar "amostra $A_ID recusada pelo Mission Control: $(motivo_da_falha)"
+    avisar_recusa
   else
     registrar "amostra $A_ID não enviada depois de $LS_DNS_TENTATIVAS tentativas: $(motivo_da_falha)"
     guardar_no_buffer
@@ -797,6 +885,13 @@ travar() {
   fi
   echo "$$" > "$diretorio/dns-sensor.trava/pid"
   TRAVA_DIR="$diretorio/dns-sensor.trava"
+}
+
+# Uma execução morta à força deixa o diretório de trabalho para trás. No contêiner ele fica em
+# memória e sobrevive ao reinício: sem esta limpeza, algumas mortes seguidas encheriam o volume.
+limpar_restos() {
+  find "${TMPDIR:-/tmp}" -maxdepth 1 -type d -name 'ls-dns.*' -user "$(id -u)" -mmin +120 \
+    ! -path "$TRABALHO" -exec rm -rf {} + 2> /dev/null || true
 }
 
 destravar() {
@@ -867,6 +962,7 @@ cmd_coletar() {
   definir_modo
   if [ -n "$LS_DNS_URL" ]; then validar_envio; fi
   travar
+  limpar_restos
   # O timer ou o cron disparam todos os sensores no mesmo segundo: o atraso aleatório espalha os envios.
   if [ "$LS_DNS_JITTER" -gt 0 ]; then dormir $((RANDOM % (LS_DNS_JITTER + 1))); fi
   ciclo
@@ -881,6 +977,7 @@ cmd_executar() {
   definir_modo
   if [ -n "$LS_DNS_URL" ]; then validar_envio; fi
   travar
+  limpar_restos
   registrar "sensor $LS_VERSAO iniciado: plataforma $LS_DNS_PLATAFORMA, nó $LS_DNS_NO, modo $LS_DNS_MODO, captura de $LS_DNS_DURACAO s a cada $A_INTERVALO s, interface $LS_DNS_INTERFACE, filtro '$FILTRO'"
   if [ -z "$LS_DNS_PSL" ]; then registrar "AVISO: lista de sufixos públicos não encontrada; domínios agrupados pelos dois últimos rótulos"; fi
   if [ "$LS_DNS_JITTER" -gt 0 ]; then dormir $((RANDOM % (LS_DNS_JITTER + 1))); fi
@@ -891,6 +988,32 @@ cmd_executar() {
     resto=$((LS_DNS_INTERVALO - ($(date +%s) - inicio)))
     dormir "$resto"
   done
+}
+
+# Envia uma amostra já pronta, vinda do comando "analisar" ou de um coletor próprio.
+cmd_enviar() {
+  local arquivo="${1:-}"
+  [ -n "$arquivo" ] && [ -r "$arquivo" ] || falhar "informe o arquivo JSON a enviar"
+  preparar
+  [ -n "$LS_DNS_URL" ] || falhar "o envio exige LS_DNS_URL"
+  [ -n "$LS_DNS_AMBIENTE" ] || LS_DNS_AMBIENTE="-"
+  validar_envio
+  A_ID="$(basename "$arquivo")"
+  cp "$arquivo" "$TRABALHO/carga.json" || falhar "não foi possível ler $arquivo"
+  local tentativa=1 rc=1
+  while [ "$tentativa" -le "$LS_DNS_TENTATIVAS" ]; do
+    enviar_arquivo "$TRABALHO/carga.json"
+    rc=$?
+    if [ "$rc" -ne 1 ]; then break; fi
+    if [ "$tentativa" -lt "$LS_DNS_TENTATIVAS" ]; then dormir $((LS_DNS_ESPERA * (1 << (tentativa - 1)))); fi
+    tentativa=$((tentativa + 1))
+  done
+  if [ "$rc" -eq 0 ]; then
+    echo "Amostra aceita pelo Mission Control (HTTP $ULTIMO_CODIGO)."
+    return 0
+  fi
+  registrar "amostra não enviada: $(motivo_da_falha)"
+  return 1
 }
 
 cmd_verificar() {
@@ -932,6 +1055,7 @@ Uso: $PROGRAMA <comando>
   executar                   captura e envia em laço, no intervalo configurado (DaemonSet ou serviço)
   analisar [arquivo] [--erros <arquivo>] [--compacto]
                              agrega uma saída de texto do tcpdump já gravada, sem capturar
+  enviar <arquivo>           envia uma amostra em JSON já pronta
   verificar                  mostra as dependências e a configuração em uso
   versao                     mostra a versão
 
@@ -951,6 +1075,7 @@ case "$comando" in
   executar) cmd_executar "$@" ;;
   analisar) cmd_analisar "$@" ;;
   verificar) cmd_verificar "$@" ;;
+  enviar) cmd_enviar "$@" ;;
   extrair-pods) extrair_pods ;;
   versao | --version) echo "$LS_VERSAO" ;;
   ajuda | -h | --help) ajuda ;;

@@ -16,7 +16,7 @@ Saída de `lateralshield-dns-sensor amostra`, encurtada:
   "environment_id": "producao",
   "cluster_id": "cluster-exemplo",
   "sensor_id": "cluster-exemplo/no-exemplo-1",
-  "sensor_version": "0.1.1",
+  "sensor_version": "0.1.2",
   "platform": "openshift",
   "node": "no-exemplo-1",
   "capture_status": "ok",
@@ -91,7 +91,7 @@ Saída de `lateralshield-dns-sensor amostra`, encurtada:
 
 | Campo | Tipo | Descrição |
 |---|---|---|
-| `capture_status` | texto | `ok`: a captura funcionou, mesmo que sem consultas. `partial`: funcionou, mas o kernel descartou pacotes ou o limite de pacotes foi atingido. `failed`: não houve captura |
+| `capture_status` | texto | `ok`: a captura funcionou, mesmo que sem consultas. `partial`: funcionou, mas o kernel descartou pacotes ou o limite de pacotes foi atingido. `failed`: não houve captura, ou a amostra anterior foi recusada pelo Mission Control e esta é só o aviso disso |
 | `capture_error` | texto | Motivo da falha. Só aparece com `failed` |
 | `capture_mode` | texto | `sampled` (captura curta a cada intervalo), `continuous` (uma captura atrás da outra) ou `manual` (comandos `amostra` e `analisar`) |
 | `interval_seconds` | inteiro | Intervalo entre o início de duas capturas |
@@ -117,7 +117,7 @@ Saída de `lateralshield-dns-sensor amostra`, encurtada:
 | `queries_tcp` | inteiro | Entre as contadas, as que vieram por TCP |
 | `total_queries` | inteiro | Consultas contadas: `queries_seen` menos as três anteriores |
 | `unique_domains`, `unique_fqdns` | inteiro | Domínios registráveis e nomes completos distintos na amostra. São exatos, mesmo quando os limites cortam as listas |
-| `query_types` | objeto | Consultas por tipo de registro (`A`, `AAAA`, `TXT`…). Um tipo que o tcpdump não conhece pelo nome aparece como `TypeNN` |
+| `query_types` | objeto | Consultas por tipo de registro. O sensor conta pelo nome os tipos de uma lista fixa (`A`, `AAAA`, `TXT`…) e soma os demais em `OTHER`. O Mission Control lê no máximo 64 tipos por objeto e ignora o restante |
 
 ### Domínios
 
@@ -158,14 +158,14 @@ Content-Type: application/json
 | Resposta | Significado | O que o sensor faz |
 |---|---|---|
 | `200` | Amostra gravada. Com `"duplicada": true`, ela já tinha sido recebida | Segue |
-| `400`, `413`, `422` | JSON inválido, grande demais ou fora do contrato | Descarta a amostra e registra o motivo. Não tenta de novo |
+| `400`, `413`, `422` | JSON inválido, grande demais ou fora do contrato | Descarta a amostra, registra o motivo e envia uma amostra mínima, com `capture_status: "failed"`, para o painel mostrar a recusa. Não tenta de novo |
 | `401`, `403` | Token ausente, inválido ou de outro ambiente | Descarta e registra |
 | `429` | Mais amostras por minuto do que o permitido para o sensor | Tenta de novo, com espera crescente |
 | `5xx`, sem resposta | Mission Control indisponível | Tenta de novo, até `LS_DNS_TENTATIVAS`. Depois, guarda no buffer, se houver |
 
 - **Idempotência.** O par sensor e `sample_id` é único. Reenviar uma amostra, por nova tentativa ou pelo buffer, não a conta duas vezes.
 - **Relógio.** Amostras com `timestamp` mais de dez minutos no futuro, ou anteriores à retenção dos detalhes, são recusadas.
-- **Tamanho.** O sensor mantém o JSON abaixo de `LS_DNS_MAX_CARGA` (512 KiB), reduzindo os limites de cardinalidade se for preciso; nesse caso `limits_hit` traz `payload`. O Mission Control recusa acima de `MC_DNS_MAX_CARGA` (1 MiB).
+- **Tamanho.** O sensor mantém o JSON abaixo de `LS_DNS_MAX_CARGA` (512 KiB), reduzindo os limites de cardinalidade se for preciso; nesse caso `limits_hit` traz `payload`. Se nem assim couber, vão só os totais, com `domains` vazio. O Mission Control recusa acima de `MC_DNS_MAX_CARGA` (1 MiB).
 
 ## Formato experimental
 

@@ -62,7 +62,7 @@ O Mission Control precisa estar instalado com servidor (OpenShift ou contêiner)
 ### 2a. OpenShift
 
 ```bash
-# Ajuste antes o ConfigMap dns-sensor-config e o campo image do DaemonSet.
+# Ajuste antes o ConfigMap dns-sensor-config e o campo image do DaemonSet, que vem com um endereço de exemplo.
 oc apply -f dns-intelligence/openshift/dns-sensor.yaml
 oc apply -f dns-intelligence/openshift/scc.yaml
 
@@ -90,13 +90,15 @@ O que o manifesto faz e não faz:
 - a única permissão na API do cluster é **listar pods**, para associar o IP de origem ao pod. Para dispensá-la, veja o comentário no manifesto;
 - **não** altera os nós, o CoreDNS, o OVN nem a configuração de rede, e não usa CronJob: o próprio pod controla o intervalo.
 
-**Imagem.** O manifesto aponta para `quay.io/lagomes/dns-sensor:latest`, publicada pelo workflow `.github/workflows/imagem-dns-sensor.yml`. Para usar o seu registro, ou em ambiente desconectado:
+**Imagem.** O manifesto traz um endereço de exemplo, que não existe, de propósito: a imagem de um pod que roda na rede de todos os nós deve vir de um registro que você controla. Construa-a a partir do `Containerfile` e publique no seu registro:
 
 ```bash
-podman build -t registro.exemplo.com.br/lateralshield/dns-sensor:0.1.1 dns-intelligence/
-podman push registro.exemplo.com.br/lateralshield/dns-sensor:0.1.1
-oc -n lateralshield-dns set image daemonset/dns-sensor sensor=registro.exemplo.com.br/lateralshield/dns-sensor:0.1.1
+podman build -t registro.exemplo.com.br/lateralshield/dns-sensor:0.1.2 dns-intelligence/
+podman push registro.exemplo.com.br/lateralshield/dns-sensor:0.1.2
+oc -n lateralshield-dns set image daemonset/dns-sensor sensor=registro.exemplo.com.br/lateralshield/dns-sensor:0.1.2
 ```
+
+Em produção, referencie a imagem pelo resumo (`@sha256:...`), e não pela etiqueta. O workflow `.github/workflows/imagem-dns-sensor.yml` publica uma imagem de conveniência em `quay.io/<namespace do projeto>/dns-sensor`, útil só em laboratório.
 
 A imagem não acessa a internet em execução: a lista de sufixos públicos vai dentro dela.
 
@@ -146,7 +148,7 @@ sudo dns-intelligence/linux/instalar.sh           # de novo, para ativar o timer
 - O **timer do systemd** é o mecanismo preferencial. O instalador ajusta o intervalo do timer ao `LS_DNS_INTERVALO` do arquivo: depois de mudar o intervalo, execute o instalador de novo.
 - Para sistemas sem systemd, `instalar.sh --cron` instala `/etc/cron.d/lateralshield-dns-sensor`, com uma amostra por minuto.
 - O instalador não instala pacotes: se faltar uma dependência, ele diz qual.
-- A unidade do systemd limita o serviço a quatro capabilities, 128 MiB de memória e 20% de uma CPU.
+- O serviço roda como root, limitado pela unidade do systemd a quatro capabilities, um filtro de chamadas de sistema, 128 MiB de memória e 20% de uma CPU. Com o cron não há essas restrições. Veja [segurança](docs/seguranca.md#em-linux-convencional).
 
 **Qual tráfego observar.** Em Linux o padrão é `LS_DNS_SERVIDORES=todos`: qualquer consulta destinada à porta 53, sem presumir a topologia. Em um servidor com **resolvedor local** (systemd-resolved, dnsmasq, unbound) isso contaria cada consulta duas vezes, a do aplicativo para o resolvedor e a do resolvedor para fora. O instalador detecta esse caso e grava `LS_DNS_SERVIDORES=auto`, que observa só os servidores do `/etc/resolv.conf`. As opções estão em [dns-sensor.conf.exemplo](sensor/dns-sensor.conf.exemplo).
 
@@ -244,12 +246,16 @@ dns-intelligence/testes/gerar_fixtures.sh                    # regrava as fixtur
 - consumo observado de cada sensor: 2 MiB de memória e até 9 millicores;
 - 26 horas de operação contínua, sem reinício. Foi nesse período que apareceu um defeito que os testes curtos não mostravam: amostras com um único pacote eram enviadas como falha de captura. Corrigido na versão 0.1.1, com teste.
 
+O teste em cluster foi com as versões 0.1.0 e 0.1.1. **A versão 0.1.2 não foi reaplicada lá**: ela traz a SCC com o usuário fixado, a imagem sem binários setuid, a listagem só de pods em execução e as correções da revisão de segurança, todas testadas só em contêiner.
+
 **Testado em contêineres locais:**
 
 - o sensor, com `tcpdump` 4.99 (UBI 9) e 4.9 (reconstrução do RHEL 8), `gawk` 4.2 e 5.1, `mawk` 1.3.4 e o awk do macOS, em Bash 3.2 a 5.2;
 - a captura real, na imagem do sensor, **sem root, só com `NET_RAW`** e com o sistema de arquivos somente leitura. `NET_ADMIN` não foi necessário;
 - o ciclo completo: captura, envio e painel, com o Mission Control na imagem `ubi9/php-82` e um MySQL 8.0 (a imagem comunitária `quay.io/sclorg/mysql-80-c9s`), e também com SQLite;
-- a instalação em Linux com systemd 252 (imagem `ubi9/ubi-init`), com as restrições da unidade em vigor;
+- a instalação em Linux com systemd 252 (imagem `ubi9/ubi-init`), com as restrições da unidade em vigor, inclusive o filtro de chamadas de sistema;
+- o pior caso de memória na imagem do sensor, e a imagem sem nenhum binário setuid ou com capability além do tcpdump;
+- o [exemplo de coleta mínima](exemplos/coleta-minima.sh), do `tcpdump` ao envio por HTTPS;
 - o painel, no Chrome.
 
 **Não testado, e depende de laboratório:**
@@ -263,4 +269,5 @@ dns-intelligence/testes/gerar_fixtures.sh                    # regrava as fixtur
 - o instalador com cron;
 - volume real: os números de [overhead](docs/limitacoes.md#overhead) vêm de uma máquina de desenvolvimento;
 - o painel em Firefox e Safari;
-- a imagem `quay.io/lagomes/dns-sensor` só existe depois da primeira execução do workflow.
+- o serviço sem root em Linux: foi tentado, não passou no teste e ficou de fora. Veja [segurança](docs/seguranca.md#em-linux-convencional);
+- nenhum teste de intrusão. A [revisão de segurança](docs/seguranca.md#o-que-foi-verificado) foi de código, feita com ferramentas de IA.

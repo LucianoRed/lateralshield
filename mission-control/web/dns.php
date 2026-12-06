@@ -13,6 +13,8 @@
 declare(strict_types=1);
 
 const DNS_ESQUEMA = 1;
+// Tipos de consulta guardados por domínio em uma amostra. O que passar disso é somado, e não recusado.
+const DNS_MAX_TIPOS = 64;
 const DNS_RE_NOME = '/^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/';
 const DNS_RE_AMBIENTE = '/^[A-Za-z0-9._-]{1,64}$/';
 const DNS_STATUS = ['ok', 'partial', 'failed'];
@@ -91,6 +93,13 @@ function dns_migracoes(PDO $pdo): array
             'CREATE INDEX mc_dns_detalhe_pod ON mc_dns_detalhe (namespace, pod, ts)',
             "CREATE TABLE IF NOT EXISTS mc_dns_marco (id $auto, ts VARCHAR(19) NOT NULL, titulo VARCHAR(200) NOT NULL, controle VARCHAR(40) NOT NULL, ambiente VARCHAR(64) NOT NULL, criado_em VARCHAR(19) NOT NULL, criado_por VARCHAR(64) NOT NULL)" . $fim,
         ],
+        // O que ficou fora da contagem precisa aparecer no painel: nomes fora do formato e capturas
+        // interrompidas pelo limite de pacotes são também formas de esconder consultas.
+        2 => [
+            'ALTER TABLE mc_dns_amostra ADD COLUMN invalidas INTEGER NOT NULL DEFAULT 0',
+            'ALTER TABLE mc_dns_hora ADD COLUMN invalidas INTEGER NOT NULL DEFAULT 0',
+            'ALTER TABLE mc_dns_hora ADD COLUMN limitadas INTEGER NOT NULL DEFAULT 0',
+        ],
     ];
 }
 
@@ -115,8 +124,8 @@ function dns_migrar(PDO $pdo): void
             try {
                 $pdo->exec($sql);
             } catch (PDOException $e) {
-                // Duas requisições podem migrar ao mesmo tempo: um índice que já existe não é erro.
-                if (!str_starts_with($sql, 'CREATE INDEX')) {
+                // Duas requisições podem migrar ao mesmo tempo: um índice ou uma coluna que já existe não é erro.
+                if (!str_starts_with($sql, 'CREATE INDEX') && stripos($e->getMessage(), 'duplicate column') === false) {
                     throw $e;
                 }
             }
@@ -319,6 +328,7 @@ function dns_validar(array $c, string $ambiente): array
         'descartados' => dns_inteiro($c, 'packets_dropped', 0, 2000000000, 0),
         'consultas' => dns_inteiro($c, 'total_queries', 0, 100000000, null),
         'excluidas' => dns_inteiro($c, 'queries_excluded', 0, 100000000, 0),
+        'invalidas' => dns_inteiro($c, 'queries_invalid', 0, 100000000, 0),
         'dominios' => dns_inteiro($c, 'unique_domains', 0, 100000000, 0),
         'fqdns' => dns_inteiro($c, 'unique_fqdns', 0, 100000000, 0),
         'itens' => [],
@@ -373,7 +383,10 @@ function dns_validar(array $c, string $ambiente): array
         $soma += $consultas;
         $nomes = dns_contagens($d['hostnames'] ?? null, 'dns_nome', 1000, 'hostnames');
         $origens = dns_contagens($d['sources'] ?? null, 'dns_ip', 1000, 'sources');
-        $tipos = dns_contagens($d['query_types'] ?? null, static fn (string $t): bool => preg_match('/^[A-Za-z][A-Za-z0-9-]{0,15}$/', $t) === 1, 64, 'query_types');
+        // Os tipos não decidem a recusa da amostra: quem consulta os escolhe, e recusar por excesso
+        // deixaria um workload derrubar os dados do nó inteiro. Só os primeiros são lidos.
+        $tipos_brutos = is_array($d['query_types'] ?? null) ? array_slice($d['query_types'], 0, DNS_MAX_TIPOS, true) : null;
+        $tipos = dns_contagens($tipos_brutos, static fn (string $t): bool => preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,15}$/', $t) === 1, DNS_MAX_TIPOS, 'query_types');
         $pares = [];
         if (isset($d['details'])) {
             if (!is_array($d['details']) || count($d['details']) > 6000) {
@@ -551,10 +564,11 @@ function dns_ingerir(PDO $pdo, string $metodo): never
     $maior = dns_mysql($pdo) ? 'GREATEST' : 'MAX';
     $hora = substr($a['ts'], 0, 13);
     $falha = $a['status'] === 'failed' ? 1 : 0;
+    $limitada = str_contains($a['limites'], 'packets') ? 1 : 0;
     $pdo->beginTransaction();
     try {
-        $pdo->prepare('INSERT INTO mc_dns_amostra (sensor, sample_id, ts, recebido_em, status, modo, duracao, intervalo, pacotes, descartados, consultas, excluidas, dominios, fqdns, limites) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$sensor, $a['sample_id'], $a['ts'], agora(), $a['status'], $a['modo'], $a['duracao'], $a['intervalo'], $a['pacotes'], $a['descartados'], $a['consultas'], $a['excluidas'], $a['dominios'], $a['fqdns'], $a['limites']]);
+        $pdo->prepare('INSERT INTO mc_dns_amostra (sensor, sample_id, ts, recebido_em, status, modo, duracao, intervalo, pacotes, descartados, consultas, excluidas, invalidas, dominios, fqdns, limites) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$sensor, $a['sample_id'], $a['ts'], agora(), $a['status'], $a['modo'], $a['duracao'], $a['intervalo'], $a['pacotes'], $a['descartados'], $a['consultas'], $a['excluidas'], $a['invalidas'], $a['dominios'], $a['fqdns'], $a['limites']]);
     } catch (PDOException $e) {
         // A mesma amostra chegou duas vezes ao mesmo tempo: a restrição de unicidade segura a segunda.
         $pdo->rollBack();
@@ -566,10 +580,10 @@ function dns_ingerir(PDO $pdo, string $metodo): never
     }
     dns_somar(
         $pdo,
-        'UPDATE mc_dns_hora SET amostras = amostras + 1, falhas = falhas + ?, segundos = segundos + ?, consultas = consultas + ?, pacotes = pacotes + ?, descartados = descartados + ?, excluidas = excluidas + ? WHERE sensor = ? AND hora = ?',
-        [$falha, $a['duracao'], $a['consultas'], $a['pacotes'], $a['descartados'], $a['excluidas'], $sensor, $hora],
-        'INSERT INTO mc_dns_hora (sensor, hora, amostras, falhas, segundos, consultas, pacotes, descartados, excluidas) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)',
-        [$sensor, $hora, $falha, $a['duracao'], $a['consultas'], $a['pacotes'], $a['descartados'], $a['excluidas']]
+        'UPDATE mc_dns_hora SET amostras = amostras + 1, falhas = falhas + ?, segundos = segundos + ?, consultas = consultas + ?, pacotes = pacotes + ?, descartados = descartados + ?, excluidas = excluidas + ?, invalidas = invalidas + ?, limitadas = limitadas + ? WHERE sensor = ? AND hora = ?',
+        [$falha, $a['duracao'], $a['consultas'], $a['pacotes'], $a['descartados'], $a['excluidas'], $a['invalidas'], $limitada, $sensor, $hora],
+        'INSERT INTO mc_dns_hora (sensor, hora, amostras, falhas, segundos, consultas, pacotes, descartados, excluidas, invalidas, limitadas) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [$sensor, $hora, $falha, $a['duracao'], $a['consultas'], $a['pacotes'], $a['descartados'], $a['excluidas'], $a['invalidas'], $limitada]
     );
     foreach ($a['itens'] as $dominio => $d) {
         dns_somar(
@@ -657,7 +671,7 @@ function dns_baldes(int $de, int $ate, string $resolucao): array
     $passo = ['minuto' => 60, '5min' => 300, '10min' => DNS_JANELA_DETALHE, 'hora' => 3600, 'dia' => 86400][$resolucao];
     $baldes = [];
     for ($t = intdiv($de, $passo) * $passo; $t < $ate; $t += $passo) {
-        $baldes[dns_balde(gmdate('Y-m-d H:i', $t), $resolucao)] = ['t' => gmdate('Y-m-d H:i', $t), 'consultas' => 0, 'segundos' => 0.0, 'amostras' => 0, 'falhas' => 0, 'descartados' => 0, 'pacotes' => 0, 'suspeitas' => 0];
+        $baldes[dns_balde(gmdate('Y-m-d H:i', $t), $resolucao)] = ['t' => gmdate('Y-m-d H:i', $t), 'consultas' => 0, 'segundos' => 0.0, 'amostras' => 0, 'falhas' => 0, 'descartados' => 0, 'pacotes' => 0, 'excluidas' => 0, 'invalidas' => 0, 'limitadas' => 0, 'suspeitas' => 0];
     }
     return $baldes;
 }
@@ -709,10 +723,10 @@ function dns_volume(PDO $pdo, array $ids, int $de, int $ate, string $resolucao):
     $baldes = dns_baldes($de, $ate, $resolucao);
     $fina = in_array($resolucao, ['minuto', '5min', '10min'], true);
     if ($fina) {
-        $linhas = dns_linhas($pdo, "SELECT SUBSTR(ts, 1, 16) b, SUM(consultas) c, SUM(duracao) s, COUNT(*) a, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) f, SUM(descartados) d, SUM(pacotes) p FROM mc_dns_amostra WHERE ts >= ? AND ts < ? AND sensor $em GROUP BY SUBSTR(ts, 1, 16)", [gmdate('Y-m-d H:i:s', $de), gmdate('Y-m-d H:i:s', $ate)]);
+        $linhas = dns_linhas($pdo, "SELECT SUBSTR(ts, 1, 16) b, SUM(consultas) c, SUM(duracao) s, COUNT(*) a, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) f, SUM(descartados) d, SUM(pacotes) p, SUM(excluidas) x, SUM(invalidas) i, SUM(CASE WHEN limites LIKE '%packets%' THEN 1 ELSE 0 END) l FROM mc_dns_amostra WHERE ts >= ? AND ts < ? AND sensor $em GROUP BY SUBSTR(ts, 1, 16)", [gmdate('Y-m-d H:i:s', $de), gmdate('Y-m-d H:i:s', $ate)]);
     } else {
         $corte = $resolucao === 'dia' ? 10 : 13;
-        $linhas = dns_linhas($pdo, "SELECT SUBSTR(hora, 1, $corte) b, SUM(consultas) c, SUM(segundos) s, SUM(amostras) a, SUM(falhas) f, SUM(descartados) d, SUM(pacotes) p FROM mc_dns_hora WHERE hora >= ? AND hora <= ? AND sensor $em GROUP BY SUBSTR(hora, 1, $corte)", [gmdate('Y-m-d H', $de), gmdate('Y-m-d H', $ate - 1)]);
+        $linhas = dns_linhas($pdo, "SELECT SUBSTR(hora, 1, $corte) b, SUM(consultas) c, SUM(segundos) s, SUM(amostras) a, SUM(falhas) f, SUM(descartados) d, SUM(pacotes) p, SUM(excluidas) x, SUM(invalidas) i, SUM(limitadas) l FROM mc_dns_hora WHERE hora >= ? AND hora <= ? AND sensor $em GROUP BY SUBSTR(hora, 1, $corte)", [gmdate('Y-m-d H', $de), gmdate('Y-m-d H', $ate - 1)]);
     }
     foreach ($linhas as $l) {
         $chave = dns_balde($l['b'] . ($fina ? '' : ':00'), $resolucao);
@@ -725,6 +739,9 @@ function dns_volume(PDO $pdo, array $ids, int $de, int $ate, string $resolucao):
         $baldes[$chave]['falhas'] += (int) $l['f'];
         $baldes[$chave]['descartados'] += (int) $l['d'];
         $baldes[$chave]['pacotes'] += (int) $l['p'];
+        $baldes[$chave]['excluidas'] += (int) $l['x'];
+        $baldes[$chave]['invalidas'] += (int) $l['i'];
+        $baldes[$chave]['limitadas'] += (int) $l['l'];
     }
     return $baldes;
 }
@@ -830,6 +847,10 @@ function dns_metricas(PDO $pdo, array $ids, int $de, int $ate, string $resolucao
             'falhas' => array_sum(array_column($baldes, 'falhas')),
             'pacotes' => array_sum(array_column($baldes, 'pacotes')),
             'descartados' => array_sum(array_column($baldes, 'descartados')),
+            // Fora da contagem: sufixos internos, nomes fora do formato de nome DNS e capturas cortadas pelo limite de pacotes.
+            'excluidas' => array_sum(array_column($baldes, 'excluidas')),
+            'invalidas' => array_sum(array_column($baldes, 'invalidas')),
+            'limitadas' => array_sum(array_column($baldes, 'limitadas')),
             'dominios' => count($dominios),
             'suspeitas' => $suspeitas,
             'dominios_suspeitos' => count($com_sinais),

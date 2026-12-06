@@ -1,6 +1,9 @@
 # Sensor DNS do LateralShield: alternativa ao timer do systemd, para sistemas legados.
 # Instalado em /etc/cron.d/lateralshield-dns-sensor por "instalar.sh --cron".
 #
+# ATENÇÃO: com o cron o sensor roda como root, sem as restrições que a unidade
+# do systemd aplica. Use só onde não há systemd.
+#
 # O cron dispara no máximo uma vez por minuto: mantenha LS_DNS_INTERVALO em 60.
 # O próprio sensor impede execuções sobrepostas e aplica o atraso aleatório.
 SHELL=/bin/sh

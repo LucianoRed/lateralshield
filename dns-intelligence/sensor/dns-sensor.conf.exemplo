@@ -6,7 +6,10 @@
 #
 # O arquivo é lido como dado: uma variável por linha, no formato NOME=valor,
 # sem expansão de variáveis nem comandos. Uma variável já definida no ambiente
-# tem precedência sobre o arquivo.
+# tem precedência sobre o arquivo, e dentro dele vale a última ocorrência.
+#
+# Quem pode escrever neste arquivo controla o que o sensor observa e para onde
+# ele envia. Mantenha-o com permissão 0600, do root.
 
 # ---------------------------------------------------------------- identificação
 # Identificador do ambiente, criado no Mission Control em
@@ -84,7 +87,9 @@ LS_DNS_URL=
 # de uma interface).
 #LS_DNS_DEDUP=sim
 
-# Opções extras do tcpdump, como "-p" para não usar o modo promíscuo.
+# Opções extras do tcpdump, de uma lista fechada: -p (sem modo promíscuo), -K,
+# --immediate-mode, -B <KiB>, -Q <in|out|inout> e -Z <usuário>. Qualquer outra
+# é recusada, inclusive as que gravam pacotes ou executam comandos.
 #LS_DNS_TCPDUMP_OPCOES=
 
 # ---------------------------------------------------------------- limites

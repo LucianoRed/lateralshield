@@ -13,9 +13,18 @@
 # capability do arquivo. Veja docs/seguranca.md.
 FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
 
+# A elevação de privilégio precisa ficar permitida no contêiner, por causa da
+# capability do tcpdump. Por isso nenhum outro binário da imagem pode ter
+# setuid, setgid ou capability de arquivo. A imagem base traz alguns (mount,
+# umount, newuidmap e outros): o build os remove e falha se sobrar algum além
+# do tcpdump.
 RUN microdnf install -y --nodocs --setopt=install_weak_deps=0 tcpdump jq util-linux-core libcap \
     && microdnf clean all \
-    && setcap cap_net_raw+ep /usr/sbin/tcpdump
+    && find / -xdev -type f -perm /6000 -exec chmod a-s {} + \
+    && getcap -r / 2> /dev/null | cut -d' ' -f1 | xargs -r -n 1 setcap -r \
+    && setcap cap_net_raw+ep /usr/sbin/tcpdump \
+    && test -z "$(find / -xdev -type f -perm /6000)" \
+    && test "$(getcap -r / 2> /dev/null | wc -l)" = "1"
 
 COPY sensor/lateralshield-dns-sensor /usr/local/bin/lateralshield-dns-sensor
 COPY sensor/sufixos-publicos.txt /usr/share/lateralshield/sufixos-publicos.txt

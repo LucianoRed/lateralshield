@@ -47,7 +47,7 @@ timeout --foreground -s INT -k 5 <duração> \
 - `-c`: limite de pacotes por amostra. Ao atingi-lo, a captura termina antes do tempo.
 - `timeout`: encerra a captura depois da duração configurada, com SIGINT, e a mata se ela não responder em cinco segundos.
 
-**4. Agregação.** A saída de texto do tcpdump entra, por pipe, em um programa awk que guarda só contadores: consultas por domínio, por nome, por origem e por tipo. Os nomes que não têm formato de nome DNS são descartados nesse ponto. O awk não executa comandos nem abre arquivos indicados pela entrada.
+**4. Agregação.** A saída de texto do tcpdump entra, por pipe, em um programa awk que guarda só contadores: consultas por domínio, por nome, por origem e por tipo. Os nomes que não têm formato de nome DNS são descartados nesse ponto, e os tipos de registro fora de uma lista fixa são somados como `OTHER`. O awk não executa comandos nem abre arquivos indicados pela entrada.
 
 **5. Associação com pods** (só no Kubernetes e no OpenShift, e opcional). Uma chamada à API do cluster, com o token da ServiceAccount do sensor:
 
@@ -67,10 +67,11 @@ curl --config - --silent --show-error --proto =https --max-time <limite> --conne
   --data-binary @<amostra.json> <endereço do Mission Control>
 ```
 
-- `--proto =https`: só HTTPS. O certificado do servidor é sempre validado; não há `-k`.
+- `--proto =https`: só HTTPS. O certificado do servidor é sempre validado; não há `-k`. O arquivo de configuração pessoal do curl é ignorado (`-q`).
 - o token vai pela entrada padrão do curl (`--config -`), e não na linha de comando, para não aparecer na lista de processos.
 - redirecionamentos não são seguidos.
-- da resposta, o sensor usa só o código HTTP. O corpo vai para um arquivo e, em caso de recusa, os primeiros caracteres aparecem no log.
+- da resposta, o sensor usa só o código HTTP. O corpo tem tamanho limitado, vai para um arquivo e, em caso de recusa, os primeiros caracteres aparecem no log, sem caracteres de controle.
+- se o Mission Control recusar a amostra por formato ou tamanho, o sensor envia uma amostra mínima avisando da recusa: o painel mostra o sensor com falha, em vez de mostrá-lo sem consultas.
 
 **8. Espera** até o próximo intervalo.
 
@@ -91,12 +92,12 @@ No contêiner, o diretório temporário e `/run/lateralshield` são volumes em m
 
 | Privilégio | Para quê | Sem ele | O que ele permite a mais |
 |---|---|---|---|
-| `hostNetwork` | As consultas dos pods ao serviço DNS passam pela rede do nó. De dentro de um pod comum, o sensor só veria o próprio tráfego | Não há o que observar | O contêiner enxerga as interfaces do nó e pode abrir portas nele |
-| Capability `NET_RAW`, no binário do tcpdump | Abrir o socket de captura | O tcpdump falha com "You don't have permission to capture on that device" | O tcpdump pode ser chamado com outro filtro e ler outro tráfego da rede do nó, e sockets brutos permitem forjar pacotes |
-| `allowPrivilegeEscalation: true` | O kernel só concede uma capability de arquivo quando a elevação não está proibida | O tcpdump inicia sem a capability e falha | Binários com setuid ou capabilities de arquivo passam a valer dentro do contêiner. Na imagem, o conjunto que pode ser obtido continua limitado a `NET_RAW` |
+| `hostNetwork` | As consultas dos pods ao serviço DNS passam pela rede do nó. De dentro de um pod comum, o sensor só veria o próprio tráfego | Não há o que observar | O contêiner enxerga as interfaces do nó e alcança o que só o nó alcança: serviços que escutam só nele e, em nuvem, os metadados da instância |
+| Capability `NET_RAW`, no binário do tcpdump | Abrir o socket de captura | O tcpdump falha com "You don't have permission to capture on that device" | Quem executar comandos no contêiner pode chamar o tcpdump com outro filtro e ler outro tráfego da rede do nó. Não dá para forjar pacotes: só o tcpdump tem a capability, e ele não envia |
+| `allowPrivilegeEscalation: true` | O kernel só concede uma capability de arquivo quando a elevação não está proibida | O tcpdump inicia sem a capability e falha | Binários com setuid ou capability de arquivo passariam a valer dentro do contêiner. Por isso a imagem é construída sem nenhum outro: o build remove os que a imagem base traz e falha se sobrar algum |
 | `list` em `pods`, no cluster inteiro | Saber de qual pod é cada IP de origem | O painel mostra só os IPs | Quem tiver o token da ServiceAccount lê a especificação de todos os pods |
 
-E o que o sensor **não** tem: root, modo privilegiado, `NET_ADMIN`, `SYS_ADMIN`, PID ou IPC do nó, volumes do nó (`hostPath`) e escrita no próprio sistema de arquivos. A SCC [`lateralshield-dns-sensor`](../openshift/scc.yaml) proíbe cada um deles.
+E o que o sensor **não** tem: root, modo privilegiado, `NET_ADMIN`, `SYS_ADMIN`, PID ou IPC do nó, volumes do nó (`hostPath`), portas do nó e escrita no próprio sistema de arquivos. A SCC [`lateralshield-dns-sensor`](../openshift/scc.yaml) proíbe cada um deles e fixa o usuário em 1001.
 
 Só o processo do tcpdump recebe `NET_RAW`. O Bash, o awk e o curl, que tratam os dados vindos da rede e falam com o Mission Control, rodam sem nenhuma capability efetiva.
 
@@ -110,7 +111,9 @@ O serviço roda como root, com o conjunto de capabilities limitado pela unidade 
 | `CAP_SETUID`, `CAP_SETGID` | O tcpdump troca para um usuário sem privilégio logo depois de abrir a captura |
 | `CAP_KILL` | O `timeout` precisa encerrar o tcpdump, que nesse ponto já roda como outro usuário |
 
-Somam-se `NoNewPrivileges`, sistema de arquivos somente leitura (`ProtectSystem=strict`), diretório temporário privado, restrição das famílias de socket e limites de memória e de CPU. Com o cron essas restrições não existem.
+Somam-se `NoNewPrivileges`, um filtro de chamadas de sistema (`SystemCallFilter=@system-service`), sistema de arquivos somente leitura (`ProtectSystem=strict`), diretório temporário privado, restrição das famílias de socket e limites de memória e de CPU. Em teste, o processo do tcpdump rodou com outro usuário (UID 72) e sem capability efetiva.
+
+O serviço em si continua sendo root: o que isso significa, e a tentativa de rodá-lo sem root, estão em [segurança](seguranca.md#em-linux-convencional). Com o cron essas restrições não existem.
 
 ## Como conferir no seu ambiente
 
@@ -348,7 +351,7 @@ O contrato diz o que o JSON deve conter. Estes pontos dizem o que o sensor apren
 O sensor, não: o filtro é fixo, montado a partir de endereços e portas validados. Mas a capability `NET_RAW` é do binário do tcpdump, e quem conseguir executar comandos dentro do contêiner pode chamá-lo com outro filtro. É o risco principal, e está em [segurança](seguranca.md#riscos-que-sobram).
 
 **Algum pacote é gravado?**
-Não. O tcpdump escreve texto em um pipe, e o awk guarda contadores. Não há opção de configuração que ligue a gravação: o sensor recusa opções extras do tcpdump que escrevam arquivos ou executem comandos.
+Não. O tcpdump escreve texto em um pipe, e o awk guarda contadores. Não há opção de configuração que ligue a gravação: as opções extras do tcpdump vêm de uma lista fechada, que não inclui as que gravam pacotes (`-w`), leem arquivos ou executam comandos (`-z`).
 
 **O que sai do nó?**
 O JSON da amostra, para o endereço configurado, e a chamada de listar pods, para a API do cluster. Nada mais. `lateralshield-dns-sensor amostra` mostra exatamente o conteúdo.
@@ -372,4 +375,7 @@ Não para ver as consultas dos pods. Elas passam pela rede do nó, e um pod comu
 Só rodando como root com mais capabilities, o que em teste se mostrou pior. A explicação está em [segurança](seguranca.md#no-openshift-e-no-kubernetes).
 
 **Quem pode usar a SCC?**
-Só a ServiceAccount `dns-sensor`, no namespace `lateralshield-dns`, por um RoleBinding. A SCC não cita usuários nem grupos.
+Só a ServiceAccount `dns-sensor`, no namespace `lateralshield-dns`, por um RoleBinding. A SCC não cita usuários nem grupos. Quem puder criar pods com essa ServiceAccount também a usa: restrinja a escrita no namespace.
+
+**Um workload consegue enganar o sensor?**
+Consegue se esconder dele, de várias formas, descritas em [segurança](seguranca.md#como-um-workload-pode-se-esconder-do-sensor). O sensor dá visibilidade; quem impede o canal são os controles de contenção.

@@ -219,7 +219,16 @@
       + kpi('Pacotes descartados', num(r.descartados), r.pacotes ? pct(r.descartados / (r.pacotes + r.descartados)) + ' dos pacotes vistos pelo kernel' : 'nenhum pacote capturado', r.descartados ? 'amber' : '')
       + kpi('Consultas suspeitas', num(r.suspeitas), r.dominios_suspeitos + (r.dominios_suspeitos === 1 ? ' domínio com sinais' : ' domínios com sinais'), r.suspeitas ? 'red' : '')
       + '</div>';
-    h += '<p class="muted" style="margin:-6px 0 16px">Os números vêm de <b>amostras</b>: cada sensor captura alguns segundos a cada intervalo. As contagens são do que foi observado, e não o total de consultas do período. As taxas dividem as consultas pelos segundos de captura.</p>';
+    // O que não entrou na contagem também é informação: uma parcela alta de nomes fora do formato, ou capturas
+    // cortadas pelo limite de pacotes, pode ser alguém tentando passar sem ser visto.
+    const vistas = r.consultas + r.excluidas + r.invalidas;
+    if (r.limitadas || (r.invalidas >= 20 && r.invalidas / vistas > 0.05)) {
+      h += '<div class="aviso"><b>Parte do tráfego ficou fora da contagem.</b> '
+        + [r.invalidas ? num(r.invalidas) + ' consultas com nome fora do formato de nome DNS (' + pct(r.invalidas / vistas) + ' do que foi visto)' : '', r.limitadas ? num(r.limitadas) + (r.limitadas === 1 ? ' amostra interrompida' : ' amostras interrompidas') + ' pelo limite de pacotes' : ''].filter(Boolean).join(' e ')
+        + '. Essas consultas não aparecem em nenhum domínio. Vale investigar a origem: veja ' + C.link('dns-intelligence/docs/limitacoes.md', 'limitações') + '.</div>';
+    }
+    h += '<p class="muted" style="margin:-6px 0 6px">Fora da contagem no período: ' + num(r.excluidas) + ' consultas a sufixos internos, ' + num(r.invalidas) + ' com nome fora do formato e ' + num(r.limitadas) + (r.limitadas === 1 ? ' amostra interrompida' : ' amostras interrompidas') + ' pelo limite de pacotes.</p>';
+    h += '<p class="muted" style="margin:0 0 16px">Os números vêm de <b>amostras</b>: cada sensor captura alguns segundos a cada intervalo. As contagens são do que foi observado, e não o total de consultas do período. As taxas dividem as consultas pelos segundos de captura.</p>';
 
     h += '<div class="card" style="margin-bottom:16px"><h3>Volume DNS</h3><p class="sub">Consultas por segundo observado, somando os sensores selecionados. Trecho sem linha é intervalo sem amostra.</p>'
       + grafico([{ nome: 'Consultas por segundo', cor: CORES[0], pontos: p.serie.map(b => b.segundos > 0 ? b.consultas / b.segundos : null) }], rot, { unidade: 'taxa', sufixo: ' consultas/s', resolucao: p.resolucao, dias: dias, marcos: p.marcos, titulo: 'Volume DNS' })

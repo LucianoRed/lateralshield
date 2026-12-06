@@ -45,7 +45,8 @@ if [ "$MODO" = "systemd" ] && ! command -v systemctl > /dev/null 2>&1; then
 fi
 
 install -d -m 0755 "$DADOS"
-install -d -m 0700 "$CONFIG_DIR"
+# O diretório pode já existir, criado por outro componente do LateralShield: as permissões dele são mantidas.
+[ -d "$CONFIG_DIR" ] || install -d -m 0750 "$CONFIG_DIR"
 install -m 0755 "$SENSOR_DIR/lateralshield-dns-sensor" "$BINARIO"
 install -m 0644 "$SENSOR_DIR/sufixos-publicos.txt" "$DADOS/sufixos-publicos.txt"
 
@@ -87,6 +88,12 @@ if [ "$MODO" = "systemd" ]; then
     echo "Timer ativo: uma amostra a cada $INTERVALO segundos."
   fi
 else
+  # O cron e o timer não podem ficar ativos juntos: seriam duas coletas por minuto.
+  if command -v systemctl > /dev/null 2>&1; then
+    systemctl disable --now lateralshield-dns-sensor.timer 2> /dev/null || true
+  fi
+  ( umask 077 && : >> /var/log/lateralshield-dns-sensor.log )
+  chmod 0600 /var/log/lateralshield-dns-sensor.log
   install -m 0644 "$AQUI/lateralshield-dns-sensor.cron" "$CRON"
   if [ "$PRONTO" = "1" ]; then
     echo "Cron instalado em $CRON: uma amostra por minuto."

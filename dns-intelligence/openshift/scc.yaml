@@ -1,14 +1,19 @@
 ---
 # SCC do sensor DNS do LateralShield, só para OpenShift.
 #
-# Mais restritiva que "hostnetwork-v2" no que o sensor não usa (portas do nó,
-# volumes do nó, root) e mais permissiva em um único ponto: a capability
-# NET_RAW, necessária para a captura. Não permite contêiner privilegiado, PID
-# ou IPC do nó, hostPath nem execução como root.
+# O que ela permite, e por quê:
+#   - rede do nó (hostNetwork): é onde passam as consultas dos pods ao DNS;
+#   - a capability NET_RAW: abre o socket de captura;
+#   - allowPrivilegeEscalation: a capability fica no binário do tcpdump, e o
+#     kernel a ignora quando a elevação está proibida. O conjunto que pode ser
+#     obtido continua limitado a NET_RAW.
 #
-# allowPrivilegeEscalation precisa ser verdadeiro: a capability fica no binário
-# do tcpdump, e o kernel a ignora quando a elevação está proibida. O conjunto
-# permitido continua limitado a NET_RAW.
+# O que ela não permite: contêiner privilegiado, root ou qualquer usuário que
+# não seja o 1001, portas do nó, PID ou IPC do nó, hostPath e qualquer outra
+# capability. O sistema de arquivos do contêiner é somente leitura.
+#
+# Compare com as SCCs do seu cluster antes de aplicar:
+#   oc get scc hostnetwork-v2 restricted-v2 -o yaml
 apiVersion: security.openshift.io/v1
 kind: SecurityContextConstraints
 metadata:
@@ -33,7 +38,8 @@ requiredDropCapabilities:
   - ALL
 readOnlyRootFilesystem: true
 runAsUser:
-  type: MustRunAsNonRoot
+  type: MustRunAs
+  uid: 1001
 seLinuxContext:
   type: MustRunAs
 fsGroup:

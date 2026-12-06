@@ -26,7 +26,9 @@ O sensor não decodifica pacotes: ele lê o texto que o `tcpdump` escreve. Isso 
 - **Depende do formato de texto do tcpdump.** Foi conferido com as versões 4.9 e 4.99, que escrevem a linha de formas diferentes. Uma versão futura que mude o formato exige ajuste; os testes com fixtures existem para detectar isso.
 - **DNS sobre TCP.** O `tcpdump` só mostra a consulta quando ela cabe inteira em um segmento e vem no início dele, o que é o caso comum. Uma consulta dividida entre segmentos não é contada. Os segmentos de controle da conexão são ignorados.
 - **Só a primeira pergunta** de cada pacote é contada. Pacotes com mais de uma pergunta são raros.
-- **Nomes com caracteres fora de `a-z`, `0-9`, `-` e `_`** são descartados e somados em `queries_invalid`. Isso inclui nomes com bytes arbitrários, que o tcpdump escreve com escape.
+- **Tipos de registro em lista fixa.** São contados pelo nome os tipos comuns (`A`, `AAAA`, `CNAME`, `MX`, `NS`, `PTR`, `SOA`, `SRV`, `TXT`, `HTTPS`, `SVCB`, `CAA`, `NAPTR`, `DS`, `DNSKEY` e `ANY`). Qualquer outro, e as consultas com classe fora do padrão, entram como `OTHER`.
+- **Nomes com espaço.** O tcpdump escreve o espaço como está, o que cortaria o nome. Essas consultas são contadas como inválidas, e não atribuídas ao pedaço lido.
+- **Nomes com caracteres fora de `a-z`, `0-9`, `-` e `_`** são descartados e somados em `queries_invalid`. Isso inclui nomes com bytes arbitrários, que o tcpdump escreve com escape. O painel mostra essa soma e avisa quando ela passa de 5% do que foi visto: é também uma forma de [esconder consultas](seguranca.md#como-um-workload-pode-se-esconder-do-sensor).
 - **Caixa.** Os nomes são convertidos para minúsculas: `WwW.Exemplo.COM.br` e `www.exemplo.com.br` são o mesmo nome.
 - **Duplicidades.** Com a captura em `any`, o mesmo pacote pode aparecer em mais de uma interface. O sensor descarta o que tiver a mesma origem, porta, identificador de consulta, tipo e nome dentro da amostra. Uma retransmissão legítima tem esses mesmos campos e também é descartada.
 - **Uma interface por sensor**: `any` ou uma interface nomeada.
@@ -100,6 +102,7 @@ Medido em contêiner, em uma máquina de desenvolvimento (ARM64, imagem UBI 9, a
 |---|---|---|---|
 | Sem consultas | 0,13 s | 7 MiB | 0 |
 | 20 mil consultas (o limite padrão de pacotes) | 0,4 s | 11 MiB | 0 |
+| Pior caso: 20 mil consultas, todas com nomes distintos de 253 caracteres | não medido | 98 MiB, contando os arquivos de trabalho em memória | não se aplica (entrada gravada) |
 | 30 mil consultas em rajada, limite elevado para 100 mil | 0,6 s | 13 MiB | 0 |
 
 No modo padrão, uma amostra por minuto, isso é menos de 1% de uma CPU. Em um cluster OpenShift 4.22 de laboratório, cada sensor ocupou 2 MiB de memória e até 9 millicores, sem descartar pacotes, com um pod de teste fazendo cerca de 150 consultas por segundo. A captura contínua multiplica o custo pela razão entre o tempo capturado e o intervalo.
@@ -108,7 +111,8 @@ O sensor se protege de três formas:
 
 - **limite de pacotes** (`LS_DNS_MAX_PACOTES`): ao atingi-lo, a captura termina antes do tempo e a amostra sai como parcial. Limita CPU e memória durante uma enxurrada;
 - **limites de cardinalidade e de tamanho** do JSON;
-- **limites do contêiner** (128 MiB e 200 millicores) ou da unidade do systemd (128 MiB e 20% de uma CPU).
+- **limites do contêiner** (192 MiB e 200 millicores) ou da unidade do systemd (128 MiB e 20% de uma CPU). No uso comum o sensor ocupa poucos MiB; o limite existe para o pior caso;
+- **limpeza de restos**: se uma execução for morta à força, o diretório de trabalho dela é removido na execução seguinte.
 
 O sensor não está no caminho das consultas: se ele falhar, o DNS continua funcionando. A captura copia os pacotes que passam pelo filtro; em um nó com volume muito alto de DNS, observe a coluna de pacotes descartados.
 

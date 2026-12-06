@@ -205,6 +205,55 @@ class Api(unittest.TestCase):
         d = self.s.pedir("GET", "/api/dns/painel?janela=1h")[1]
         self.assertNotIn("amostra-invalida-01", json.dumps(d))
 
+    def test_tipos_em_excesso_nao_derrubam_a_amostra(self):
+        """Cem tipos de consulta em um domínio: a amostra é gravada, e não recusada (o que cegaria o nó)."""
+        s = Servidor({"MC_DNS_AMOSTRAS_POR_MINUTO": "1000"})
+        try:
+            token = s.ambiente("laboratorio")
+            a = amostra("normal-tcpdump-4.99", "tipos-0001-aaaa", 2)
+            a["domains"]["exemplo.com.br"]["query_types"] = {f"Type{1000 + i}": 1 for i in range(100)}
+            a["query_types"] = {f"Type{1000 + i}": 1 for i in range(100)}
+            self.assertEqual(s.pedir("POST", "/api/dns/metrics", a, token=token)[0], 200)
+            self.assertEqual(s.pedir("GET", "/api/dns/painel?janela=1h")[1]["resumo"]["consultas"], 16)
+        finally:
+            s.parar()
+
+    def test_o_que_ficou_fora_da_contagem_aparece(self):
+        """Nomes fora do formato e capturas interrompidas não somem: o painel os conta."""
+        s = Servidor({"MC_DNS_AMOSTRAS_POR_MINUTO": "1000"})
+        try:
+            token = s.ambiente("laboratorio")
+            a = amostra("normal-tcpdump-4.99", "fora-0001-aaaa", 2)
+            a.update(queries_invalid=500, limits_hit=["packets"], capture_status="partial")
+            self.assertEqual(s.pedir("POST", "/api/dns/metrics", a, token=token)[0], 200)
+            for janela in ("1h", "24h"):
+                r = s.pedir("GET", "/api/dns/painel?janela=" + janela)[1]["resumo"]
+                self.assertEqual((r["invalidas"], r["limitadas"], r["excluidas"]), (500, 1, 34), janela)
+        finally:
+            s.parar()
+
+    def test_migracao_de_uma_instalacao_anterior(self):
+        """Um banco criado pela primeira versão ganha as colunas novas sem perder o que tinha."""
+        import sqlite3
+        if sqlite3.sqlite_version_info < (3, 35):
+            self.skipTest("o teste desfaz a migração com DROP COLUMN, que exige SQLite 3.35")
+        s = Servidor({"MC_DNS_AMOSTRAS_POR_MINUTO": "1000"})
+        try:
+            token = s.ambiente("laboratorio")
+            self.assertEqual(s.pedir("POST", "/api/dns/metrics", amostra("normal-tcpdump-4.99", "antes-0001-aaaa", 3), token=token)[0], 200)
+            # Volta o banco ao esquema da versão 1: sem as colunas da migração 2.
+            banco = sqlite3.connect(os.path.join(s.pasta.name, "mc.sqlite"))
+            for sql in ("ALTER TABLE mc_dns_amostra DROP COLUMN invalidas", "ALTER TABLE mc_dns_hora DROP COLUMN invalidas",
+                        "ALTER TABLE mc_dns_hora DROP COLUMN limitadas", "UPDATE mc_dns_config SET valor = '1' WHERE chave = 'esquema'"):
+                banco.execute(sql)
+            banco.commit()
+            banco.close()
+            self.assertEqual(s.pedir("POST", "/api/dns/metrics", amostra("normal-tcpdump-4.99", "depois-0001-aaaa", 2), token=token)[0], 200)
+            r = s.pedir("GET", "/api/dns/painel?janela=1h")[1]["resumo"]
+            self.assertEqual((r["consultas"], r["amostras"], r["invalidas"]), (32, 2, 0))
+        finally:
+            s.parar()
+
     def test_formato_experimental(self):
         """O JSON do primeiro experimento, sem schema_version, continua aceito."""
         antigo = {
