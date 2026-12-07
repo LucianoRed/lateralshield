@@ -499,9 +499,14 @@ class ExemploDeColeta(unittest.TestCase):
         class Recebedor(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
                 recebidos.append((self.headers.get("Authorization"), self.rfile.read(int(self.headers.get("Content-Length", 0)))))
+                # Com o tamanho declarado, o curl não lê até o fim da conexão. Sem ele, o OpenSSL 3
+                # trata o fechamento do servidor de teste como erro (o LibreSSL do macOS aceitava).
+                corpo = b'{"ok": true}'
                 self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(corpo)))
                 self.end_headers()
-                self.wfile.write(b'{"ok": true}')
+                self.wfile.write(corpo)
 
             def log_message(self, *args):
                 pass

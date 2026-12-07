@@ -231,7 +231,13 @@ Tudo o que o Mission Control precisa é de um JSON no formato do [contrato](cont
 
 ### O mínimo: tcpdump, awk e JSON
 
-O arquivo [`exemplos/coleta-minima.sh`](../exemplos/coleta-minima.sh) faz a coleta inteira em menos de cem linhas, e é testado junto com o restante do projeto. O núcleo dele é este:
+O arquivo [`exemplos/coleta-minima.sh`](../exemplos/coleta-minima.sh) faz a coleta inteira em menos de cem linhas, e é testado junto com o restante do projeto. Para baixá-lo sem uma cópia do repositório:
+
+```bash
+curl -LO https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/exemplos/coleta-minima.sh
+```
+
+O núcleo dele é este:
 
 ```bash
 SERVIDOR_DNS=192.0.2.53   # o IP do servidor DNS a observar

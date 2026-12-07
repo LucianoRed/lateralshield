@@ -1,14 +1,16 @@
 ---
 # Sensor DNS do LateralShield: um pod por nó, em DaemonSet.
 #
-#   oc apply -f dns-intelligence/openshift/dns-sensor.yaml
-#   oc apply -f dns-intelligence/openshift/scc.yaml          # só no OpenShift
-#   oc -n lateralshield-dns create secret generic dns-sensor-token --from-literal=token=<token>
+#   oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/dns-sensor.yaml
+#   # A SCC, só no OpenShift:
+#   oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/scc.yaml
+#   oc -n lateralshield-dns create secret generic dns-sensor-token --from-file=token=./token.txt
 #
-# Antes de aplicar, ajuste o ConfigMap dns-sensor-config (endereço do Mission
-# Control, ambiente e cluster) e o campo "image" do DaemonSet, que vem com um
-# endereço de exemplo. Os pods ficam aguardando até o Secret com o token
-# existir. Veja dns-intelligence/README.md.
+# O ConfigMap dns-sensor-config (endereço do Mission Control, ambiente e
+# cluster) e o campo "image" do DaemonSet vêm com valores de exemplo. Troque-os
+# depois de aplicar, com "oc patch" e "oc set image", ou edite uma cópia deste
+# arquivo antes de aplicar. Os pods ficam aguardando até a imagem ser trocada e
+# o Secret com o token existir. Os comandos estão em dns-intelligence/README.md.
 #
 # Quem pode alterar o ConfigMap, o Secret ou o DaemonSet deste namespace
 # controla o sensor, que roda na rede dos nós: trate o namespace como

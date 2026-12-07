@@ -53,6 +53,24 @@ Para o time de segurança, o caminho é [segurança](docs/seguranca.md) e a seç
 
 ## Instalação
 
+### De onde vêm os arquivos
+
+No OpenShift e no Kubernetes, os manifestos são aplicados direto do GitHub, pelo endereço completo: os comandos funcionam em qualquer diretório, sem uma cópia do repositório.
+
+A construção da imagem e a instalação em Linux precisam dos arquivos. Os comandos que citam um caminho começado por `dns-intelligence/` são executados **na raiz de uma cópia do repositório**:
+
+```bash
+git clone https://github.com/LucianoRed/lateralshield.git
+cd lateralshield
+```
+
+Em um servidor sem `git`, o mesmo conteúdo vem em um arquivo compactado:
+
+```bash
+curl -L https://github.com/LucianoRed/lateralshield/archive/refs/heads/main.tar.gz | tar xz
+cd lateralshield-main
+```
+
 ### 1. Criar o ambiente no Mission Control
 
 Em **DNS Intelligence > Sensores e ajustes**, crie um ambiente (por exemplo `producao`). O Mission Control mostra o **token** do ambiente uma única vez: guarde-o. Todos os sensores do ambiente usam o mesmo token, que só serve para enviar amostras.
@@ -62,24 +80,35 @@ O Mission Control precisa estar instalado com servidor (OpenShift ou contêiner)
 ### 2a. OpenShift
 
 ```bash
-# Ajuste antes o ConfigMap dns-sensor-config e o campo image do DaemonSet, que vem com um endereço de exemplo.
-oc apply -f dns-intelligence/openshift/dns-sensor.yaml
-oc apply -f dns-intelligence/openshift/scc.yaml
+oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/dns-sensor.yaml
+oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/scc.yaml
+
+# O endereço do Mission Control, o ambiente do passo 1 e um nome para este cluster.
+oc -n lateralshield-dns patch configmap dns-sensor-config --type merge \
+  -p '{"data":{"LS_DNS_URL":"https://mission-control.apps.exemplo.com.br/api/dns/metrics","LS_DNS_AMBIENTE":"producao","LS_DNS_CLUSTER":"cluster-exemplo"}}'
 
 # O token vem de um arquivo, para não ficar no histórico do terminal.
 oc -n lateralshield-dns create secret generic dns-sensor-token --from-file=token=./token.txt
+
+# A imagem do sensor, no seu registro: veja "Imagem", logo abaixo.
+# A troca reinicia os pods, que passam a usar a configuração acima.
+oc -n lateralshield-dns set image daemonset/dns-sensor sensor=<endereço da sua imagem>
 
 oc -n lateralshield-dns rollout status daemonset/dns-sensor
 oc -n lateralshield-dns logs daemonset/dns-sensor
 ```
 
-No ConfigMap `dns-sensor-config`:
+Os valores do ConfigMap `dns-sensor-config` que precisam ser trocados:
 
 | Variável | Valor |
 |---|---|
 | `LS_DNS_URL` | Endereço da rota do Mission Control, terminado em `/api/dns/metrics`. Sempre `https://` |
 | `LS_DNS_AMBIENTE` | O identificador criado no passo 1 |
 | `LS_DNS_CLUSTER` | Um nome para este cluster, que aparece no painel |
+
+- **Os pods não iniciam até a imagem ser trocada.** O manifesto traz um endereço de imagem de exemplo, que não existe, e os pods também aguardam o Secret com o token.
+- **O ConfigMap é lido quando o pod inicia.** Depois de alterá-lo com os pods já em execução, reinicie-os: `oc -n lateralshield-dns rollout restart daemonset/dns-sensor`.
+- **Para revisar ou editar os manifestos antes de aplicar**, baixe-os com `curl -LO <endereço>` e aplique o arquivo baixado, ou use os arquivos de `dns-intelligence/openshift/` em uma [cópia do repositório](#de-onde-vêm-os-arquivos). É também o caminho para aplicar uma versão que ainda não está na `main` do GitHub.
 
 O que o manifesto faz e não faz:
 
@@ -90,7 +119,7 @@ O que o manifesto faz e não faz:
 - a única permissão na API do cluster é **listar pods**, para associar o IP de origem ao pod. Para dispensá-la, veja o comentário no manifesto;
 - **não** altera os nós, o CoreDNS, o OVN nem a configuração de rede, e não usa CronJob: o próprio pod controla o intervalo.
 
-**Imagem.** O manifesto traz um endereço de exemplo, que não existe, de propósito: a imagem de um pod que roda na rede de todos os nós deve vir de um registro que você controla. Construa-a a partir do `Containerfile` e publique no seu registro:
+**Imagem.** O manifesto traz um endereço de exemplo, que não existe, de propósito: a imagem de um pod que roda na rede de todos os nós deve vir de um registro que você controla. Construa-a a partir do `Containerfile` e publique no seu registro. Na raiz de uma [cópia do repositório](#de-onde-vêm-os-arquivos):
 
 ```bash
 podman build -t registro.exemplo.com.br/lateralshield/dns-sensor:0.1.2 dns-intelligence/
@@ -102,7 +131,7 @@ Em produção, referencie a imagem pelo resumo (`@sha256:...`), e não pela etiq
 
 A imagem não acessa a internet em execução: a lista de sufixos públicos vai dentro dela.
 
-Outra opção, sem registro externo, é construir a imagem no próprio cluster, a partir de uma cópia do repositório:
+Outra opção, sem registro externo, é construir a imagem no próprio cluster. Também na raiz de uma cópia do repositório, de onde o `--from-dir` envia a pasta `dns-intelligence`:
 
 ```bash
 oc -n lateralshield-dns new-build --name dns-sensor --binary --strategy docker
@@ -128,13 +157,23 @@ oc -n lateralshield-dns rollout restart daemonset/dns-sensor
 
 ### 2b. Kubernetes
 
-Aplique só `openshift/dns-sensor.yaml`, sem a SCC, com `LS_DNS_PLATAFORMA: "kubernetes"` no ConfigMap. O namespace já leva os rótulos de admissão `privileged`, necessários para `hostNetwork` e `NET_RAW`.
+Aplique só o `dns-sensor.yaml`, sem a SCC, e troque a plataforma no ConfigMap:
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/dns-sensor.yaml
+kubectl -n lateralshield-dns patch configmap dns-sensor-config --type merge -p '{"data":{"LS_DNS_PLATAFORMA":"kubernetes"}}'
+```
+
+Os demais passos são os do OpenShift, com `kubectl` no lugar de `oc`. O namespace já leva os rótulos de admissão `privileged`, necessários para `hostNetwork` e `NET_RAW`. Esta instalação [não foi testada](#estado) em Kubernetes sem OpenShift.
 
 ### 2c. Linux convencional
 
-Em RHEL, CentOS, Ubuntu e outras distribuições com Bash, `tcpdump`, `awk`, `timeout` e `curl`:
+Em RHEL, CentOS, Ubuntu e outras distribuições com Bash, `tcpdump`, `awk`, `timeout` e `curl`. O instalador copia arquivos das pastas `sensor/` e `linux/`, e por isso roda a partir de uma [cópia do repositório](#de-onde-vêm-os-arquivos) no próprio servidor:
 
 ```bash
+git clone https://github.com/LucianoRed/lateralshield.git
+cd lateralshield
+
 sudo dns-intelligence/linux/instalar.sh           # copia os arquivos e mostra o que falta configurar
 sudo vi /etc/lateralshield/dns-sensor.conf        # LS_DNS_URL e LS_DNS_AMBIENTE
 sudo vi /etc/lateralshield/dns-sensor.token       # o token do ambiente (o arquivo já existe, com permissão 0600)
@@ -188,10 +227,11 @@ Uma queda depois do controle é compatível com a contenção, mas não a compro
 
 ```bash
 # OpenShift e Kubernetes
-oc delete -f dns-intelligence/openshift/scc.yaml          # só no OpenShift
-oc delete -f dns-intelligence/openshift/dns-sensor.yaml   # remove o namespace, com o Secret do token
+# A primeira linha, só no OpenShift. A segunda remove o namespace, com o Secret do token.
+oc delete -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/scc.yaml
+oc delete -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/dns-sensor.yaml
 
-# Linux
+# Linux, na raiz da cópia do repositório
 sudo dns-intelligence/linux/desinstalar.sh          # mantém a configuração e o token
 sudo dns-intelligence/linux/desinstalar.sh --tudo   # remove também a configuração, o token e o buffer
 ```
