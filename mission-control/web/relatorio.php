@@ -64,6 +64,7 @@ function montar_relatorio(array $dados, array $estado): array
         'crise' => [],
         'mitigacao' => ['gerada' => $dados['mitigacao']['gerada'] ?? '', 'cves' => []],
         'plano' => [],
+        'acoes' => [],
         'logs' => [],
         'contagem' => ['controle' => [], 'processo' => [], 'tecnologia' => []],
     ];
@@ -145,8 +146,24 @@ function montar_relatorio(array $dados, array $estado): array
         }
     }
 
+    // Itens acrescentados manualmente ao plano de ação, na ordem em que foram criados. Os que não foram concluídos fecham o plano.
+    $manuais = [];
+    $ids = array_filter(array_map('strval', array_keys($itens)), fn ($id) => preg_match('/^ACAO-[A-Z0-9]{6,12}$/', $id) === 1);
+    sort($ids, SORT_STRING);
+    foreach ($ids as $id) {
+        $item = $itens[$id] + ['status' => 'pendente', 'titulo' => ''] + $vazio;
+        $item['vencido'] = $item['status'] !== 'feito' && $item['prazo'] !== '' && $item['prazo'] < $hoje;
+        $r['acoes'][] = $item;
+        if ($item['status'] !== 'feito') {
+            $manuais[] = [
+                'id' => 'Ação manual', 'descricao' => $item['titulo'], 'status' => $item['status'], 'prioridade' => '',
+                'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'], 'vencido' => $item['vencido'],
+            ];
+        }
+    }
+
     // O que saiu da sala de crise abre o plano: é o que ficou em aberto de um incidente. Depois, as CVEs críticas.
-    $r['plano'] = array_merge($daCrise, $dasCves, $r['plano']);
+    $r['plano'] = array_merge($daCrise, $dasCves, $r['plano'], $manuais);
 
     foreach ($dados['logs'] as $log) {
         $c = $r['controles'][$log['id']] ?? null;
@@ -493,7 +510,7 @@ function relatorio_pdf(array $r): string
     if (!$r['plano']) {
         $pdf->paragrafo('Nenhuma lacuna registrada até o momento.', 9, false, $cinza);
     } else {
-        $pdf->paragrafo('Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade 80/20, e perguntas de processo com resposta "não" ou "parcial".', 8.5, false, $cinza);
+        $pdf->paragrafo('Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade 80/20, perguntas de processo com resposta "não" ou "parcial" e itens acrescentados manualmente que ainda não foram concluídos.', 8.5, false, $cinza);
         $pdf->espaco(4);
         $pdf->tabela(
             [62, 213.28, 70, 26, 90, 54],
@@ -506,6 +523,24 @@ function relatorio_pdf(array $r): string
                 $p['responsavel'] !== '' ? $p['responsavel'] : ['t' => 'sem responsável', 'cor' => [0.70, 0, 0]],
                 celula_prazo($p['prazo'], $p['vencido']),
             ], $r['plano'])
+        );
+    }
+
+    // Itens manuais do plano, inclusive os concluídos
+    if ($r['acoes']) {
+        $pdf->titulo('Itens acrescentados manualmente ao plano');
+        $pdf->paragrafo('Ações registradas pela equipe, que não vêm do catálogo. Não entram no nível de proteção.', 8.5, false, $cinza);
+        $pdf->espaco(4);
+        $pdf->tabela(
+            [171.28, 70, 90, 54, 130],
+            ['Item', 'Situação', 'Responsável', 'Prazo', 'Observações'],
+            array_map(fn ($a) => [
+                $a['titulo'],
+                celula_status($a['status']),
+                $a['responsavel'],
+                celula_prazo($a['prazo'], $a['vencido']),
+                $a['nota'],
+            ], $r['acoes'])
         );
     }
 
@@ -743,9 +778,15 @@ function relatorio_xlsx(array $r): string
         $plano[] = [$p['id'], $p['descricao'], MC_ROTULOS[$p['status']], $p['prioridade'], $p['responsavel'], data_br($p['prazo']), $p['vencido'] ? 'sim' : '', $p['nota']];
     }
 
+    $acoes = [['Item', 'Situação', 'Responsável', 'Prazo', 'Vencido', 'Observações', 'Atualizado em (UTC)']];
+    foreach ($r['acoes'] as $a) {
+        $acoes[] = [$a['titulo'], MC_ROTULOS[$a['status']], $a['responsavel'], data_br($a['prazo']), $a['vencido'] ? 'sim' : '', $a['nota'], $a['atualizado_em']];
+    }
+
     return gerar_xlsx([
         ['nome' => 'Resumo', 'larguras' => [34, 90], 'linhas' => $resumo],
         ['nome' => 'Plano de ação', 'larguras' => [14, 60, 18, 11, 26, 12, 10, 60], 'linhas' => $plano, 'filtro' => true],
+        ['nome' => 'Itens manuais', 'larguras' => [60, 18, 26, 12, 10, 60, 20], 'linhas' => $acoes, 'filtro' => true],
         ['nome' => 'Mitigação imediata', 'larguras' => [18, 7, 12, 60, 34, 20, 26, 12, 60, 20], 'linhas' => $mitigacao, 'filtro' => true],
         ['nome' => 'Controles', 'larguras' => [14, 56, 30, 11, 11, 20, 10, 11, 20, 26, 12, 60, 20, 16], 'linhas' => $controles, 'filtro' => true],
         ['nome' => 'Processos', 'larguras' => [5, 24, 56, 44, 14, 60, 26, 12, 20], 'linhas' => $processos, 'filtro' => true],

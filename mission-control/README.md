@@ -10,7 +10,7 @@ Painel de avaliação do LateralShield: uma página única, com menu fixo à esq
 | **Matriz 80/20** | As três notas de cada controle (benefício, impacto e esforço) e a matriz de benefício × custo de implantação, com a cor de cada controle indicando a situação registrada |
 | **Mitigação imediata** | O quarto pilar: as [CVEs críticas da Red Hat](../docs/cves-criticas.md) dos últimos 60 dias que afetam as tecnologias do projeto, com os produtos afetados, os advisories, a situação no ambiente, o responsável e o prazo de cada uma. Ver [mitigação imediata](../docs/mitigacao-imediata.md) |
 | **Processos** | As perguntas de pessoas e processos, com resposta `sim`, `parcial` ou `não`. Sem nota e sem nível de maturidade |
-| **Plano de ação** | Itens do guia de crise marcados como `no plano de ação`, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação e perguntas com resposta `não` ou `parcial`, com responsável, prazo e destaque para o que venceu |
+| **Plano de ação** | Itens do guia de crise marcados como `no plano de ação`, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, perguntas com resposta `não` ou `parcial` e [itens acrescentados manualmente](#itens-manuais-do-plano-de-ação), com responsável, prazo e destaque para o que venceu |
 | **Sala de crise** | O [guia de crise](../docs/guia-de-crise.md) como checklist marcável, com situação, responsável e registro por item, e o texto completo das [recomendações gerais para incidentes](../docs/recomendacoes-para-incidentes.md), sem sair da página |
 | **DNS Intelligence** | Opcional: o que os sensores DNS observaram nos ambientes, com rankings, navegação de cluster a hostname, domínios com sinais de comportamento suspeito e comparação de antes e depois de um controle. Ver [DNS Intelligence](../dns-intelligence/README.md) |
 | **Relatório e dados** | Relatório em PDF e Excel, cópia de segurança em JSON (exportar e importar) e troca de senha |
@@ -43,6 +43,17 @@ O desenho parte de cinco pontos de entrada já invadidos e mostra até onde o in
 Um clique em um escudo ou em um sinal de detecção abre os controles do caminho, e a situação pode ser registrada ali mesmo. Os botões "Com a prioridade 1 aplicada" e seguintes simulam o resultado sem gravar nada.
 
 O desenho reflete a situação registrada, e não um teste do ambiente: não há varredura nem verificação automática.
+
+## Itens manuais do plano de ação
+
+O plano de ação aceita itens que não vêm do catálogo, das perguntas, das CVEs nem do guia de crise: uma ação combinada em reunião, uma pendência de outro time, um passo que depende de compra ou de contrato. O campo "Novo item", no alto da seção, cria o item a partir de uma frase que diz o que precisa ser feito.
+
+- O item manual tem os mesmos campos de um controle: situação, responsável, prazo e observações, com a data e o autor da última alteração. O texto do item pode ser corrigido depois.
+- As situações são `pendente`, `em andamento` e `feito`. Enquanto não está feito, o item aparece na tabela do plano, depois dos demais, e conta como vencido quando o prazo passa. Feito, ele sai da tabela e continua na lista "Itens acrescentados manualmente", como registro.
+- "Remover do plano" apaga o item e o que foi registrado nele, depois de uma confirmação. Só os itens manuais podem ser removidos.
+- Os itens manuais **não entram** no nível de proteção, que mede só os controles do catálogo, e não têm prioridade 80/20.
+- Eles entram na cópia de segurança em JSON e nos relatórios: abertos, no plano de ação; todos, na seção "Itens acrescentados manualmente ao plano" do PDF e na planilha `Itens manuais` do Excel.
+- Uma medida permanente e específica de uma tecnologia Red Hat não é um item manual: é candidata a controle do catálogo.
 
 ## Sala de crise
 
@@ -114,6 +125,7 @@ oc rollout status deploy/mission-control
 
 - Os comandos agem no projeto atual do `oc`. Aplicado em outro projeto, o manifesto cria uma segunda instalação, vazia, em vez de atualizar a existente. `oc project`, sem argumentos, mostra o projeto atual.
 - As respostas ficam no banco e não são afetadas. Só o Deployment `mission-control` reinicia: o MySQL, o volume e a senha do `admin` continuam como estavam.
+- Quando uma versão nova precisa de uma coluna a mais no banco, a aplicação a acrescenta sozinha no primeiro acesso, sem alterar os registros que já existem. Foi assim com o texto dos itens manuais do plano de ação.
 - A página e o código chegam por ConfigMaps, que o pod relê sozinho em cerca de um minuto. O reinício garante que a versão nova entre de imediato.
 - Para aplicar uma versão que ainda não está na `main` do GitHub, use o arquivo de uma cópia do repositório: `oc apply -f mission-control/openshift/mission-control.yaml`.
 - Depois, recarregue a página no navegador.
@@ -148,22 +160,22 @@ oc exec deploy/mission-control-mysql -- /bin/sh -c \
 
 | Formato | Conteúdo |
 |---|---|
-| PDF | Dados da avaliação, resumo por tecnologia, primeira verificação, plano de ação, mitigação imediata, controles por tecnologia e perguntas de processo |
-| Excel (`.xlsx`) | Planilhas `Resumo`, `Plano de ação`, `Mitigação imediata`, `Controles`, `Processos` e `Guia de crise`, com filtro e cabeçalho fixo |
+| PDF | Dados da avaliação, resumo por tecnologia, primeira verificação, plano de ação, itens acrescentados manualmente ao plano, mitigação imediata, controles por tecnologia e perguntas de processo |
+| Excel (`.xlsx`) | Planilhas `Resumo`, `Plano de ação`, `Itens manuais`, `Mitigação imediata`, `Controles`, `Processos` e `Guia de crise`, com filtro e cabeçalho fixo |
 | JSON | Cópia de segurança completa do que foi registrado. Ver [Cópia de segurança](#cópia-de-segurança) |
 
 O relatório mostra onde o ambiente é mais frágil. **Guarde-o com acesso restrito** e não o versione com dados reais.
 
 ## Cópia de segurança
 
-O botão **Exportar JSON**, em "Relatório e dados", baixa a cópia completa do que foi registrado: os dados da avaliação (organização, ambiente, responsável, início e observações) e, para cada controle, pergunta, item do guia de crise e CVE, a situação, o responsável, o prazo, as observações e a data e o autor da última alteração.
+O botão **Exportar JSON**, em "Relatório e dados", baixa a cópia completa do que foi registrado: os dados da avaliação (organização, ambiente, responsável, início e observações) e, para cada controle, pergunta, item do guia de crise, CVE e item manual do plano de ação, a situação, o responsável, o prazo, as observações e a data e o autor da última alteração. O item manual leva também o seu texto.
 
 O botão **Importar JSON** restaura uma cópia. Antes de gravar, a página mostra o que o arquivo contém e o que será apagado, e só continua depois do botão **Sobrescrever dados**:
 
 - importar **apaga tudo o que está registrado** e grava o conteúdo do arquivo. Não é uma mesclagem e não há como desfazer: o próprio aviso oferece baixar antes a cópia atual;
 - a data e o autor de cada registro voltam como estavam no arquivo;
 - o arquivo inteiro é validado antes de qualquer alteração. Se uma situação ou uma data for inválida, nada é gravado;
-- itens que não existem nesta versão do catálogo são ignorados, e o aviso informa quantos. Registros de CVEs que já saíram da lista são mantidos;
+- itens que não existem nesta versão do catálogo são ignorados, e o aviso informa quantos. Registros de CVEs que já saíram da lista e itens manuais do plano de ação são mantidos;
 - usuários e senhas **não** fazem parte do arquivo: a cópia restaura a avaliação, e não o acesso.
 
 A cópia vale entre os dois modos: um arquivo exportado no navegador, em modo local, pode ser importado no servidor, e o contrário. Ela contém a lista de lacunas do ambiente: guarde com o mesmo cuidado do relatório.
@@ -216,5 +228,7 @@ A situação `no plano de ação` do guia de crise (página, PDF e planilha), o 
 A seção de mitigação imediata, o plano de ação e os relatórios com CVEs, e a cópia de segurança (exportar, aviso de sobrescrita, restauração com data e autor, recusa de arquivos inválidos) foram conferidos no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, e também em modo local. A lista de CVEs foi gerada com uma consulta real à API da Red Hat.
 
 A seção DNS Intelligence foi conferida no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, com amostras enviadas pelo sensor de verdade (em contêiner e sob o systemd) e com amostras derivadas das fixtures. Os testes automatizados da API rodam com o servidor PHP local e SQLite. Não foi conferida com dezenas de sensores nem com meses de histórico.
+
+Os itens manuais do plano de ação (criar, editar, concluir, remover, relatórios e cópia de segurança) foram conferidos no Chrome e pela API, em modo local, com o servidor PHP local e SQLite e contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais. Nos dois bancos, a coluna nova foi acrescentada a tabelas no formato da versão anterior, com os registros preservados; no MySQL, o banco tinha sido criado pela própria versão anterior. Não foram conferidos em um cluster OpenShift nem com o `rhel9/mysql-80` do manifesto.
 
 O manifesto foi aplicado em um cluster de laboratório (ROSA, OpenShift 4.22) para **atualizar** uma instalação existente: os três ConfigMaps foram lidos pelo pod, a rota HTTPS respondeu, a aplicação continuou falando com o `rhel9/mysql-80` sob as NetworkPolicies e as respostas guardadas no volume não foram afetadas. Uma instalação do zero com esta versão do manifesto, e outras versões do OpenShift, não foram conferidas.
