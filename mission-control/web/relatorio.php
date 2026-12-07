@@ -77,13 +77,15 @@ function montar_relatorio(array $dados, array $estado): array
         $r['contagem']['tecnologia'][$c['tecnologia']][$item['status']] = ($r['contagem']['tecnologia'][$c['tecnologia']][$item['status']] ?? 0) + 1;
         if (in_array($item['status'], ['exposto', 'em-implantacao'], true)) {
             $r['plano'][] = [
-                'id' => $c['id'], 'descricao' => $c['titulo'], 'status' => $item['status'], 'prioridade' => $c['prioridade'],
+                'id' => $c['id'], 'descricao' => $c['titulo'], 'status' => $item['status'], 'prioridade' => $c['prioridade'] ?? 'Opc.',
                 'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'],
                 'vencido' => $item['prazo'] !== '' && $item['prazo'] < $hoje,
             ];
         }
     }
-    usort($r['plano'], fn ($a, $b) => [$a['prioridade'], $a['id']] <=> [$b['prioridade'], $b['id']]);
+    // Controle opcional não tem prioridade: fica depois dos demais.
+    $ordem = fn ($p) => is_int($p['prioridade']) ? $p['prioridade'] : 9;
+    usort($r['plano'], fn ($a, $b) => [$ordem($a), $a['id']] <=> [$ordem($b), $b['id']]);
 
     foreach ($dados['processos']['blocos'] as $bloco) {
         foreach ($bloco['perguntas'] as $p) {
@@ -538,7 +540,7 @@ function relatorio_pdf(array $r): string
                     ['t' => $c['id'], 'negrito' => true],
                     com_nota($c['titulo'], $c['item']['nota']),
                     ucfirst($c['pilar']),
-                    (string) $c['prioridade'],
+                    (string) ($c['prioridade'] ?? 'Opc.'),
                     celula_status($c['item']['status']),
                     $c['item']['responsavel'],
                     celula_prazo($c['item']['prazo']),
@@ -706,7 +708,7 @@ function relatorio_xlsx(array $r): string
     $controles = [['Controle', 'Título', 'Tecnologia', 'Pilar', 'Benefício', 'Impacto de implantar', 'Esforço', 'Prioridade', 'Situação no ambiente', 'Responsável', 'Prazo', 'Evidência e observações', 'Atualizado em (UTC)', 'Status no catálogo']];
     foreach ($r['controles'] as $c) {
         $controles[] = [
-            $c['id'], $c['titulo'], $r['tecnologias'][$c['tecnologia']], $c['pilar'], $c['nota_beneficio'], $c['impacto'], $c['esforco'], (int) $c['prioridade'],
+            $c['id'], $c['titulo'], $r['tecnologias'][$c['tecnologia']], $c['pilar'], $c['nota_beneficio'], $c['impacto'], $c['esforco'], $c['prioridade'] ?? 'opcional',
             MC_ROTULOS[$c['item']['status']], $c['item']['responsavel'], data_br($c['item']['prazo']), $c['item']['nota'], $c['item']['atualizado_em'], $c['status'],
         ];
     }

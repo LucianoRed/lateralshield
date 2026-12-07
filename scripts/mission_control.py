@@ -80,7 +80,7 @@ def ler_controles():
             falhar(f"{caminho.relative_to(RAIZ)}: catálogo inválido, rode python3 scripts/catalogo.py")
         arquivo = caminho.relative_to(RAIZ).as_posix()
         sec = secoes(caminho.read_text(encoding="utf-8"))
-        controles.append({
+        controle = {
             "id": meta["id"],
             "titulo": meta["titulo"],
             "tecnologia": meta["tecnologia"],
@@ -97,7 +97,12 @@ def ler_controles():
             "problema": links_para_raiz(primeiro_paragrafo(sec["Problema"]), arquivo),
             "beneficio": links_para_raiz(primeiro_paragrafo(sec["Benefício"]), arquivo),
             "avaliacao": links_para_raiz(sec["Avaliação"], arquivo),
-        })
+        }
+        # Controle opcional: sem prioridade, com a justificativa que diz quando ele vale a pena.
+        if catalogo.opcional(meta):
+            controle["opcional"] = True
+            controle["justificativa"] = meta["justificativa"]
+        controles.append(controle)
     ordem = list(catalogo.TECNOLOGIAS)
     controles.sort(key=lambda c: (ordem.index(c["tecnologia"]), c["id"]))
     return controles

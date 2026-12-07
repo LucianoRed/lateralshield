@@ -715,6 +715,8 @@ data:
         'pendente': 'Pendente', 'em-andamento': 'Em andamento', 'no-plano': 'No plano de ação', 'feito': 'Feito',
         'mitigado': 'Mitigado', 'corrigido': 'Corrigido'
       };
+      // Controle opcional (benefício alto com custo alto, só com justificativa): sem prioridade e fora do nível de proteção.
+      const priDe = c => c.opcional ? 'opcional' : c.prioridade;
       const SITUACOES = {
         controle: ['nao-avaliado', 'exposto', 'em-implantacao', 'aplicado', 'nao-se-aplica'],
         processo: ['sem-resposta', 'sim', 'parcial', 'nao'],
@@ -918,9 +920,9 @@ data:
         const lista = [];
         D.controles.forEach(c => {
           const it = item(c.id);
-          if (LACUNA.includes(it.status)) lista.push({ id: c.id, rotulo: c.id, href: '#controles/' + c.id, descricao: c.titulo, prioridade: c.prioridade, it: it });
+          if (LACUNA.includes(it.status)) lista.push({ id: c.id, rotulo: c.id, href: '#controles/' + c.id, descricao: c.titulo, prioridade: c.opcional ? 'Opc.' : c.prioridade, ordem: c.opcional ? 9 : c.prioridade, it: it });
         });
-        lista.sort((a, b) => a.prioridade - b.prioridade || a.id.localeCompare(b.id));
+        lista.sort((a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id));
         Object.values(PERGUNTA).forEach(p => {
           const it = item(p.id);
           if (LACUNA.includes(it.status)) lista.push({ id: p.id, rotulo: 'Pergunta ' + p.n, href: '#processos/' + p.id, descricao: p.pergunta, prioridade: '', it: it });
@@ -991,14 +993,14 @@ data:
         let titulo, corpo = '';
         if (TIPO[id] === 'controle') {
           const c = CONTROLE[id];
-          titulo = '<span class="id">' + c.id + '</span><span class="ti">' + esc(c.titulo) + pill(c.pilar, c.pilar) + pill(c.prioridade === 1 ? 'p1' : '', 'P' + c.prioridade) + resumoDono(it) + '</span>';
+          titulo = '<span class="id">' + c.id + '</span><span class="ti">' + esc(c.titulo) + pill(c.pilar, c.pilar) + pill(c.prioridade === 1 ? 'p1' : '', c.opcional ? 'Opcional' : 'P' + c.prioridade) + resumoDono(it) + '</span>';
           if (aberto) {
             corpo = '<div class="bd"><div>'
               + '<h4>Problema</h4>' + md(c.problema)
               + '<h4>Benefício</h4>' + md(c.beneficio)
               + '<h4>Como avaliar · somente leitura</h4>' + md(c.avaliacao)
               + '<p class="muted">' + link(c.arquivo, 'Abrir o controle completo', true) + ' · implementação, validação, reversão e detecção<br>'
-              + esc(TEC[c.tecnologia].nome) + ' · ' + esc(c.versoes) + ' · no catálogo: ' + c.status + '<br>' + notas(c) + ' · prioridade ' + c.prioridade + '</p>'
+              + esc(TEC[c.tecnologia].nome) + ' · ' + esc(c.versoes) + ' · no catálogo: ' + c.status + '<br>' + notas(c) + (c.opcional ? ' · opcional, sem prioridade<br><b>Quando se justifica:</b> ' + esc(c.justificativa) : ' · prioridade ' + c.prioridade) + '</p>'
               + '</div>' + formulario(id, it, 'Evidência e observações') + '</div>';
           }
         } else if (TIPO[id] === 'cve') {
@@ -1078,7 +1080,7 @@ data:
         const faltam = [];
         D.controles.forEach(c => {
           const s = st(c.id), p = PESO[c.prioridade] || 1;
-          if (s === 'nao-se-aplica') return;
+          if (c.opcional || s === 'nao-se-aplica') return;
           total += p;
           if (s === 'aplicado') soma += p; else faltam.push(c);
           if (s === 'em-implantacao') andamento += p;
@@ -1134,10 +1136,10 @@ data:
       const aplicadosDe = x => (x.aplicado || 0) + ' de ' + (Object.values(x).reduce((a, b) => a + b, 0) - (x['nao-se-aplica'] || 0)) + ' aplicados';
       function marcos(st, cam) {
         const ap = ids => { const a = ids.filter(id => st(id) !== 'nao-se-aplica'); return [a.filter(id => st(id) === 'aplicado').length, a.length]; };
-        const ids = D.controles.map(c => c.id), pri = n => D.controles.filter(c => c.prioridade === n).map(c => c.id);
+        const ids = D.controles.filter(c => !c.opcional).map(c => c.id), pri = n => D.controles.filter(c => c.prioridade === n).map(c => c.id);
         const ce = contarEstados(cam);
         return [
-          ['Tudo avaliado', 'Cada controle com a situação registrada', ids.filter(id => st(id) !== 'nao-avaliado').length, ids.length, '#controles', ''],
+          ['Tudo avaliado', 'Cada controle com a situação registrada, sem contar os opcionais', ids.filter(id => st(id) !== 'nao-avaliado').length, ids.length, '#controles', ''],
           ['Logs centralizados', 'A primeira verificação: sem eles, os alertas não chegam a ninguém'].concat(ap(D.logs.map(l => l.id)), ['#controles', '']),
           ['Prioridade 1 aplicada', 'Benefício alto, com impacto e esforço baixos'].concat(ap(pri(1)), ['#controles', '1']),
           ['Prioridade 2 aplicada', 'O passo seguinte da matriz 80/20'].concat(ap(pri(2)), ['#controles', '2']),
@@ -1176,7 +1178,7 @@ data:
               + nv.faltam.slice(0, 3).map(x => '<li><a class="id" href="#controles/' + x.id + '">' + x.id + '</a><span class="x">' + esc(x.titulo) + '</span><span class="ganho" data-tip="Pontos que este controle soma quando aplicado">+' + nv.ganho(x) + '</span></li>').join('') + '</ul>';
           }
         }
-        h += '<p class="muted" style="margin-top:12px">Parcela dos controles aplicáveis que já está aplicada, com peso 3, 2 e 1 para as prioridades 1, 2 e 3. Controle não avaliado conta como não aplicado, e as perguntas de processo não entram. Mede a cobertura do catálogo neste ambiente: não é certificação nem garantia de segurança.</p></div></div></div>';
+        h += '<p class="muted" style="margin-top:12px">Parcela dos controles aplicáveis que já está aplicada, com peso 3, 2 e 1 para as prioridades 1, 2 e 3. Controle não avaliado conta como não aplicado. Os controles opcionais e as perguntas de processo não entram. Mede a cobertura do catálogo neste ambiente: não é certificação nem garantia de segurança.</p></div></div></div>';
 
         h += '<div class="card"><h3>Marcos</h3>' + marcos(real, cam).map((mc, i) => {
           const ok = mc[2] >= mc[3];
@@ -1202,12 +1204,12 @@ data:
           + '<p style="margin-top:16px"><a class="btn pri" href="#topologia">Ver a topologia de ataque</a></p></div></div>';
 
         const porPri = {};
-        D.controles.forEach(x => { const p = porPri[x.prioridade] = porPri[x.prioridade] || {}, s = real(x.id); p[s] = (p[s] || 0) + 1; });
+        D.controles.forEach(x => { const p = porPri[priDe(x)] = porPri[priDe(x)] || {}, s = real(x.id); p[s] = (p[s] || 0) + 1; });
         h += '<div class="grid g2"><div class="card"><h3>Situação por tecnologia</h3>'
           + linhasDeBarra(D.tecnologias.map(t => { const x = c.tec[t.id] || {}; return ['<a href="#controles" data-tec="' + t.id + '">' + esc(t.curto) + '</a>', partesControle(x), t.nome, aplicadosDe(x)]; }), 86)
           + legenda(ORDEM_CONTROLE.map(s => [s, ROT[s]])) + '</div>';
         h += '<div class="card"><h3>Situação por prioridade</h3>'
-          + linhasDeBarra(Object.keys(porPri).sort().map(p => ['<a href="#controles" data-pri="' + p + '">Prioridade ' + p + '</a>', partesControle(porPri[p]), 'Prioridade ' + p, aplicadosDe(porPri[p])]), 86)
+          + linhasDeBarra(Object.keys(porPri).sort().map(p => { const r = p === 'opcional' ? 'Opcionais' : 'Prioridade ' + p; return ['<a href="#controles" data-pri="' + p + '">' + r + '</a>', partesControle(porPri[p]), r, aplicadosDe(porPri[p])]; }), 86)
           + legenda(ORDEM_CONTROLE.map(s => [s, ROT[s]])) + '</div></div>';
 
         h += '<div class="grid g2"><div class="card mark"><h3>Primeira verificação: os logs saem do servidor?</h3><p class="sub">Sem destino central, os alertas dos demais controles não chegam a ninguém.</p><ul class="lst">'
@@ -1298,7 +1300,7 @@ data:
       const semMovimento = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       let SIM = 0, caminhoSel = null, pausado = false;
       // Situação mostrada no desenho: a registrada ou, na simulação, com as prioridades escolhidas já aplicadas.
-      const stVisao = id => { const s = real(id); return SIM && s !== 'nao-se-aplica' && CONTROLE[id].prioridade <= SIM ? 'aplicado' : s; };
+      const stVisao = id => { const s = real(id); return SIM && s !== 'nao-se-aplica' && !CONTROLE[id].opcional && CONTROLE[id].prioridade <= SIM ? 'aplicado' : s; };
 
       function caminhos(st) {
         return D.ameacas.caminhos.map((c, n) => {
@@ -1455,7 +1457,7 @@ data:
         const q = F.q.trim().toLowerCase();
         return D.controles.filter(c => {
           const it = item(c.id);
-          return (!F.tec || c.tecnologia === F.tec) && (!F.pilar || c.pilar === F.pilar) && (!F.pri || String(c.prioridade) === F.pri)
+          return (!F.tec || c.tecnologia === F.tec) && (!F.pilar || c.pilar === F.pilar) && (!F.pri || String(priDe(c)) === F.pri)
             && (!F.st || it.status === F.st)
             && (!q || (c.id + ' ' + c.titulo + ' ' + c.problema + ' ' + it.responsavel + ' ' + it.nota).toLowerCase().includes(q));
         });
@@ -1469,7 +1471,7 @@ data:
         let h = cabecalho('Checklist', 'Controles <em>do catálogo</em>', 'Abra um controle para ver o problema, o benefício e os comandos de avaliação, que são somente leitura. Registre a situação no ambiente, quem responde por ela e até quando.');
         h += chips('Tecnologia', 'tec', [['', 'Todas', todos.length]].concat(D.tecnologias.map(t => [t.id, t.curto, todos.filter(c => c.tecnologia === t.id).length])));
         h += chips('Pilar', 'pilar', [['', 'Todos'], ['prevenir', 'Prevenir'], ['conter', 'Conter'], ['detectar', 'Detectar']]);
-        h += chips('Prioridade', 'pri', [['', 'Todas'], ['1', 'Prioridade 1'], ['2', 'Prioridade 2'], ['3', 'Prioridade 3']]);
+        h += chips('Prioridade', 'pri', [['', 'Todas'], ['1', 'Prioridade 1'], ['2', 'Prioridade 2'], ['3', 'Prioridade 3']].concat(todos.some(c => c.opcional) ? [['opcional', 'Opcionais']] : []));
         h += '<div class="bar"><span class="lb">Situação</span><button type="button" class="chip' + (F.st === '' ? ' on' : '') + '" data-filtro="st" data-valor="">Todas</button>'
           + SITUACOES.controle.map(s => '<button type="button" class="chip' + (F.st === s ? ' on' : '') + '" data-filtro="st" data-valor="' + s + '">' + ROT[s] + '<small>' + (st[s] || 0) + '</small></button>').join('')
           + '<input class="q" id="q" type="search" placeholder="Buscar por identificador ou texto" value="' + esc(F.q) + '"></div>';
@@ -1493,7 +1495,7 @@ data:
 
       function prioridades() {
         const niveis = { beneficio: ['alto', 'medio', 'baixo'], custo: ['baixo', 'medio', 'alto'] };
-        const faixa = { 'alto-baixo': 'Prioridade 1', 'alto-medio': 'Prioridade 2', 'medio-baixo': 'Prioridade 2', 'medio-medio': 'Prioridade 3', 'baixo-baixo': 'Prioridade 3', 'alto-alto': 'Só com justificativa' };
+        const faixa = { 'alto-baixo': 'Prioridade 1', 'alto-medio': 'Prioridade 2', 'medio-baixo': 'Prioridade 2', 'medio-medio': 'Prioridade 3', 'baixo-baixo': 'Prioridade 3', 'alto-alto': 'Opcional, só com justificativa' };
         const coluna = { baixo: 'impacto e esforço baixos', medio: 'impacto ou esforço médio', alto: 'impacto ou esforço alto' };
         // De onde vem o custo do controle: do impacto, do esforço ou dos dois.
         const origem = c => (c.impacto === c.custo ? 'i' : '') + (c.esforco === c.custo ? 'e' : '');
@@ -1704,7 +1706,7 @@ data:
         D.tecnologias.forEach(t => {
           h += '<h2>Controles · ' + esc(t.nome) + '</h2>' + tabela(['Controle', 'Título', 'Pilar', 'Pri.', 'Situação', 'Responsável', 'Prazo'], D.controles.filter(x => x.tecnologia === t.id).map(x => {
             const it = item(x.id);
-            return [x.id, esc(x.titulo) + (it.nota ? '<br><i>' + esc(it.nota) + '</i>' : ''), maiuscula(x.pilar), x.prioridade, st(x.id), esc(it.responsavel), dataBR(it.prazo)];
+            return [x.id, esc(x.titulo) + (it.nota ? '<br><i>' + esc(it.nota) + '</i>' : ''), maiuscula(x.pilar), x.opcional ? 'Opc.' : x.prioridade, st(x.id), esc(it.responsavel), dataBR(it.prazo)];
           }));
         });
         const cves = cvesDaJanela().concat(cvesAntigas());
@@ -1732,7 +1734,7 @@ data:
         // Valores que começam com =, +, - ou @ recebem um apóstrofo para não serem lidos como fórmula.
         const cel = v => { let s = String(v == null ? '' : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
         const linhas = [['Tipo', 'Item', 'Descrição', 'Tecnologia ou bloco', 'Pilar', 'Prioridade', 'Situação', 'Responsável', 'Prazo', 'Evidência e observações', 'Atualizado em (UTC)']];
-        D.controles.forEach(c => { const it = item(c.id); linhas.push(['Controle', c.id, c.titulo, TEC[c.tecnologia].nome, c.pilar, c.prioridade, ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
+        D.controles.forEach(c => { const it = item(c.id); linhas.push(['Controle', c.id, c.titulo, TEC[c.tecnologia].nome, c.pilar, priDe(c), ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
         cvesDaJanela().concat(cvesAntigas()).forEach(id => { const v = CVE[id], it = item(id); linhas.push(['CVE', id, v ? v.descricao : 'CVE fora da lista atual', v ? v.tecnologias.map(t => TEC[t].nome).join(', ') : '', 'mitigar', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
         D.processos.blocos.forEach(b => b.perguntas.forEach(p => { const it = item(p.id); linhas.push(['Processo', 'Pergunta ' + p.n, p.pergunta, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); }));
         D.crise.secoes.forEach(b => b.itens.forEach(k => { const it = item(k.id); linhas.push(['Crise', 'Item ' + k.n, k.verificacao, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); }));
@@ -2509,13 +2511,15 @@ data:
             $r['contagem']['tecnologia'][$c['tecnologia']][$item['status']] = ($r['contagem']['tecnologia'][$c['tecnologia']][$item['status']] ?? 0) + 1;
             if (in_array($item['status'], ['exposto', 'em-implantacao'], true)) {
                 $r['plano'][] = [
-                    'id' => $c['id'], 'descricao' => $c['titulo'], 'status' => $item['status'], 'prioridade' => $c['prioridade'],
+                    'id' => $c['id'], 'descricao' => $c['titulo'], 'status' => $item['status'], 'prioridade' => $c['prioridade'] ?? 'Opc.',
                     'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'],
                     'vencido' => $item['prazo'] !== '' && $item['prazo'] < $hoje,
                 ];
             }
         }
-        usort($r['plano'], fn ($a, $b) => [$a['prioridade'], $a['id']] <=> [$b['prioridade'], $b['id']]);
+        // Controle opcional não tem prioridade: fica depois dos demais.
+        $ordem = fn ($p) => is_int($p['prioridade']) ? $p['prioridade'] : 9;
+        usort($r['plano'], fn ($a, $b) => [$ordem($a), $a['id']] <=> [$ordem($b), $b['id']]);
 
         foreach ($dados['processos']['blocos'] as $bloco) {
             foreach ($bloco['perguntas'] as $p) {
@@ -2970,7 +2974,7 @@ data:
                         ['t' => $c['id'], 'negrito' => true],
                         com_nota($c['titulo'], $c['item']['nota']),
                         ucfirst($c['pilar']),
-                        (string) $c['prioridade'],
+                        (string) ($c['prioridade'] ?? 'Opc.'),
                         celula_status($c['item']['status']),
                         $c['item']['responsavel'],
                         celula_prazo($c['item']['prazo']),
@@ -3138,7 +3142,7 @@ data:
         $controles = [['Controle', 'Título', 'Tecnologia', 'Pilar', 'Benefício', 'Impacto de implantar', 'Esforço', 'Prioridade', 'Situação no ambiente', 'Responsável', 'Prazo', 'Evidência e observações', 'Atualizado em (UTC)', 'Status no catálogo']];
         foreach ($r['controles'] as $c) {
             $controles[] = [
-                $c['id'], $c['titulo'], $r['tecnologias'][$c['tecnologia']], $c['pilar'], $c['nota_beneficio'], $c['impacto'], $c['esforco'], (int) $c['prioridade'],
+                $c['id'], $c['titulo'], $r['tecnologias'][$c['tecnologia']], $c['pilar'], $c['nota_beneficio'], $c['impacto'], $c['esforco'], $c['prioridade'] ?? 'opcional',
                 MC_ROTULOS[$c['item']['status']], $c['item']['responsavel'], data_br($c['item']['prazo']), $c['item']['nota'], $c['item']['atualizado_em'], $c['status'],
             ];
         }
@@ -3751,6 +3755,25 @@ data:
        "avaliacao": "No servidor do proxy, veja quais módulos estão carregados e quais regras já existem:\n\n```bash\nhttpd -M 2>/dev/null | grep -E 'proxy_module|rewrite_module|security2_module'\nrpm -q mod_security mod_security_crs\ngrep -rsnE '^\\s*(SecRuleEngine|SecRule |RewriteRule|ProxyPass |<Location)' /etc/httpd/conf /etc/httpd/conf.d /etc/httpd/modsecurity.d\n```\n\n- Nenhuma regra para os caminhos das aplicações do levantamento: a falha conhecida está alcançável, **exposto**.\n- `SecRuleEngine DetectionOnly`: o ModSecurity registra, mas não bloqueia.\n- `security2_module` ausente: só é possível negar por caminho, método e parâmetro simples.\n\nNo JBoss Core Services, o httpd fica em outro diretório: use o `httpd` e o diretório de configuração da instalação do produto.\n\nNo servidor do JBoss, veja se a aplicação é alcançável sem passar pelo proxy:\n\n```bash\nss -tlnp | grep java\n```\n\nPorta de aplicação (8080, 8443 ou a porta AJP 8009) escutando em `0.0.0.0`, `*`, `[::]` ou em um IP de rede só é aceitável se o firewall do host limitar a origem ao proxy. Confirme a partir de outro servidor da rede, que não seja o proxy:\n\n```bash\ncurl -s -o /dev/null -w '%{http_code}\\n' --max-time 5 http://<servidor-do-jboss>:8080/\n```\n\nQualquer resposta HTTP indica que o proxy pode ser contornado: **exposto**, mesmo com as regras no lugar."
       },
       {
+       "id": "LS-JBOSS-007",
+       "titulo": "Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell",
+       "tecnologia": "jboss-eap",
+       "pilar": "conter",
+       "nota_beneficio": "alto",
+       "impacto": "alto",
+       "esforco": "medio",
+       "custo": "alto",
+       "prioridade": null,
+       "versoes": "JBoss EAP 5.x, 6.x, 7.x e 8.x atrás de Apache httpd 2.4 com ModSecurity 2.9 (RHEL 8 e 9, ou Red Hat JBoss Core Services)",
+       "status": "rascunho",
+       "arquivo": "catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md",
+       "problema": "Quando uma aplicação no JBoss é explorada para executar comandos no servidor, o comando costuma chegar dentro da própria requisição, em um campo enviado por POST. Enquanto a falha não é localizada, o invasor continua usando o mesmo caminho: para manter o acesso, para trazer ferramentas e para alcançar os servidores vizinhos.",
+       "beneficio": "O proxy passa a negar e a registrar as requisições POST cujos campos têm conteúdo parecido com um comando de shell, antes que cheguem à aplicação. O invasor perde o caminho mais direto para executar comandos enquanto a falha é localizada, e a equipe ganha tempo para escrever a regra específica do LS-JBOSS-006 ou corrigir a aplicação.",
+       "avaliacao": "No servidor do proxy, veja se o ModSecurity está carregado, em que modo e com quais limites e regras:\n\n```bash\nhttpd -M 2>/dev/null | grep -E 'proxy_module|security2_module'\nrpm -q mod_security mod_security_crs\ngrep -rsnE '^\\s*(SecRuleEngine|SecRequestBodyAccess|SecRequestBodyLimit|SecRequestBodyNoFilesLimit|SecRule .*ARGS)' /etc/httpd/conf.d /etc/httpd/modsecurity.d\n```\n\n- `security2_module` ausente: o proxy não inspeciona o conteúdo das requisições.\n- `SecRuleEngine DetectionOnly`: o ModSecurity registra, mas não bloqueia.\n- Nenhuma `SecRule` sobre `ARGS` ou `ARGS_POST`: não há filtro de conteúdo.\n\nVeja também quais caminhos recebem POST, para limitar a regra ao que precisa dela. O comando vale para os formatos `common` e `combined` do log de acesso:\n\n```bash\nawk '$6 == \"\\\"POST\" {print $7}' /var/log/httpd/access_log | cut -d'?' -f1 | sort | uniq -c | sort -rn | head -20\n```\n\nComo interpretar:\n\n- **Sem incidente e sem falha explorada:** a ausência do filtro não é exposição. Registre o controle como \"não se aplica\".\n- **Com incidente ou falha explorada, e sem filtro de conteúdo:** **exposto**.\n\nNo JBoss Core Services, o httpd fica em outro diretório: use o `httpd` e o diretório de configuração da instalação do produto.",
+       "opcional": true,
+       "justificativa": "Opcional. Só com incidente em andamento ou recente, ou com exploração ativa de uma falha para a qual ainda não há regra específica. Fora desses casos o benefício é baixo e o controle não se aplica"
+      },
+      {
        "id": "LS-AAP-001",
        "titulo": "Restringir a chave de automação aos nós de execução do AAP",
        "tecnologia": "aap",
@@ -4288,7 +4311,7 @@ data:
         "grupo": "Perímetro de rede",
         "titulo": "Proteger a aplicação vulnerável com um proxy reverso",
         "link": "docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso",
-        "corpo": "**Quando usar.** A falha explorada está em uma aplicação que não será corrigida no tempo do incidente: legado que ninguém mais atualiza, versão sem suporte, correção que depende de fornecedor ou que ainda está em teste. E tirar a aplicação do ar não é uma opção.\n\n**O que fazer.** Colocar um proxy reverso entre os clientes e a aplicação e negar nele as requisições que alcançam a falha, registrando o que for negado. É uma correção virtual: a aplicação continua vulnerável, mas a falha deixa de ser alcançável por aquele caminho.\n\n- **Aproveitar o que já existe.** Se já há um Apache httpd à frente da aplicação, como o balanceador do JBoss EAP, a regra entra nele, sem servidor novo. O Apache httpd do RHEL e o do Red Hat JBoss Core Services trazem o `mod_proxy`, o `mod_rewrite` e o ModSecurity (no RHEL, pacotes `mod_security` e `mod_security_crs`).\n- **Fazer do proxy o único caminho.** A aplicação passa a aceitar conexões apenas do proxy, pelo firewall do host ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md)) ou, no OpenShift, por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)). Sem isso, quem conhece o endereço da aplicação contorna o proxy.\n- **Começar pela regra mais simples.** Negar o caminho, o método ou o parâmetro vulnerável. Se a parte vulnerável não é usada (console esquecido, tela de administração, funcionalidade aposentada), negar por inteiro: uma regra de `mod_rewrite` ou de acesso por caminho resolve.\n- **Inspecionar o conteúdo só quando for preciso.** Se a falha está em uma funcionalidade em uso e depende do conteúdo da requisição (corpo, cabeçalhos, parâmetros), usar o ModSecurity com uma regra específica para a falha. O conjunto de regras genéricas (`mod_security_crs`) é complemento, não substituto.\n- **Observar antes de bloquear, se o tempo permitir.** O ModSecurity tem um modo que só registra (`SecRuleEngine DetectionOnly`), útil para medir os falsos positivos antes de negar.\n- **Mandar os logs para o destino central.** O log de acesso e o log de auditoria do proxy seguem para o syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)). As requisições negadas mostram quem continua tentando; a mesma busca nos logs antigos mostra desde quando a falha vem sendo explorada.\n- **No OpenShift,** o proxy é um `Deployment` à frente do `Service` da aplicação, e a `Route` passa a apontar para ele.\n\n**Cuidados.**\n\n- **Não corrige a falha.** A aplicação continua vulnerável para quem a alcança por outro caminho: um vizinho já comprometido, a rede interna, uma segunda rota esquecida.\n- **Não remove quem já entrou.** Se a falha já foi explorada, o servidor é tratado como comprometido: [isolar](docs/recomendacoes-para-incidentes.md#isolar-o-componente-suspeito-sem-desligá-lo), [preservar evidências](docs/recomendacoes-para-incidentes.md#preservar-evidências-antes-de-limpar) e [trocar credenciais](docs/recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa) continuam necessários.\n- **Regra que reconhece o ataque pode ser contornada.** Variações de codificação e de formato escapam de padrões de texto. Negar o caminho inteiro é mais confiável do que tentar distinguir a requisição maliciosa da legítima.\n- **Falsos positivos.** Regras genéricas bloqueiam uso legítimo, sobretudo em aplicações antigas. Tenha um canal para o usuário reclamar e registre cada exceção criada.\n- **TLS e endereço de origem mudam.** Para inspecionar, o proxy precisa terminar o TLS, e o certificado e a chave passam a existir nele. A aplicação passa a ver o endereço do proxy, não o do cliente: logs e regras por endereço na aplicação precisam considerar isso.\n- **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.\n- **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.\n\n**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra, e siga o controle permanente equivalente, o [LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).",
+        "corpo": "**Quando usar.** A falha explorada está em uma aplicação que não será corrigida no tempo do incidente: legado que ninguém mais atualiza, versão sem suporte, correção que depende de fornecedor ou que ainda está em teste. E tirar a aplicação do ar não é uma opção.\n\n**O que fazer.** Colocar um proxy reverso entre os clientes e a aplicação e negar nele as requisições que alcançam a falha, registrando o que for negado. É uma correção virtual: a aplicação continua vulnerável, mas a falha deixa de ser alcançável por aquele caminho.\n\n- **Aproveitar o que já existe.** Se já há um Apache httpd à frente da aplicação, como o balanceador do JBoss EAP, a regra entra nele, sem servidor novo. O Apache httpd do RHEL e o do Red Hat JBoss Core Services trazem o `mod_proxy`, o `mod_rewrite` e o ModSecurity (no RHEL, pacotes `mod_security` e `mod_security_crs`).\n- **Fazer do proxy o único caminho.** A aplicação passa a aceitar conexões apenas do proxy, pelo firewall do host ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md)) ou, no OpenShift, por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)). Sem isso, quem conhece o endereço da aplicação contorna o proxy.\n- **Começar pela regra mais simples.** Negar o caminho, o método ou o parâmetro vulnerável. Se a parte vulnerável não é usada (console esquecido, tela de administração, funcionalidade aposentada), negar por inteiro: uma regra de `mod_rewrite` ou de acesso por caminho resolve.\n- **Inspecionar o conteúdo só quando for preciso.** Se a falha está em uma funcionalidade em uso e depende do conteúdo da requisição (corpo, cabeçalhos, parâmetros), usar o ModSecurity com uma regra específica para a falha. O conjunto de regras genéricas (`mod_security_crs`) é complemento, não substituto. Enquanto não se sabe qual requisição alcança a falha, o [LS-JBOSS-007](catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md), opcional, traz um filtro genérico para POST com conteúdo parecido com comandos de shell.\n- **Observar antes de bloquear, se o tempo permitir.** O ModSecurity tem um modo que só registra (`SecRuleEngine DetectionOnly`), útil para medir os falsos positivos antes de negar.\n- **Mandar os logs para o destino central.** O log de acesso e o log de auditoria do proxy seguem para o syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)). As requisições negadas mostram quem continua tentando; a mesma busca nos logs antigos mostra desde quando a falha vem sendo explorada.\n- **No OpenShift,** o proxy é um `Deployment` à frente do `Service` da aplicação, e a `Route` passa a apontar para ele.\n\n**Cuidados.**\n\n- **Não corrige a falha.** A aplicação continua vulnerável para quem a alcança por outro caminho: um vizinho já comprometido, a rede interna, uma segunda rota esquecida.\n- **Não remove quem já entrou.** Se a falha já foi explorada, o servidor é tratado como comprometido: [isolar](docs/recomendacoes-para-incidentes.md#isolar-o-componente-suspeito-sem-desligá-lo), [preservar evidências](docs/recomendacoes-para-incidentes.md#preservar-evidências-antes-de-limpar) e [trocar credenciais](docs/recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa) continuam necessários.\n- **Regra que reconhece o ataque pode ser contornada.** Variações de codificação e de formato escapam de padrões de texto. Negar o caminho inteiro é mais confiável do que tentar distinguir a requisição maliciosa da legítima.\n- **Falsos positivos.** Regras genéricas bloqueiam uso legítimo, sobretudo em aplicações antigas. Tenha um canal para o usuário reclamar e registre cada exceção criada.\n- **TLS e endereço de origem mudam.** Para inspecionar, o proxy precisa terminar o TLS, e o certificado e a chave passam a existir nele. A aplicação passa a ver o endereço do proxy, não o do cliente: logs e regras por endereço na aplicação precisam considerar isso.\n- **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.\n- **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.\n\n**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra, e siga o controle permanente equivalente, o [LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).",
         "curto": "Proxy reverso à frente da aplicação vulnerável",
         "efeito": "A falha conhecida deixa de ser alcançável enquanto a correção não vem",
         "tipo": "Contém"

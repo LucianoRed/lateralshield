@@ -22,7 +22,7 @@ Um controle entra no catálogo quando:
 
 1. Resolve um problema real em tecnologia Red Hat.
 2. Pertence a um pilar: **prevenir**, **conter** ou **detectar**.
-3. Passa no filtro 80/20 descrito na [metodologia](docs/metodologia.md). São três notas: **benefício** (quanto protege), **impacto** (o que a implantação pode quebrar) e **esforço** (trabalho de implantar e manter). Entra o controle de benefício alto ou médio em que nem o impacto nem o esforço são altos.
+3. Passa no filtro 80/20 descrito na [metodologia](docs/metodologia.md). São três notas: **benefício** (quanto protege), **impacto** (o que a implantação pode quebrar) e **esforço** (trabalho de implantar e manter). Entra o controle de benefício alto ou médio em que nem o impacto nem o esforço são altos. Um controle de benefício alto com impacto ou esforço alto só entra como [controle opcional](docs/metodologia.md#controles-opcionais), com a justificativa no cabeçalho.
 4. Usa, de preferência, recursos nativos da plataforma.
 5. Segue o [modelo de controle](catalogo/_MODELO.md), com todas as seções preenchidas.
 

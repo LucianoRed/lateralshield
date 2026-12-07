@@ -24,6 +24,7 @@ O catálogo reúne os controles do LateralShield para tecnologias Red Hat. Cada 
 | `beneficio` | `alto`, `medio`, `baixo`: quanto o controle protege. Quanto maior, melhor |
 | `impacto` | `baixo`, `medio`, `alto`: o que a implantação pode quebrar ou mudar na rotina. Quanto menor, melhor |
 | `esforco` | `baixo`, `medio`, `alto`: trabalho de implantar e manter. Quanto menor, melhor |
+| `justificativa` | Só nos controles opcionais, de benefício alto e impacto ou esforço alto: quando o controle vale a pena. Ver [controles opcionais](../docs/metodologia.md#controles-opcionais) |
 | `versoes` | Texto livre com as versões aplicáveis |
 | `status` | `rascunho`, `validado`, `em-producao` |
 

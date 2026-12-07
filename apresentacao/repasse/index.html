@@ -943,10 +943,10 @@
       <span class="eyebrow">O método</span>
       <h2 class="slide-title">O invasor entrou. <em>E agora?</em></h2>
       <p class="lead">Assuma o comprometimento: o que ele alcança a partir dali?</p>
-      <div class="techs"><span class="tech"><b>12</b>RHEL</span><span class="tech"><b>13</b>OpenShift</span><span class="tech"><b>6</b>JBoss EAP</span><span class="tech"><b>16</b>Ansible Automation Platform</span></div>
+      <div class="techs"><span class="tech"><b>12</b>RHEL</span><span class="tech"><b>13</b>OpenShift</span><span class="tech"><b>7</b>JBoss EAP</span><span class="tech"><b>16</b>Ansible Automation Platform</span></div>
       <div class="benefits three">
         <div class="benefit"><span class="pill">9 controles</span><h4>Prevenir</h4><p>Fechar o que não deveria estar exposto.</p></div>
-        <div class="benefit"><span class="pill hot">28 controles</span><h4>Conter</h4><p>O invadido só alcança o que já usava.</p></div>
+        <div class="benefit"><span class="pill hot">29 controles</span><h4>Conter</h4><p>O invadido só alcança o que já usava.</p></div>
         <div class="benefit"><span class="pill">10 controles</span><h4>Detectar</h4><p>Cada tentativa bloqueada vira alerta.</p></div>
       </div>
       <p class="note">Conter é o que costuma estar abandonado: bom perímetro e rede interna plana.</p>
@@ -972,7 +972,7 @@
       <div class="facts">
         <div class="fact"><b class="red">20</b><span>controles P1: por eles começamos</span></div>
         <div class="fact"><b>27</b><span>controles P2</span></div>
-        <div class="fact"><b>0</b><span>controles de impacto ou esforço alto</span></div>
+        <div class="fact"><b>1</b><span>controle opcional, de impacto alto</span></div>
       </div>
     </div>
   </section>
@@ -1037,7 +1037,7 @@
     </div>
   </section>
 
-  <!-- PASSO 3 · A AVALIAÇÃO (11 controles com playbook: 8 em avaliar_rhel_jboss.yml e 3 em avaliar_openshift.yml; os outros 36, à mão) -->
+  <!-- PASSO 3 · A AVALIAÇÃO (11 controles com playbook: 8 em avaliar_rhel_jboss.yml e 3 em avaliar_openshift.yml; os outros 37, à mão) -->
   <section id="s-avaliacao" class="slide">
     <div class="slide-header">
       <div class="brand"><svg class="rh-logo" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><use href="#rh-logo-sym"/></svg></div>
@@ -1050,7 +1050,7 @@
         <div class="anat-lados">
           <div class="benefit"><span class="pill hot">Primeiro</span><h4>Os logs saem do servidor?</h4><p>Sem syslog central, os alertas dos outros controles não chegam a ninguém.</p></div>
           <div class="benefit"><span class="pill">Playbooks</span><h4>11 controles automatizados</h4><p>8 em RHEL e JBoss EAP, 3 em OpenShift.</p></div>
-          <div class="benefit"><span class="pill">À mão</span><h4>36 pela seção Avaliação</h4><p>Cada controle traz os comandos de leitura e como interpretar.</p></div>
+          <div class="benefit"><span class="pill">À mão</span><h4>37 pela seção Avaliação</h4><p>Cada controle traz os comandos de leitura e como interpretar.</p></div>
         </div>
         <div class="codebox" aria-label="Comandos dos playbooks de avaliação">
           <div class="cb-h"><span>Playbooks de avaliação</span><span>a partir de automacao/</span></div>
@@ -1154,8 +1154,8 @@ ansible-playbook playbooks/<b>avaliar_openshift.yml</b> \
       <h2 class="slide-title">Repetir a avaliação, <em>devolver o resultado</em></h2>
       <p class="lead">Configuração se degrada. E cada execução sua valida o catálogo.</p>
       <div class="diagram-wrap">
-        <svg class="diag" viewBox="0 0 1100 300" xmlns="http://www.w3.org/2000/svg" aria-label="Os três status de um controle: rascunho, com os 47 controles de hoje; validado, quando foi aplicado e revertido em laboratório com as versões registradas; e em produção, quando há ao menos um relato de uso. Nenhum controle chegou ainda aos dois últimos">
-          <g class="node d1"><rect x="20" y="30" width="320" height="170" rx="16" fill="#FFF" stroke="#EE0000" stroke-width="2"/><text class="lbl small" x="180" y="64" text-anchor="middle" style="fill:#EE0000;font-weight:700">47 CONTROLES HOJE</text><text class="ttl" x="180" y="108" text-anchor="middle" style="font-size:30px">rascunho</text><text class="lbl small" x="180" y="146" text-anchor="middle">escrito e revisado em texto,</text><text class="lbl small" x="180" y="170" text-anchor="middle">sem validação prática</text></g>
+        <svg class="diag" viewBox="0 0 1100 300" xmlns="http://www.w3.org/2000/svg" aria-label="Os três status de um controle: rascunho, com os 48 controles de hoje; validado, quando foi aplicado e revertido em laboratório com as versões registradas; e em produção, quando há ao menos um relato de uso. Nenhum controle chegou ainda aos dois últimos">
+          <g class="node d1"><rect x="20" y="30" width="320" height="170" rx="16" fill="#FFF" stroke="#EE0000" stroke-width="2"/><text class="lbl small" x="180" y="64" text-anchor="middle" style="fill:#EE0000;font-weight:700">48 CONTROLES HOJE</text><text class="ttl" x="180" y="108" text-anchor="middle" style="font-size:30px">rascunho</text><text class="lbl small" x="180" y="146" text-anchor="middle">escrito e revisado em texto,</text><text class="lbl small" x="180" y="170" text-anchor="middle">sem validação prática</text></g>
           <path class="edge d2" d="M342 115 L376 115"/><polygon class="head d2" points="388,115 376,108 376,122"/>
           <g class="node d3"><rect x="390" y="30" width="320" height="170" rx="16" fill="#FFF" stroke="#8A8A8A" stroke-width="2"/><text class="lbl small" x="550" y="64" text-anchor="middle" style="fill:#8A8A8A;font-weight:700">NENHUM AINDA</text><text class="ttl" x="550" y="108" text-anchor="middle" style="font-size:30px">validado</text><text class="lbl small" x="550" y="146" text-anchor="middle">aplicado e revertido em laboratório,</text><text class="lbl small" x="550" y="170" text-anchor="middle">com as versões registradas</text></g>
           <path class="edge d4" d="M712 115 L746 115"/><polygon class="head d4" points="758,115 746,108 746,122"/>
@@ -1227,7 +1227,7 @@ ansible-playbook playbooks/<b>avaliar_openshift.yml</b> \
       <span class="eyebrow">Estado atual</span>
       <h2 class="slide-title">Catálogo em rascunho: <em>laboratório primeiro</em></h2>
       <div class="facts">
-        <div class="fact"><b>47</b><span>controles em rascunho</span></div>
+        <div class="fact"><b>48</b><span>controles em rascunho</span></div>
         <div class="fact"><b class="red">0</b><span>validados em laboratório</span></div>
         <div class="fact"><b>1</b><span>role de aplicação pronta</span></div>
       </div>

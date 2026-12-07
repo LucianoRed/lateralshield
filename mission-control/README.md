@@ -23,6 +23,7 @@ A visão geral mostra um índice de 0 a 100 e um nível de 1 a 5, para acompanha
 
 - O índice é a parcela dos controles aplicáveis que já está aplicada, com peso 3, 2 e 1 para as prioridades 1, 2 e 3 da matriz 80/20.
 - Controle `não avaliado`, `exposto` ou `em implantação` conta como não aplicado. Controle marcado como `não se aplica` sai da conta.
+- Os [controles opcionais](../docs/metodologia.md#controles-opcionais) não entram no índice nem no marco "Tudo avaliado": só se aplicam quando a justificativa registrada no controle existe no ambiente. Eles aparecem na lista com o rótulo "Opcional" e têm filtro próprio.
 - Os níveis começam em 0, 20, 40, 65 e 90 pontos: Inicial, Básico, Intermediário, Avançado e Consolidado. As faixas são uma convenção do painel, e não uma escala de mercado.
 - As perguntas de processo e as CVEs da mitigação imediata **não entram** no índice. As perguntas continuam sem nota.
 

@@ -41,6 +41,9 @@ PRIORIDADE = {
     ("alto", "baixo"): 1, ("alto", "medio"): 2, ("medio", "baixo"): 2,
     ("medio", "medio"): 3, ("baixo", "baixo"): 3,
 }
+# Benefício alto com custo alto é a célula "só com justificativa" da matriz. O controle que cai nela
+# é opcional: não tem prioridade, e o campo "justificativa" do cabeçalho diz quando ele vale a pena.
+OPCIONAL = ("alto", "alto")
 
 
 def custo(meta):
@@ -49,8 +52,13 @@ def custo(meta):
 
 
 def prioridade(meta):
-    """Prioridade 1 a 3, ou None quando a combinação fica fora do catálogo."""
+    """Prioridade 1 a 3, ou None quando o controle é opcional ou a combinação fica fora do catálogo."""
     return PRIORIDADE.get((meta["beneficio"], custo(meta)))
+
+
+def opcional(meta):
+    """Controle opcional: benefício alto com custo de implantação alto, só com justificativa."""
+    return (meta["beneficio"], custo(meta)) == OPCIONAL
 
 
 def ler_controle(caminho):
@@ -88,7 +96,15 @@ def ler_controle(caminho):
     for secao in SECOES:
         if secao not in titulos:
             erros.append(f"seção ausente: {secao}")
-    if not erros and prioridade(meta) is None:
+    if not erros and opcional(meta):
+        if not meta.get("justificativa"):
+            erros.append(
+                "benefício alto com custo de implantação alto só entra como controle opcional: "
+                "preencha o campo justificativa do cabeçalho"
+            )
+    elif not erros and meta.get("justificativa"):
+        erros.append("o campo justificativa só vale para benefício alto com custo de implantação alto")
+    elif not erros and prioridade(meta) is None:
         erros.append(
             f"fora do filtro 80/20: benefício {meta['beneficio']} com custo de implantação {custo(meta)} "
             f"(impacto {meta['impacto']}, esforço {meta['esforco']})"
@@ -110,6 +126,9 @@ def gerar_indice(controles):
         "de implantar e manter: nos dois, quanto menor, melhor. A prioridade sai do benefício e do "
         "custo de implantação, que é a pior nota entre impacto e esforço.",
         "",
+        "Um controle **opcional** tem benefício alto e custo de implantação alto: não tem prioridade e só "
+        "entra quando vale a justificativa registrada no próprio controle.",
+        "",
     ]
     for tec, (nome, _) in TECNOLOGIAS.items():
         itens = sorted((c for c in controles if c[0]["tecnologia"] == tec), key=lambda c: c[0]["id"])
@@ -126,7 +145,7 @@ def gerar_indice(controles):
             linhas.append(
                 f"| [{meta['id']}]({link}) | {meta['titulo']} | {meta['pilar']} | "
                 f"{meta['beneficio']} | {meta['impacto']} | {meta['esforco']} | "
-                f"{prioridade(meta)} | {meta['status']} |"
+                f"{'opcional' if opcional(meta) else prioridade(meta)} | {meta['status']} |"
             )
         linhas.append("")
     return "\n".join(linhas)

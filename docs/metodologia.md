@@ -73,7 +73,7 @@ A prioridade sai do benefício e do custo de implantação:
 
 | | Custo baixo | Custo médio | Custo alto |
 |---|---|---|---|
-| **Benefício alto** | Prioridade 1 | Prioridade 2 | Só com justificativa |
+| **Benefício alto** | Prioridade 1 | Prioridade 2 | Só com justificativa: [controle opcional](#controles-opcionais) |
 | **Benefício médio** | Prioridade 2 | Prioridade 3 | Fora do catálogo |
 | **Benefício baixo** | Prioridade 3 | Fora do catálogo | Fora do catálogo |
 
@@ -88,6 +88,17 @@ Três exemplos:
 O custo de implantação não é uma nota do controle: ele é calculado a partir das outras duas. O [índice do catálogo](../catalogo/INDICE.md) mostra as três notas e a prioridade de cada controle, e o validador recusa a combinação que fica fora do catálogo.
 
 Um controle com impacto médio continua valendo a pena quando o benefício é alto. O que a nota pede é cuidado na implantação: modo de observação antes do bloqueio, homologação e a reversão à mão.
+
+### Controles opcionais
+
+Um controle de benefício alto e custo de implantação alto só entra no catálogo com justificativa, e entra como **controle opcional**. Ele não faz parte da linha de base: é aplicado apenas quando a situação descrita na justificativa existe no ambiente, como um incidente em andamento.
+
+- A justificativa fica no cabeçalho do controle, no campo `justificativa`, e diz quando o controle vale a pena. O validador recusa a combinação sem esse campo, e recusa o campo em qualquer outra combinação.
+- A nota de benefício é a da situação que justifica o controle. Fora dela o benefício é menor, e o controle deve dizer isso na seção **Benefício**.
+- Um controle opcional não tem prioridade: aparece como "opcional" no [índice do catálogo](../catalogo/INDICE.md) e não entra no nível de proteção do [Mission Control](../mission-control/README.md).
+- Onde a situação não existe, o controle é registrado como "não se aplica".
+
+O [LS-JBOSS-007](../catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md) é o exemplo: um filtro genérico de conteúdo no proxy, que barra uso legítimo com facilidade e só se justifica durante um incidente.
 
 ## Anatomia de um controle
 

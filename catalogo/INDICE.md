@@ -6,6 +6,8 @@ Controles do LateralShield para tecnologias Red Hat. A prioridade segue o filtro
 
 Cada controle tem três notas. **Benefício** é quanto ele protege: quanto maior, melhor. **Impacto** é o que a implantação pode quebrar ou mudar na rotina, e **Esforço** é o trabalho de implantar e manter: nos dois, quanto menor, melhor. A prioridade sai do benefício e do custo de implantação, que é a pior nota entre impacto e esforço.
 
+Um controle **opcional** tem benefício alto e custo de implantação alto: não tem prioridade e só entra quando vale a justificativa registrada no próprio controle.
+
 ## Red Hat OpenShift
 
 | Controle | Título | Pilar | Benefício | Impacto | Esforço | Prioridade | Status |
@@ -51,6 +53,7 @@ Cada controle tem três notas. **Benefício** é quanto ele protege: quanto maio
 | [LS-JBOSS-004](jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md) | Enviar os logs do JBoss EAP para um syslog central | detectar | alto | baixo | baixo | 1 | rascunho |
 | [LS-JBOSS-005](jboss-eap/LS-JBOSS-005-jvm-sem-execucao-de-programas.md) | Impedir que a JVM do JBoss execute shell e outros programas do sistema | conter | alto | medio | medio | 2 | rascunho |
 | [LS-JBOSS-006](jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md) | Bloquear no Apache httpd as requisições que alcançam falhas de aplicações sem correção | conter | alto | medio | medio | 2 | rascunho |
+| [LS-JBOSS-007](jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md) | Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell | conter | alto | alto | medio | opcional | rascunho |
 
 ## Red Hat Ansible Automation Platform
 

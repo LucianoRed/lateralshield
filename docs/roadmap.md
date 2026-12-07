@@ -12,7 +12,8 @@ O roadmap segue o escopo do projeto: OpenShift, RHEL, JBoss EAP e Ansible Automa
 - [x] Validação automática do catálogo e geração do índice.
 - [x] Primeira automação Ansible: avaliação de RHEL/JBoss e OpenShift, aplicação do LS-JBOSS-002.
 - [x] Quarto pilar, Mitigar: lista de CVEs críticas da Red Hat gerada da API Red Hat Security Data, com acompanhamento no Mission Control.
-- [ ] Validar em laboratório os 47 controles e promovê-los a `validado`, registrando versões testadas.
+- [x] Controles opcionais: a célula "só com justificativa" da matriz 80/20 aceita no validador, com o primeiro controle opcional (LS-JBOSS-007): 48 controles em `rascunho` no total.
+- [ ] Validar em laboratório os 48 controles e promovê-los a `validado`, registrando versões testadas.
 
 ## Fase 1 — Controles de prioridade 1
 

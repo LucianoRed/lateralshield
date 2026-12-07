@@ -152,6 +152,8 @@ SecRule REQUEST_FILENAME "@beginsWith /aplicacao/importar" \
 
 O pacote `mod_security_crs` traz um conjunto de regras genéricas. Ele não faz parte deste controle: ao ser instalado, as regras entram em vigor de imediato e, com `SecRuleEngine On`, passam a bloquear. Em aplicações antigas isso costuma barrar uso legítimo. Se for adotá-lo, faça em observação e como um projeto à parte.
 
+Quando ainda não se sabe o que negar, como no começo de um incidente, o [LS-JBOSS-007](LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md) traz um filtro genérico de conteúdo. É um controle opcional, de impacto alto, que compra tempo até a regra específica ficar pronta.
+
 **5. Confira a sintaxe e recarregue.**
 
 ```bash
@@ -197,7 +199,7 @@ Nenhuma das reversões exige reiniciar o JBoss. Remova a regra quando a aplicaç
 ## Impacto operacional
 
 - **Uso legítimo bloqueado.** É o risco principal. Regras escritas a partir de uma descrição incompleta da aplicação barram funções que ninguém lembrava: daí a observação e a validação com os usuários.
-- **Inspeção do corpo tem custo e limite.** O ModSecurity guarda o corpo da requisição em memória para inspecionar. A configuração padrão do pacote rejeita corpos acima de 13.107.200 bytes (`SecRequestBodyLimit`): confira se a aplicação recebe envios maiores.
+- **Inspeção do corpo tem custo e limite.** O ModSecurity guarda o corpo da requisição em memória para inspecionar. A configuração padrão do pacote rejeita corpos acima de 13.107.200 bytes (`SecRequestBodyLimit`) e, sem contar os arquivos enviados, acima de 131.072 bytes (`SecRequestBodyNoFilesLimit`): confira se a aplicação recebe envios ou formulários maiores.
 - **Cada regra é uma dívida registrada.** Ela só faz sentido com dono, motivo e data de revisão. Regra sem dono vira configuração que ninguém ousa remover, na frente de uma aplicação que continua vulnerável.
 - **O proxy precisa de manutenção.** O httpd e o ModSecurity também recebem correções de segurança, e uma falha no proxy expõe tudo o que está atrás dele.
 - **Limites conhecidos.** O controle não corrige a falha. Quem alcança o JBoss sem passar pelo proxy não é afetado, por isso o passo 1 é obrigatório. Regra que reconhece um padrão de texto pode ser contornada por variações de codificação e de formato: negar o caminho inteiro e listar o que é permitido são as formas confiáveis. Uma falha que não depende de nada distinguível na requisição não tem como ser filtrada.
