@@ -19,8 +19,11 @@ const MC_STATUS = [
     'processo' => ['sem-resposta', 'sim', 'parcial', 'nao'],
     'crise' => ['pendente', 'em-andamento', 'no-plano', 'feito', 'nao-se-aplica'],
     'mitigacao' => ['nao-avaliado', 'exposto', 'mitigado', 'corrigido', 'nao-se-aplica'],
+    'acao' => ['pendente', 'em-andamento', 'feito'],
 ];
 const MC_CVE = '/^CVE-\d{4}-\d{4,7}$/';
+// Item acrescentado manualmente ao plano de ação: o identificador é criado pela página.
+const MC_ACAO = '/^ACAO-[A-Z0-9]{6,12}$/';
 const MC_FORMATO = 'lateralshield-mission-control';
 const MC_META = ['organizacao' => 200, 'ambiente' => 200, 'responsavel' => 200, 'inicio' => 10, 'observacoes' => 2000];
 const MC_SENHA_MINIMA = 10;
@@ -92,11 +95,18 @@ function tipos_de_item(): array
 
 /**
  * Tipo de um item. Uma CVE que já saiu da lista continua aceita: o registro
- * dela não pode se perder quando a janela de 60 dias anda.
+ * dela não pode se perder quando a janela de 60 dias anda. Os itens manuais
+ * do plano de ação não estão em data.js: valem pelo formato do identificador.
  */
 function tipo_de_item(string $id): ?string
 {
-    return tipos_de_item()[$id] ?? (preg_match(MC_CVE, $id) ? 'mitigacao' : null);
+    if (isset(tipos_de_item()[$id])) {
+        return tipos_de_item()[$id];
+    }
+    if (preg_match(MC_CVE, $id)) {
+        return 'mitigacao';
+    }
+    return preg_match(MC_ACAO, $id) ? 'acao' : null;
 }
 
 /** Onde as respostas ficam: a página mostra, para ninguém descobrir só depois de um reinício. */
@@ -133,8 +143,19 @@ function banco(): PDO
         $pdo->query('SELECT 1 FROM mc_meta LIMIT 1');
     } catch (PDOException $e) {
         $pdo->exec('CREATE TABLE IF NOT EXISTS mc_usuario (usuario VARCHAR(64) NOT NULL PRIMARY KEY, hash VARCHAR(255) NOT NULL, deve_trocar INTEGER NOT NULL, atualizado_em VARCHAR(19) NOT NULL)' . $sufixo);
-        $pdo->exec('CREATE TABLE IF NOT EXISTS mc_item (id VARCHAR(40) NOT NULL PRIMARY KEY, status VARCHAR(20) NOT NULL, responsavel VARCHAR(200) NOT NULL, prazo VARCHAR(10) NOT NULL, nota TEXT NOT NULL, atualizado_em VARCHAR(19) NOT NULL, atualizado_por VARCHAR(64) NOT NULL)' . $sufixo);
+        $pdo->exec('CREATE TABLE IF NOT EXISTS mc_item (id VARCHAR(40) NOT NULL PRIMARY KEY, status VARCHAR(20) NOT NULL, responsavel VARCHAR(200) NOT NULL, prazo VARCHAR(10) NOT NULL, nota TEXT NOT NULL, atualizado_em VARCHAR(19) NOT NULL, atualizado_por VARCHAR(64) NOT NULL, titulo VARCHAR(300) NOT NULL DEFAULT \'\')' . $sufixo);
         $pdo->exec('CREATE TABLE IF NOT EXISTS mc_meta (chave VARCHAR(40) NOT NULL PRIMARY KEY, valor TEXT NOT NULL)' . $sufixo);
+    }
+    // Instalação anterior aos itens manuais do plano de ação: a tabela ganha a coluna do título.
+    try {
+        $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
+    } catch (PDOException $e) {
+        try {
+            $pdo->exec("ALTER TABLE mc_item ADD COLUMN titulo VARCHAR(300) NOT NULL DEFAULT ''");
+        } catch (PDOException $e) {
+            // Outra requisição acrescentou a coluna ao mesmo tempo: confirma que ela existe.
+            $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
+        }
     }
     return $pdo;
 }
@@ -235,12 +256,20 @@ function validar_item(string $id, array $entrada): array
     if (!in_array($status, MC_STATUS[$tipo], true)) {
         erro(400, "Situação inválida para $id.");
     }
-    return [
+    $item = [
         'status' => $status,
         'responsavel' => texto($entrada['responsavel'] ?? '', 200),
         'prazo' => data_ou_vazio($entrada['prazo'] ?? ''),
         'nota' => texto($entrada['nota'] ?? '', 4000),
     ];
+    if ($tipo === 'acao') {
+        // O título é o que identifica o item manual: uma linha só, e nunca vazio.
+        $item['titulo'] = texto(preg_replace('/\s+/u', ' ', texto($entrada['titulo'] ?? '', 2000)), 300);
+        if ($item['titulo'] === '') {
+            erro(400, "Informe o que precisa ser feito em $id.");
+        }
+    }
+    return $item;
 }
 
 /** Data e autor de um item importado: mantidos quando o arquivo os traz, para a cópia voltar como era. */
@@ -257,8 +286,8 @@ function carimbo(array $entrada, string $usuario): array
 function gravar_item(PDO $pdo, string $id, array $item, string $usuario): array
 {
     $item += ['atualizado_em' => agora(), 'atualizado_por' => $usuario];
-    $pdo->prepare('REPLACE INTO mc_item (id, status, responsavel, prazo, nota, atualizado_em, atualizado_por) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$id, $item['status'], $item['responsavel'], $item['prazo'], $item['nota'], $item['atualizado_em'], $item['atualizado_por']]);
+    $pdo->prepare('REPLACE INTO mc_item (id, status, responsavel, prazo, nota, atualizado_em, atualizado_por, titulo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$id, $item['status'], $item['responsavel'], $item['prazo'], $item['nota'], $item['atualizado_em'], $item['atualizado_por'], $item['titulo'] ?? '']);
     return $item;
 }
 
@@ -289,9 +318,14 @@ function estado(PDO $pdo): array
     }
     $itens = [];
     foreach ($pdo->query('SELECT * FROM mc_item') as $linha) {
-        if (tipo_de_item((string) $linha['id']) !== null) {
+        $tipo = tipo_de_item((string) $linha['id']);
+        if ($tipo !== null) {
             $id = $linha['id'];
             unset($linha['id']);
+            // Só o item manual do plano de ação tem título próprio: o dos demais vem do catálogo.
+            if ($tipo !== 'acao') {
+                unset($linha['titulo']);
+            }
             $itens[$id] = $linha;
         }
     }
@@ -395,6 +429,15 @@ try {
     if ($metodo === 'PUT' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {
         $item = gravar_item($pdo, $m[1], validar_item($m[1], corpo_json()), $sessao['usuario']);
         responder(200, ['id' => $m[1], 'item' => $item]);
+    }
+
+    if ($metodo === 'DELETE' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {
+        // Só o item manual pode ser removido: os demais vêm do catálogo e dos documentos.
+        if (tipo_de_item($m[1]) !== 'acao') {
+            erro(400, 'Só os itens acrescentados manualmente ao plano de ação podem ser removidos.');
+        }
+        $pdo->prepare('DELETE FROM mc_item WHERE id = ?')->execute([$m[1]]);
+        responder(200, ['id' => $m[1], 'removido' => true]);
     }
 
     if ($metodo === 'PUT' && $rota === '/api/meta') {

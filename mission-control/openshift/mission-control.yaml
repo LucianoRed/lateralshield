@@ -481,6 +481,9 @@ data:
       .it.rec .hd{grid-template-columns:minmax(0,1fr) auto 20px}
       .it.cve .hd{grid-template-columns:132px 1fr 168px 20px}
       .it.rec .bd{grid-template-columns:minmax(0,1fr)}
+      #pl-novo{margin-bottom:16px}
+      #pl-novo input.q{flex:1;margin-left:0}
+      .it .bd .btn{margin-top:14px}
       .dobra{padding:12px 20px}
       .dobra summary{cursor:pointer;font-weight:700;font-size:14px}
       .dobra[open] summary{margin-bottom:10px}
@@ -721,7 +724,8 @@ data:
         controle: ['nao-avaliado', 'exposto', 'em-implantacao', 'aplicado', 'nao-se-aplica'],
         processo: ['sem-resposta', 'sim', 'parcial', 'nao'],
         crise: ['pendente', 'em-andamento', 'no-plano', 'feito', 'nao-se-aplica'],
-        cve: ['nao-avaliado', 'exposto', 'mitigado', 'corrigido', 'nao-se-aplica']
+        cve: ['nao-avaliado', 'exposto', 'mitigado', 'corrigido', 'nao-se-aplica'],
+        acao: ['pendente', 'em-andamento', 'feito']
       };
       const LACUNA = ['exposto', 'em-implantacao', 'mitigado', 'nao', 'parcial', 'no-plano'];
       const SECOES = [
@@ -753,7 +757,12 @@ data:
       const MIT = D.mitigacao || { cves: [], gerada: '', janela_dias: 60, nota_minima: 9.5, verificar: {}, como_usar: '', sem_correcao: '' };
       const CVE = {}, RE_CVE = /^CVE-\d{4}-\d{4,7}$/, FORMATO = 'lateralshield-mission-control';
       MIT.cves.forEach(v => { CVE[v.id] = v; TIPO[v.id] = 'cve'; });
-      function adotarCves() { Object.keys(E.itens).forEach(id => { if (!TIPO[id] && RE_CVE.test(id)) TIPO[id] = 'cve'; }); }
+      // Item acrescentado manualmente ao plano de ação: não está em data.js e vale pelo formato do identificador.
+      const RE_ACAO = /^ACAO-[A-Z0-9]{6,12}$/;
+      const tipoDe = id => TIPO[id] || (RE_CVE.test(id) ? 'cve' : RE_ACAO.test(id) ? 'acao' : null);
+      function adotarItens() { Object.keys(E.itens).forEach(id => { const t = tipoDe(id); if (t) TIPO[id] = t; }); }
+      // O identificador começa pelo instante da criação: a ordem alfabética é a ordem em que os itens foram criados.
+      const acoes = () => Object.keys(E.itens).filter(id => TIPO[id] === 'acao').sort();
 
       // ---------------------------------------------------------------- utilitários
       const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -769,9 +778,12 @@ data:
 
       function item(id) {
         const padrao = { status: SITUACOES[TIPO[id]][0], responsavel: '', prazo: '', nota: '', atualizado_em: '', atualizado_por: '' };
+        if (TIPO[id] === 'acao') padrao.titulo = '';
         return Object.assign(padrao, E.itens[id] || {});
       }
-      const vencido = it => !!it.prazo && it.prazo < hoje() && LACUNA.includes(it.status);
+      // "Pendente" e "em andamento" são lacunas só no item manual: no guia de crise, não levam o item ao plano.
+      const emAberto = (id, status) => TIPO[id] === 'acao' ? status !== 'feito' : LACUNA.includes(status);
+      const vencido = (it, id) => !!it.prazo && it.prazo < hoje() && emAberto(id, it.status);
 
       function destino(url) {
         if (/^https?:\/\//.test(url)) return { href: url, externo: true };
@@ -885,10 +897,36 @@ data:
         Object.assign(it, campos, { atualizado_em: agoraUTC(), atualizado_por: usuario || 'local' });
         E.itens[id] = it;
         if (modo === 'servidor') {
-          await enviar(id, async () => { E.itens[id] = (await api('PUT', 'item/' + id, E.itens[id])).item; });
+          // A resposta só vale se nada mudou desde o envio: uma alteração mais nova, ou a remoção de um item manual,
+          // não pode ser desfeita pela resposta de uma gravação anterior.
+          await enviar(id, async () => {
+            const enviado = E.itens[id];
+            if (!enviado) return;
+            const r = await api('PUT', 'item/' + id, enviado);
+            if (E.itens[id] === enviado) E.itens[id] = r.item;
+          });
         } else {
           marcar(gravarLocal());
         }
+        menu();
+      }
+      // Itens manuais do plano de ação: criados e removidos pela equipe, com os mesmos campos dos controles.
+      async function novaAcao(titulo) {
+        const id = 'ACAO-' + (Date.now().toString(36) + (Math.random().toString(36) + '000').slice(2, 5)).toUpperCase();
+        TIPO[id] = 'acao';
+        abertos.add(id);
+        await salvarItem(id, { titulo: titulo });
+        plano();
+        const el = $('#s-plano .it[data-id="' + id + '"]');
+        if (el) { el.scrollIntoView({ block: 'center' }); $('[data-campo="responsavel"]', el).focus({ preventScroll: true }); }
+      }
+      async function removerAcao(id) {
+        if (TIPO[id] !== 'acao' || !confirm('Remover "' + item(id).titulo + '" do plano de ação? O registro é apagado, e não há como desfazer.')) return;
+        delete E.itens[id]; delete TIPO[id]; abertos.delete(id);
+        if (modo === 'servidor') await enviar(id, async () => { await api('DELETE', 'item/' + id); });
+        else marcar(gravarLocal());
+        if (location.hash.endsWith('/' + id)) history.replaceState(null, '', '#plano');
+        plano();
         menu();
       }
       async function salvarMeta(chave, valor) {
@@ -933,7 +971,10 @@ data:
         // Depois, as CVEs críticas expostas ou apenas mitigadas, inclusive as que já saíram da janela.
         const dasCves = Object.keys(TIPO).filter(id => TIPO[id] === 'cve' && LACUNA.includes(item(id).status)).sort().reverse()
           .map(id => ({ id: id, rotulo: id, href: '#mitigacao/' + id, descricao: CVE[id] ? CVE[id].descricao : 'CVE fora da lista atual', prioridade: '', it: item(id) }));
-        return daCrise.concat(dasCves, lista);
+        // Por fim, os itens acrescentados manualmente que ainda não foram concluídos.
+        const manuais = acoes().filter(id => item(id).status !== 'feito')
+          .map(id => ({ id: id, rotulo: 'Ação manual', href: '#plano/' + id, descricao: item(id).titulo, prioridade: '', it: item(id) }));
+        return daCrise.concat(dasCves, lista, manuais);
       }
 
       // ---------------------------------------------------------------- menu e rodapé
@@ -970,13 +1011,13 @@ data:
           + '<label>' + rotuloNota + '<textarea data-campo="nota" maxlength="4000" placeholder="' + (dica || 'O que foi verificado, onde está a evidência, o que falta') + '">' + esc(it.nota) + '</textarea></label>'
           + '<div class="muted quando">' + esc(textoQuando(it)) + '</div></div>';
       }
-      function textoDono(it) {
+      function textoDono(it, id) {
         const partes = [];
         if (it.responsavel) partes.push(esc(it.responsavel));
-        if (it.prazo) partes.push('<span class="due' + (vencido(it) ? ' late' : '') + '">' + dataBR(it.prazo) + (vencido(it) ? ' · vencido' : '') + '</span>');
+        if (it.prazo) partes.push('<span class="due' + (vencido(it, id) ? ' late' : '') + '">' + dataBR(it.prazo) + (vencido(it, id) ? ' · vencido' : '') + '</span>');
         return partes.join(' · ');
       }
-      const resumoDono = it => '<span class="dono">' + textoDono(it) + '</span>';
+      const resumoDono = (it, id) => '<span class="dono">' + textoDono(it, id) + '</span>';
       const textoQuando = it => it.atualizado_em
         ? 'Atualizado em ' + dataBR(it.atualizado_em) + ' ' + it.atualizado_em.slice(11, 16) + ' UTC' + (it.atualizado_por ? ' por ' + it.atualizado_por : '')
         : 'Ainda sem registro';
@@ -993,7 +1034,7 @@ data:
         let titulo, corpo = '';
         if (TIPO[id] === 'controle') {
           const c = CONTROLE[id];
-          titulo = '<span class="id">' + c.id + '</span><span class="ti">' + esc(c.titulo) + pill(c.pilar, c.pilar) + pill(c.prioridade === 1 ? 'p1' : '', c.opcional ? 'Opcional' : 'P' + c.prioridade) + resumoDono(it) + '</span>';
+          titulo = '<span class="id">' + c.id + '</span><span class="ti">' + esc(c.titulo) + pill(c.pilar, c.pilar) + pill(c.prioridade === 1 ? 'p1' : '', c.opcional ? 'Opcional' : 'P' + c.prioridade) + resumoDono(it, id) + '</span>';
           if (aberto) {
             corpo = '<div class="bd"><div>'
               + '<h4>Problema</h4>' + md(c.problema)
@@ -1005,7 +1046,7 @@ data:
           }
         } else if (TIPO[id] === 'cve') {
           const v = CVE[id];
-          titulo = '<span class="id">' + id + '</span><span class="ti">' + (v ? esc(v.descricao) + pill('p1', notaBR(v.nota)) + v.tecnologias.map(t => pill('', TEC[t].curto)).join('') : 'CVE fora da lista atual') + resumoDono(it) + '</span>';
+          titulo = '<span class="id">' + id + '</span><span class="ti">' + (v ? esc(v.descricao) + pill('p1', notaBR(v.nota)) + v.tecnologias.map(t => pill('', TEC[t].curto)).join('') : 'CVE fora da lista atual') + resumoDono(it, id) + '</span>';
           if (aberto) {
             corpo = '<div class="bd"><div>';
             if (v) {
@@ -1023,16 +1064,25 @@ data:
           }
         } else if (TIPO[id] === 'crise') {
           const k = CRISE[id];
-          titulo = '<span class="id">Item ' + k.n + '</span><span class="ti">' + emLinha(k.verificacao) + resumoDono(it) + '</span>';
+          titulo = '<span class="id">Item ' + k.n + '</span><span class="ti">' + emLinha(k.verificacao) + resumoDono(it, id) + '</span>';
           if (aberto) {
             corpo = '<div class="bd"><div>'
               + '<h4>O que registrar</h4>' + md(k.registrar)
               + '<h4>Por que importa</h4>' + md(k.porque)
               + '</div>' + formulario(id, it, 'Registro', 'O que foi apurado ou feito, por quem e a que horas. Separe fato de hipótese') + '</div>';
           }
+        } else if (TIPO[id] === 'acao') {
+          titulo = '<span class="id">Ação</span><span class="ti"><span class="tt">' + esc(it.titulo) + '</span>' + resumoDono(it, id) + '</span>';
+          if (aberto) {
+            corpo = '<div class="bd"><div class="form">'
+              + '<label>O que precisa ser feito<input data-campo="titulo" maxlength="300" value="' + esc(it.titulo) + '"></label>'
+              + '<p class="muted">Item acrescentado manualmente: não vem do catálogo e não entra no nível de proteção. Marcado como feito, sai da tabela do plano e continua nesta lista.</p>'
+              + '<button type="button" class="btn" data-acao="acao-remover">Remover do plano</button>'
+              + '</div>' + formulario(id, it, 'Observações', 'O que já foi feito, o que falta, onde está a evidência') + '</div>';
+          }
         } else {
           const p = PERGUNTA[id];
-          titulo = '<span class="id">Pergunta ' + p.n + '</span><span class="ti">' + esc(p.pergunta) + resumoDono(it) + '</span>';
+          titulo = '<span class="id">Pergunta ' + p.n + '</span><span class="ti">' + esc(p.pergunta) + resumoDono(it, id) + '</span>';
           if (aberto) {
             corpo = '<div class="bd"><div>'
               + '<h4>O que conta como "sim"</h4>' + md(p.sim)
@@ -1053,7 +1103,9 @@ data:
           el.className = classeLinha(id, it);
           const sel = $('select.st', el), dono = $('.dono', el), quando = $('.quando', el);
           if (sel) sel.className = 'st ' + it.status;
-          if (dono) dono.innerHTML = textoDono(it);
+          if (dono) dono.innerHTML = textoDono(it, id);
+          const tt = $('.tt', el);
+          if (tt) tt.textContent = it.titulo;
           if (quando) quando.textContent = textoQuando(it);
         });
         const st = contar().controle;
@@ -1153,7 +1205,7 @@ data:
         const avaliados = total - (cc['nao-avaliado'] || 0);
         const gaps = lacunas();
         const semDono = gaps.filter(g => !g.it.responsavel).length;
-        const atrasados = gaps.filter(g => vencido(g.it));
+        const atrasados = gaps.filter(g => vencido(g.it, g.id));
         const m = E.meta, nv = nivel(real), cam = caminhos(real), ce = contarEstados(cam);
         let h = cabecalho('Mission Control', 'Avaliação <em>do ambiente</em>', 'Assuma o comprometimento, contenha o impacto. Cada controle aplicado fecha um caminho do invasor: acompanhe aqui o nível de proteção do ambiente e o que falta fechar.');
         if (modo === 'local') h += '<div class="aviso"><b>Modo local.</b> As respostas ficam só neste navegador. Para guardar em banco de dados e gerar o relatório em PDF e Excel, instale o Mission Control no OpenShift (veja <a href="#relatorio">Relatório e dados</a>).</div>';
@@ -1235,7 +1287,7 @@ data:
           h += '<p class="sub">Nenhuma lacuna registrada. Continue a avaliação dos controles restantes e repita-a periodicamente: configuração de segurança se degrada com o tempo.</p>';
         } else {
           h += '<p class="sub">' + gaps.length + (gaps.length === 1 ? ' item' : ' itens') + ' no plano de ação' + (semDono ? ', ' + semDono + ' sem responsável' : '') + (atrasados.length ? ', ' + atrasados.length + ' com prazo vencido' : '') + '.</p><ul class="lst">'
-            + gaps.slice(0, 6).map(g => '<li><a class="id" href="' + g.href + '">' + esc(g.rotulo) + '</a><span class="x">' + esc(g.descricao) + '</span>' + (vencido(g.it) ? pill('late', 'vencido') : pill(g.it.status, ROT[g.it.status])) + '</li>').join('')
+            + gaps.slice(0, 6).map(g => '<li><a class="id" href="' + g.href + '">' + esc(g.rotulo) + '</a><span class="x">' + esc(g.descricao) + '</span>' + (vencido(g.it, g.id) ? pill('late', 'vencido') : pill(g.it.status, ROT[g.it.status])) + '</li>').join('')
             + '</ul><p style="margin-top:12px"><a class="btn" href="#plano">Ver o plano de ação</a></p>';
         }
         h += '</div></div>';
@@ -1564,17 +1616,24 @@ data:
         $('#s-processos').innerHTML = h;
       }
 
+      function tabelaPlano() {
+        const el = $('#pl-tabela'), gaps = lacunas();
+        if (!el) return;
+        el.innerHTML = gaps.length
+          ? '<div class="tw"><table class="t"><tr><th>Item</th><th>Lacuna</th><th>Situação</th><th>Pri.</th><th>Responsável</th><th>Prazo</th></tr>'
+            + gaps.map(g => '<tr><td class="id"><a href="' + g.href + '">' + esc(g.rotulo) + '</a></td><td>' + esc(g.descricao) + (g.it.nota ? '<div class="muted">' + esc(g.it.nota) + '</div>' : '') + '</td><td class="nw">' + pill(g.it.status, ROT[g.it.status]) + '</td><td class="n">' + g.prioridade + '</td><td>' + (g.it.responsavel ? esc(g.it.responsavel) : pill('late', 'sem responsável')) + '</td><td class="nw"><span class="due' + (vencido(g.it, g.id) ? ' late' : '') + '">' + (dataBR(g.it.prazo) || '&mdash;') + (vencido(g.it, g.id) ? ' · vencido' : '') + '</span></td></tr>').join('')
+            + '</table></div>'
+          : '<div class="card"><p class="sub" style="margin:0">Nenhuma lacuna registrada até o momento. Marque um controle ou uma CVE como exposto, responda "não" ou "parcial" a uma pergunta, marque um item do guia de crise como "no plano de ação" ou acrescente um item acima para que ele apareça aqui.</p></div>';
+      }
       function plano() {
-        const gaps = lacunas();
-        let h = cabecalho('Resultado', 'Plano <em>de ação</em>', 'Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade, e perguntas de processo com resposta "não" ou "parcial". Cada linha precisa de um responsável e de um prazo.');
-        if (!gaps.length) {
-          h += '<div class="card"><p class="sub" style="margin:0">Nenhuma lacuna registrada até o momento. Marque um controle ou uma CVE como exposto, responda "não" ou "parcial" a uma pergunta ou marque um item do guia de crise como "no plano de ação" para que ele apareça aqui.</p></div>';
-        } else {
-          h += '<div class="tw"><table class="t"><tr><th>Item</th><th>Lacuna</th><th>Situação</th><th>Pri.</th><th>Responsável</th><th>Prazo</th></tr>'
-            + gaps.map(g => '<tr><td class="id"><a href="' + g.href + '">' + esc(g.rotulo) + '</a></td><td>' + esc(g.descricao) + (g.it.nota ? '<div class="muted">' + esc(g.it.nota) + '</div>' : '') + '</td><td class="nw">' + pill(g.it.status, ROT[g.it.status]) + '</td><td class="n">' + g.prioridade + '</td><td>' + (g.it.responsavel ? esc(g.it.responsavel) : pill('late', 'sem responsável')) + '</td><td class="nw"><span class="due' + (vencido(g.it) ? ' late' : '') + '">' + (dataBR(g.it.prazo) || '&mdash;') + (vencido(g.it) ? ' · vencido' : '') + '</span></td></tr>').join('')
-            + '</table></div>';
-        }
+        const ids = acoes();
+        let h = cabecalho('Resultado', 'Plano <em>de ação</em>', 'Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade, perguntas de processo com resposta "não" ou "parcial" e itens acrescentados manualmente. Cada linha precisa de um responsável e de um prazo.');
+        h += '<form class="bar" id="pl-novo" autocomplete="off"><span class="lb">Novo item</span><input class="q" id="pl-titulo" maxlength="300" required placeholder="O que precisa ser feito" aria-label="O que precisa ser feito"><button type="submit" class="btn pri">Acrescentar ao plano</button></form>';
+        h += '<div id="pl-tabela"></div>';
+        h += '<h3 class="grp">Itens acrescentados manualmente<small>' + ids.length + '</small></h3><div class="grpsub">Ações que não vêm do catálogo nem das perguntas. Abra um item para registrar o responsável, o prazo e as observações, como nos controles.</div>'
+          + (ids.length ? ids.map(linha).join('') : '<p class="muted">Nenhum item acrescentado. Use o campo "Novo item", no alto da página.</p>');
         $('#s-plano').innerHTML = h;
+        tabelaPlano();
       }
 
       // ---------------------------------------------------------------- sala de crise
@@ -1651,7 +1710,7 @@ data:
         } else {
           h += '<p class="sub">No modo local, o PDF sai pela impressão do navegador ("Salvar como PDF") e a planilha em CSV. PDF e Excel prontos para baixar exigem a instalação em servidor.</p><div class="btns"><button type="button" class="btn pri" data-acao="imprimir">Imprimir ou salvar em PDF</button><button type="button" class="btn pri" data-acao="csv">Baixar planilha (.csv)</button></div>';
         }
-        h += '</div><div class="card"><h3>Cópia de segurança</h3><p class="sub">O arquivo JSON é a cópia completa do que foi registrado: os dados da avaliação e a situação, o responsável, o prazo, as observações e a data de cada controle, pergunta, item do guia de crise e CVE. Serve de backup e para levar a avaliação de um lugar para outro. Importar <b>sobrescreve todos os dados atuais</b>, depois de uma confirmação. Usuários e senhas não fazem parte do arquivo.</p><div class="btns">'
+        h += '</div><div class="card"><h3>Cópia de segurança</h3><p class="sub">O arquivo JSON é a cópia completa do que foi registrado: os dados da avaliação e a situação, o responsável, o prazo, as observações e a data de cada controle, pergunta, item do guia de crise, CVE e item manual do plano de ação. Serve de backup e para levar a avaliação de um lugar para outro. Importar <b>sobrescreve todos os dados atuais</b>, depois de uma confirmação. Usuários e senhas não fazem parte do arquivo.</p><div class="btns">'
           + (modo === 'servidor' ? '<a class="btn" href="' + API + 'exportar.json">Exportar JSON</a>' : '<button type="button" class="btn" data-acao="exportar">Exportar JSON</button>')
           + '<button type="button" class="btn" data-acao="importar">Importar JSON</button>'
           + (modo === 'local' ? '<button type="button" class="btn" data-acao="apagar">Apagar os dados deste navegador</button>' : '')
@@ -1702,7 +1761,13 @@ data:
         }));
         h += '<p>Perguntas de processo: ' + (c.processo.sim || 0) + ' "sim", ' + (c.processo.parcial || 0) + ' "parcial", ' + (c.processo.nao || 0) + ' "não" e ' + (c.processo['sem-resposta'] || 0) + ' sem resposta. As respostas não são somadas.</p>';
         h += '<h2>Primeira verificação: os logs saem do servidor?</h2>' + tabela(['Camada', 'Controle', 'Título', 'Situação'], D.logs.map(l => [esc(l.camada), l.id, esc(CONTROLE[l.id].titulo), st(l.id)]));
-        h += '<h2>Plano de ação</h2>' + (gaps.length ? tabela(['Item', 'Lacuna', 'Situação', 'Pri.', 'Responsável', 'Prazo'], gaps.map(g => [esc(g.rotulo), esc(g.descricao) + (g.it.nota ? '<br><i>' + esc(g.it.nota) + '</i>' : ''), pill(g.it.status, ROT[g.it.status]), g.prioridade, esc(g.it.responsavel) || 'sem responsável', dataBR(g.it.prazo) + (vencido(g.it) ? ' (vencido)' : '')])) : '<p>Nenhuma lacuna registrada até o momento.</p>');
+        h += '<h2>Plano de ação</h2>' + (gaps.length ? tabela(['Item', 'Lacuna', 'Situação', 'Pri.', 'Responsável', 'Prazo'], gaps.map(g => [esc(g.rotulo), esc(g.descricao) + (g.it.nota ? '<br><i>' + esc(g.it.nota) + '</i>' : ''), pill(g.it.status, ROT[g.it.status]), g.prioridade, esc(g.it.responsavel) || 'sem responsável', dataBR(g.it.prazo) + (vencido(g.it, g.id) ? ' (vencido)' : '')])) : '<p>Nenhuma lacuna registrada até o momento.</p>');
+        if (acoes().length) {
+          h += '<h2>Itens acrescentados manualmente ao plano</h2>' + tabela(['Item', 'Situação', 'Responsável', 'Prazo', 'Observações'], acoes().map(id => {
+            const it = item(id);
+            return [esc(it.titulo), st(id), esc(it.responsavel), dataBR(it.prazo) + (vencido(it, id) ? ' (vencido)' : ''), esc(it.nota)];
+          }));
+        }
         D.tecnologias.forEach(t => {
           h += '<h2>Controles · ' + esc(t.nome) + '</h2>' + tabela(['Controle', 'Título', 'Pilar', 'Pri.', 'Situação', 'Responsável', 'Prazo'], D.controles.filter(x => x.tecnologia === t.id).map(x => {
             const it = item(x.id);
@@ -1738,21 +1803,25 @@ data:
         cvesDaJanela().concat(cvesAntigas()).forEach(id => { const v = CVE[id], it = item(id); linhas.push(['CVE', id, v ? v.descricao : 'CVE fora da lista atual', v ? v.tecnologias.map(t => TEC[t].nome).join(', ') : '', 'mitigar', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
         D.processos.blocos.forEach(b => b.perguntas.forEach(p => { const it = item(p.id); linhas.push(['Processo', 'Pergunta ' + p.n, p.pergunta, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); }));
         D.crise.secoes.forEach(b => b.itens.forEach(k => { const it = item(k.id); linhas.push(['Crise', 'Item ' + k.n, k.verificacao, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); }));
+        acoes().forEach(id => { const it = item(id); linhas.push(['Plano de ação', 'Ação manual', it.titulo, '', '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
         baixar('lateralshield-avaliacao-' + hoje() + '.csv', 'text/csv;charset=utf-8', '﻿' + linhas.map(l => l.map(cel).join(';')).join('\r\n') + '\r\n');
       }
       // ---------------------------------------------------------------- cópia de segurança
       const CAMPOS_ITEM = ['status', 'responsavel', 'prazo', 'nota', 'atualizado_em', 'atualizado_por'];
       let importacao = null;
       const exportacao = () => JSON.stringify({ formato: FORMATO, versao: 1, exportado_em: agoraUTC(), meta: E.meta, itens: E.itens }, null, 1);
-      const tipoDe = id => TIPO[id] || (RE_CVE.test(id) ? 'cve' : null);
       // Só o que esta versão reconhece entra: item conhecido, com situação válida e campos de texto.
       function itensValidos(itens) {
         const validos = {};
         Object.keys(itens).forEach(id => {
           const x = itens[id], tipo = tipoDe(id);
           if (!tipo || tipo === 'rec' || !x || typeof x !== 'object' || !SITUACOES[tipo].includes(x.status)) return;
+          // Item manual sem título não tem como ser identificado: fica de fora.
+          const titulo = tipo === 'acao' && typeof x.titulo === 'string' ? x.titulo.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+          if (tipo === 'acao' && !titulo) return;
           validos[id] = {};
           CAMPOS_ITEM.forEach(c => { validos[id][c] = typeof x[c] === 'string' ? x[c] : ''; });
+          if (titulo) validos[id].titulo = titulo;
         });
         return validos;
       }
@@ -1772,7 +1841,7 @@ data:
           + tr('Arquivo', esc(arquivo.name))
           + tr('Exportado em', typeof j.exportado_em === 'string' && dataBR(j.exportado_em) ? dataBR(j.exportado_em) + ' ' + esc(j.exportado_em.slice(11, 16)) + ' UTC' : 'não informado')
           + tr('Avaliação', esc(identificacao(meta)) || 'sem identificação')
-          + tr('Conteúdo', n + (n === 1 ? ' registro: ' : ' registros: ') + de('controle') + ' de controles, ' + de('processo') + ' de perguntas, ' + de('crise') + ' do guia de crise e ' + de('cve') + ' de CVEs'
+          + tr('Conteúdo', n + (n === 1 ? ' registro: ' : ' registros: ') + de('controle') + ' de controles, ' + de('processo') + ' de perguntas, ' + de('crise') + ' do guia de crise, ' + de('cve') + ' de CVEs e ' + de('acao') + ' de itens manuais do plano'
             + (ignorados ? '<br>' + ignorados + (ignorados === 1 ? ' item ignorado' : ' itens ignorados') + ', por não existir nesta versão ou estar fora do formato' : ''))
           + '</table><div class="apaga"><b>Será apagado:</b> ' + atuais + (atuais === 1 ? ' registro' : ' registros') + (identificacao(E.meta) ? ' de ' + esc(identificacao(E.meta)) : '') + ' e os dados da avaliação atual.</div>'
           + '<div class="btns"><button type="button" class="btn" data-acao="imp-cancelar">Cancelar</button>'
@@ -1804,7 +1873,7 @@ data:
           marcar(gravarLocal(), n + (n === 1 ? ' registro restaurado' : ' registros restaurados'));
         }
         abertos.clear();
-        adotarCves();
+        adotarItens();
         navegar();
       }
 
@@ -1871,6 +1940,7 @@ data:
           if (a === 'imprimir-crise') imprimirCrise();
           if (a === 'zerar-crise') zerarCrise();
           if (a === 'reenviar') reenviar();
+          if (a === 'acao-remover') removerAcao(acao.closest('.it').dataset.id);
           if (a === 'pausar') {
             pausado = !pausado;
             const svg = $('#tp-svg svg');
@@ -1894,13 +1964,27 @@ data:
         const linhaEl = alvo.closest('.it');
         if (alvo.dataset.campo && linhaEl) {
           const id = linhaEl.dataset.id, campo = alvo.dataset.campo;
-          salvarItem(id, { [campo]: alvo.value.trim() }).then(() => {
+          let valor = alvo.value.trim();
+          if (campo === 'titulo') {
+            // O título do item manual é uma linha só e não fica vazio: sem texto, volta o anterior.
+            valor = valor.replace(/\s+/g, ' ');
+            if (!valor) { alvo.value = item(id).titulo; return; }
+          }
+          salvarItem(id, { [campo]: valor }).then(() => {
+            if (!E.itens[id]) return;
             atualizarLinha(id);
+            if (TIPO[id] === 'acao') tabelaPlano();
             if ($('#s-topologia').classList.contains('on')) desenharTopologia();
             if (TIPO[id] === 'crise') resumoCrise();
             if (TIPO[id] === 'cve') resumoMitigacao();
           });
         }
+      });
+      document.addEventListener('submit', ev => {
+        if (ev.target.id !== 'pl-novo') return;
+        ev.preventDefault();
+        const titulo = $('#pl-titulo').value.replace(/\s+/g, ' ').trim();
+        if (titulo) novaAcao(titulo);
       });
       document.addEventListener('input', ev => {
         if (ev.target.id === 'q') { F.q = ev.target.value; listaControles(); }
@@ -1960,7 +2044,7 @@ data:
           } catch (e) { indisponivel('Não foi possível falar com o servidor.'); return; }
         }
         if (modo === 'local') carregarLocal();
-        adotarCves();
+        adotarItens();
         rodape();
         navegar();
       }
@@ -1991,8 +2075,11 @@ data:
         'processo' => ['sem-resposta', 'sim', 'parcial', 'nao'],
         'crise' => ['pendente', 'em-andamento', 'no-plano', 'feito', 'nao-se-aplica'],
         'mitigacao' => ['nao-avaliado', 'exposto', 'mitigado', 'corrigido', 'nao-se-aplica'],
+        'acao' => ['pendente', 'em-andamento', 'feito'],
     ];
     const MC_CVE = '/^CVE-\d{4}-\d{4,7}$/';
+    // Item acrescentado manualmente ao plano de ação: o identificador é criado pela página.
+    const MC_ACAO = '/^ACAO-[A-Z0-9]{6,12}$/';
     const MC_FORMATO = 'lateralshield-mission-control';
     const MC_META = ['organizacao' => 200, 'ambiente' => 200, 'responsavel' => 200, 'inicio' => 10, 'observacoes' => 2000];
     const MC_SENHA_MINIMA = 10;
@@ -2064,11 +2151,18 @@ data:
 
     /**
      * Tipo de um item. Uma CVE que já saiu da lista continua aceita: o registro
-     * dela não pode se perder quando a janela de 60 dias anda.
+     * dela não pode se perder quando a janela de 60 dias anda. Os itens manuais
+     * do plano de ação não estão em data.js: valem pelo formato do identificador.
      */
     function tipo_de_item(string $id): ?string
     {
-        return tipos_de_item()[$id] ?? (preg_match(MC_CVE, $id) ? 'mitigacao' : null);
+        if (isset(tipos_de_item()[$id])) {
+            return tipos_de_item()[$id];
+        }
+        if (preg_match(MC_CVE, $id)) {
+            return 'mitigacao';
+        }
+        return preg_match(MC_ACAO, $id) ? 'acao' : null;
     }
 
     /** Onde as respostas ficam: a página mostra, para ninguém descobrir só depois de um reinício. */
@@ -2105,8 +2199,19 @@ data:
             $pdo->query('SELECT 1 FROM mc_meta LIMIT 1');
         } catch (PDOException $e) {
             $pdo->exec('CREATE TABLE IF NOT EXISTS mc_usuario (usuario VARCHAR(64) NOT NULL PRIMARY KEY, hash VARCHAR(255) NOT NULL, deve_trocar INTEGER NOT NULL, atualizado_em VARCHAR(19) NOT NULL)' . $sufixo);
-            $pdo->exec('CREATE TABLE IF NOT EXISTS mc_item (id VARCHAR(40) NOT NULL PRIMARY KEY, status VARCHAR(20) NOT NULL, responsavel VARCHAR(200) NOT NULL, prazo VARCHAR(10) NOT NULL, nota TEXT NOT NULL, atualizado_em VARCHAR(19) NOT NULL, atualizado_por VARCHAR(64) NOT NULL)' . $sufixo);
+            $pdo->exec('CREATE TABLE IF NOT EXISTS mc_item (id VARCHAR(40) NOT NULL PRIMARY KEY, status VARCHAR(20) NOT NULL, responsavel VARCHAR(200) NOT NULL, prazo VARCHAR(10) NOT NULL, nota TEXT NOT NULL, atualizado_em VARCHAR(19) NOT NULL, atualizado_por VARCHAR(64) NOT NULL, titulo VARCHAR(300) NOT NULL DEFAULT \'\')' . $sufixo);
             $pdo->exec('CREATE TABLE IF NOT EXISTS mc_meta (chave VARCHAR(40) NOT NULL PRIMARY KEY, valor TEXT NOT NULL)' . $sufixo);
+        }
+        // Instalação anterior aos itens manuais do plano de ação: a tabela ganha a coluna do título.
+        try {
+            $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
+        } catch (PDOException $e) {
+            try {
+                $pdo->exec("ALTER TABLE mc_item ADD COLUMN titulo VARCHAR(300) NOT NULL DEFAULT ''");
+            } catch (PDOException $e) {
+                // Outra requisição acrescentou a coluna ao mesmo tempo: confirma que ela existe.
+                $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
+            }
         }
         return $pdo;
     }
@@ -2207,12 +2312,20 @@ data:
         if (!in_array($status, MC_STATUS[$tipo], true)) {
             erro(400, "Situação inválida para $id.");
         }
-        return [
+        $item = [
             'status' => $status,
             'responsavel' => texto($entrada['responsavel'] ?? '', 200),
             'prazo' => data_ou_vazio($entrada['prazo'] ?? ''),
             'nota' => texto($entrada['nota'] ?? '', 4000),
         ];
+        if ($tipo === 'acao') {
+            // O título é o que identifica o item manual: uma linha só, e nunca vazio.
+            $item['titulo'] = texto(preg_replace('/\s+/u', ' ', texto($entrada['titulo'] ?? '', 2000)), 300);
+            if ($item['titulo'] === '') {
+                erro(400, "Informe o que precisa ser feito em $id.");
+            }
+        }
+        return $item;
     }
 
     /** Data e autor de um item importado: mantidos quando o arquivo os traz, para a cópia voltar como era. */
@@ -2229,8 +2342,8 @@ data:
     function gravar_item(PDO $pdo, string $id, array $item, string $usuario): array
     {
         $item += ['atualizado_em' => agora(), 'atualizado_por' => $usuario];
-        $pdo->prepare('REPLACE INTO mc_item (id, status, responsavel, prazo, nota, atualizado_em, atualizado_por) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$id, $item['status'], $item['responsavel'], $item['prazo'], $item['nota'], $item['atualizado_em'], $item['atualizado_por']]);
+        $pdo->prepare('REPLACE INTO mc_item (id, status, responsavel, prazo, nota, atualizado_em, atualizado_por, titulo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$id, $item['status'], $item['responsavel'], $item['prazo'], $item['nota'], $item['atualizado_em'], $item['atualizado_por'], $item['titulo'] ?? '']);
         return $item;
     }
 
@@ -2261,9 +2374,14 @@ data:
         }
         $itens = [];
         foreach ($pdo->query('SELECT * FROM mc_item') as $linha) {
-            if (tipo_de_item((string) $linha['id']) !== null) {
+            $tipo = tipo_de_item((string) $linha['id']);
+            if ($tipo !== null) {
                 $id = $linha['id'];
                 unset($linha['id']);
+                // Só o item manual do plano de ação tem título próprio: o dos demais vem do catálogo.
+                if ($tipo !== 'acao') {
+                    unset($linha['titulo']);
+                }
                 $itens[$id] = $linha;
             }
         }
@@ -2367,6 +2485,15 @@ data:
         if ($metodo === 'PUT' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {
             $item = gravar_item($pdo, $m[1], validar_item($m[1], corpo_json()), $sessao['usuario']);
             responder(200, ['id' => $m[1], 'item' => $item]);
+        }
+
+        if ($metodo === 'DELETE' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {
+            // Só o item manual pode ser removido: os demais vêm do catálogo e dos documentos.
+            if (tipo_de_item($m[1]) !== 'acao') {
+                erro(400, 'Só os itens acrescentados manualmente ao plano de ação podem ser removidos.');
+            }
+            $pdo->prepare('DELETE FROM mc_item WHERE id = ?')->execute([$m[1]]);
+            responder(200, ['id' => $m[1], 'removido' => true]);
         }
 
         if ($metodo === 'PUT' && $rota === '/api/meta') {
@@ -2498,6 +2625,7 @@ data:
             'crise' => [],
             'mitigacao' => ['gerada' => $dados['mitigacao']['gerada'] ?? '', 'cves' => []],
             'plano' => [],
+            'acoes' => [],
             'logs' => [],
             'contagem' => ['controle' => [], 'processo' => [], 'tecnologia' => []],
         ];
@@ -2579,8 +2707,24 @@ data:
             }
         }
 
+        // Itens acrescentados manualmente ao plano de ação, na ordem em que foram criados. Os que não foram concluídos fecham o plano.
+        $manuais = [];
+        $ids = array_filter(array_map('strval', array_keys($itens)), fn ($id) => preg_match('/^ACAO-[A-Z0-9]{6,12}$/', $id) === 1);
+        sort($ids, SORT_STRING);
+        foreach ($ids as $id) {
+            $item = $itens[$id] + ['status' => 'pendente', 'titulo' => ''] + $vazio;
+            $item['vencido'] = $item['status'] !== 'feito' && $item['prazo'] !== '' && $item['prazo'] < $hoje;
+            $r['acoes'][] = $item;
+            if ($item['status'] !== 'feito') {
+                $manuais[] = [
+                    'id' => 'Ação manual', 'descricao' => $item['titulo'], 'status' => $item['status'], 'prioridade' => '',
+                    'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'], 'vencido' => $item['vencido'],
+                ];
+            }
+        }
+
         // O que saiu da sala de crise abre o plano: é o que ficou em aberto de um incidente. Depois, as CVEs críticas.
-        $r['plano'] = array_merge($daCrise, $dasCves, $r['plano']);
+        $r['plano'] = array_merge($daCrise, $dasCves, $r['plano'], $manuais);
 
         foreach ($dados['logs'] as $log) {
             $c = $r['controles'][$log['id']] ?? null;
@@ -2927,7 +3071,7 @@ data:
         if (!$r['plano']) {
             $pdf->paragrafo('Nenhuma lacuna registrada até o momento.', 9, false, $cinza);
         } else {
-            $pdf->paragrafo('Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade 80/20, e perguntas de processo com resposta "não" ou "parcial".', 8.5, false, $cinza);
+            $pdf->paragrafo('Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade 80/20, perguntas de processo com resposta "não" ou "parcial" e itens acrescentados manualmente que ainda não foram concluídos.', 8.5, false, $cinza);
             $pdf->espaco(4);
             $pdf->tabela(
                 [62, 213.28, 70, 26, 90, 54],
@@ -2940,6 +3084,24 @@ data:
                     $p['responsavel'] !== '' ? $p['responsavel'] : ['t' => 'sem responsável', 'cor' => [0.70, 0, 0]],
                     celula_prazo($p['prazo'], $p['vencido']),
                 ], $r['plano'])
+            );
+        }
+
+        // Itens manuais do plano, inclusive os concluídos
+        if ($r['acoes']) {
+            $pdf->titulo('Itens acrescentados manualmente ao plano');
+            $pdf->paragrafo('Ações registradas pela equipe, que não vêm do catálogo. Não entram no nível de proteção.', 8.5, false, $cinza);
+            $pdf->espaco(4);
+            $pdf->tabela(
+                [171.28, 70, 90, 54, 130],
+                ['Item', 'Situação', 'Responsável', 'Prazo', 'Observações'],
+                array_map(fn ($a) => [
+                    $a['titulo'],
+                    celula_status($a['status']),
+                    $a['responsavel'],
+                    celula_prazo($a['prazo'], $a['vencido']),
+                    $a['nota'],
+                ], $r['acoes'])
             );
         }
 
@@ -3177,9 +3339,15 @@ data:
             $plano[] = [$p['id'], $p['descricao'], MC_ROTULOS[$p['status']], $p['prioridade'], $p['responsavel'], data_br($p['prazo']), $p['vencido'] ? 'sim' : '', $p['nota']];
         }
 
+        $acoes = [['Item', 'Situação', 'Responsável', 'Prazo', 'Vencido', 'Observações', 'Atualizado em (UTC)']];
+        foreach ($r['acoes'] as $a) {
+            $acoes[] = [$a['titulo'], MC_ROTULOS[$a['status']], $a['responsavel'], data_br($a['prazo']), $a['vencido'] ? 'sim' : '', $a['nota'], $a['atualizado_em']];
+        }
+
         return gerar_xlsx([
             ['nome' => 'Resumo', 'larguras' => [34, 90], 'linhas' => $resumo],
             ['nome' => 'Plano de ação', 'larguras' => [14, 60, 18, 11, 26, 12, 10, 60], 'linhas' => $plano, 'filtro' => true],
+            ['nome' => 'Itens manuais', 'larguras' => [60, 18, 26, 12, 10, 60, 20], 'linhas' => $acoes, 'filtro' => true],
             ['nome' => 'Mitigação imediata', 'larguras' => [18, 7, 12, 60, 34, 20, 26, 12, 60, 20], 'linhas' => $mitigacao, 'filtro' => true],
             ['nome' => 'Controles', 'larguras' => [14, 56, 30, 11, 11, 20, 10, 11, 20, 26, 12, 60, 20, 16], 'linhas' => $controles, 'filtro' => true],
             ['nome' => 'Processos', 'larguras' => [5, 24, 56, 44, 14, 60, 26, 12, 20], 'linhas' => $processos, 'filtro' => true],
