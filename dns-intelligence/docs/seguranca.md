@@ -86,7 +86,7 @@ Em ordem de importância. Todos supõem que alguém já conseguiu executar coman
 
 **3. Quem altera o namespace controla o sensor.** Quem pode editar o ConfigMap, o Secret ou o DaemonSet de `lateralshield-dns` pode apontar o envio para outro servidor, trocar a imagem ou criar um pod com a mesma ServiceAccount, que herda a SCC. Trate o namespace como infraestrutura e restrinja a escrita nele. As variáveis de configuração que poderiam virar execução de comando (o awk e as opções extras do tcpdump) só aceitam valores de uma lista fechada.
 
-**4. A imagem.** O manifesto vem com um endereço de imagem de exemplo, que não existe, de propósito: a imagem de um pod que roda na rede de todos os nós deve vir do registro do próprio cliente, de preferência referenciada pelo resumo (`@sha256:`), e não por uma etiqueta. A imagem base é a UBI 9, referenciada por etiqueta no `Containerfile`: fixe o resumo dela no seu processo de build se a sua política exigir.
+**4. A imagem.** O manifesto aponta para a imagem que o projeto publica, `quay.io/ricardi/dns-sensor`, construída pelo GitHub Actions a partir do `Containerfile` da `main`. Ela existe para a instalação funcionar em laboratório sem um passo de construção, e traz um risco de cadeia de suprimentos que precisa ser decidido, e não herdado: quem controla a conta do Quay.io ou o workflow do projeto controla o conteúdo de um pod que roda na rede de todos os nós de quem usa o manifesto como veio. A imagem não é assinada, e as etiquetas podem ser regravadas. Em produção, a imagem deve vir do registro do próprio cliente, construída no processo dele; se a publicada for usada, fixe-a pelo resumo (`@sha256:`), depois de conferir o conteúdo. A imagem base é a UBI 9, referenciada por etiqueta no `Containerfile`: fixe o resumo dela no seu processo de build se a sua política exigir.
 
 **5. Listar pods mostra o cluster inteiro.** A permissão `list pods` não pode ser restrita ao nó pelo RBAC. O token da ServiceAccount, se roubado, revela nomes, namespaces, IPs e a especificação de todos os pods, inclusive variáveis de ambiente escritas diretamente nela. Não dá acesso a Secrets. [Dá para rodar sem essa permissão](sensor.md#2-daemonset-sem-acesso-à-api-do-cluster): o painel passa a mostrar só os IPs.
 
@@ -177,7 +177,7 @@ O que **não** foi verificado:
 Para quem vai aprovar o sensor em um ambiente:
 
 1. Leia o [script do sensor](../sensor/lateralshield-dns-sensor) e [o que ele executa](sensor.md#o-que-roda-passo-a-passo).
-2. Construa a imagem no seu processo, a partir do `Containerfile`, e publique-a no seu registro. Referencie-a pelo resumo.
+2. Não use em produção a imagem para a qual o manifesto aponta sem decidir isso: construa a imagem no seu processo, a partir do `Containerfile`, publique-a no seu registro e troque o campo `image`. Referencie-a pelo resumo.
 3. Compare a [SCC](../openshift/scc.yaml) com as do seu cluster: `oc get scc hostnetwork-v2 restricted-v2 -o yaml`.
 4. Decida se a permissão de listar pods é aceitável. Se não for, [rode sem ela](sensor.md#2-daemonset-sem-acesso-à-api-do-cluster).
 5. Instale primeiro em um cluster de teste e rode os comandos de [como conferir no seu ambiente](sensor.md#como-conferir-no-seu-ambiente).

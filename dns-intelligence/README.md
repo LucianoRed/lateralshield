@@ -90,10 +90,8 @@ oc -n lateralshield-dns patch configmap dns-sensor-config --type merge \
 # O token vem de um arquivo, para não ficar no histórico do terminal.
 oc -n lateralshield-dns create secret generic dns-sensor-token --from-file=token=./token.txt
 
-# A imagem do sensor, no seu registro: veja "Imagem", logo abaixo.
-# A troca reinicia os pods, que passam a usar a configuração acima.
-oc -n lateralshield-dns set image daemonset/dns-sensor sensor=<endereço da sua imagem>
-
+# Os pods leem o ConfigMap quando iniciam: reinicie-os para valer a configuração acima.
+oc -n lateralshield-dns rollout restart daemonset/dns-sensor
 oc -n lateralshield-dns rollout status daemonset/dns-sensor
 oc -n lateralshield-dns logs daemonset/dns-sensor
 ```
@@ -106,8 +104,9 @@ Os valores do ConfigMap `dns-sensor-config` que precisam ser trocados:
 | `LS_DNS_AMBIENTE` | O identificador criado no passo 1 |
 | `LS_DNS_CLUSTER` | Um nome para este cluster, que aparece no painel |
 
-- **Os pods não iniciam até a imagem ser trocada.** O manifesto traz um endereço de imagem de exemplo, que não existe, e os pods também aguardam o Secret com o token.
-- **O ConfigMap é lido quando o pod inicia.** Depois de alterá-lo com os pods já em execução, reinicie-os: `oc -n lateralshield-dns rollout restart daemonset/dns-sensor`.
+- **Os pods aguardam o Secret com o token.** Até ele existir, ficam em criação.
+- **O ConfigMap é lido quando o pod inicia.** Depois de qualquer alteração nele, repita o `rollout restart`.
+- **A imagem já vem apontada** para a que o projeto publica, `quay.io/ricardi/dns-sensor`. Para laboratório não é preciso fazer nada. Para produção, veja [Imagem](#imagem), logo abaixo.
 - **Para revisar ou editar os manifestos antes de aplicar**, baixe-os com `curl -LO <endereço>` e aplique o arquivo baixado, ou use os arquivos de `dns-intelligence/openshift/` em uma [cópia do repositório](#de-onde-vêm-os-arquivos). É também o caminho para aplicar uma versão que ainda não está na `main` do GitHub.
 
 O que o manifesto faz e não faz:
@@ -119,7 +118,24 @@ O que o manifesto faz e não faz:
 - a única permissão na API do cluster é **listar pods**, para associar o IP de origem ao pod. Para dispensá-la, veja o comentário no manifesto;
 - **não** altera os nós, o CoreDNS, o OVN nem a configuração de rede, e não usa CronJob: o próprio pod controla o intervalo.
 
-**Imagem.** O manifesto traz um endereço de exemplo, que não existe, de propósito: a imagem de um pod que roda na rede de todos os nós deve vir de um registro que você controla. Construa-a a partir do `Containerfile` e publique no seu registro. Na raiz de uma [cópia do repositório](#de-onde-vêm-os-arquivos):
+#### Imagem
+
+O manifesto aponta para a imagem que o projeto publica, para a instalação funcionar sem nenhum passo de construção:
+
+| | |
+|---|---|
+| Endereço | `quay.io/ricardi/dns-sensor` |
+| Etiquetas | A versão do sensor (a do manifesto), `latest` e `sha-<commit>` |
+| Arquiteturas | `amd64` e `arm64` |
+| Como é construída | Pelo workflow [`imagem-dns-sensor.yml`](../.github/workflows/imagem-dns-sensor.yml), no GitHub Actions, a partir do [`Containerfile`](Containerfile) da `main`, sempre que o sensor ou o `Containerfile` mudam |
+
+Ela serve para laboratório e avaliação. O que pesar antes de usá-la em produção:
+
+- quem controla a conta do Quay.io ou o workflow do projeto controla o conteúdo de um pod que roda na rede de todos os nós;
+- a imagem **não é assinada**, e as etiquetas podem ser regravadas: `0.1.2` hoje e `0.1.2` amanhã podem ser imagens diferentes;
+- o projeto é comunitário, sem suporte e sem compromisso de atualização da imagem.
+
+**Em produção, construa a imagem no seu processo** e publique-a no seu registro. Na raiz de uma [cópia do repositório](#de-onde-vêm-os-arquivos):
 
 ```bash
 podman build -t registro.exemplo.com.br/lateralshield/dns-sensor:0.1.2 dns-intelligence/
@@ -127,9 +143,9 @@ podman push registro.exemplo.com.br/lateralshield/dns-sensor:0.1.2
 oc -n lateralshield-dns set image daemonset/dns-sensor sensor=registro.exemplo.com.br/lateralshield/dns-sensor:0.1.2
 ```
 
-Em produção, referencie a imagem pelo resumo (`@sha256:...`), e não pela etiqueta. O workflow `.github/workflows/imagem-dns-sensor.yml` publica uma imagem de conveniência em `quay.io/<namespace do projeto>/dns-sensor`, útil só em laboratório.
+Em qualquer dos casos, referencie a imagem pelo resumo (`@sha256:...`), e não pela etiqueta. O resumo de cada publicação do projeto aparece no resultado do workflow e na página da etiqueta, no Quay.io.
 
-A imagem não acessa a internet em execução: a lista de sufixos públicos vai dentro dela.
+A imagem não acessa a internet em execução: a lista de sufixos públicos vai dentro dela. Em um cluster desconectado, espelhe-a ou construa-a no registro interno e troque o endereço com o `oc set image` acima.
 
 Outra opção, sem registro externo, é construir a imagem no próprio cluster. Também na raiz de uma cópia do repositório, de onde o `--from-dir` envia a pasta `dns-intelligence`:
 
@@ -294,7 +310,7 @@ O teste em cluster foi com as versões 0.1.0 e 0.1.1. **A versão 0.1.2 não foi
 - a captura real, na imagem do sensor, **sem root, só com `NET_RAW`** e com o sistema de arquivos somente leitura. `NET_ADMIN` não foi necessário;
 - o ciclo completo: captura, envio e painel, com o Mission Control na imagem `ubi9/php-82` e um MySQL 8.0 (a imagem comunitária `quay.io/sclorg/mysql-80-c9s`), e também com SQLite;
 - a instalação em Linux com systemd 252 (imagem `ubi9/ubi-init`), com as restrições da unidade em vigor, inclusive o filtro de chamadas de sistema;
-- o pior caso de memória na imagem do sensor, e a imagem sem nenhum binário setuid ou com capability além do tcpdump;
+- o pior caso de memória na imagem do sensor, e a imagem sem nenhum binário setuid ou com capability além do tcpdump, construída para `amd64` e `arm64`;
 - o [exemplo de coleta mínima](exemplos/coleta-minima.sh), do `tcpdump` ao envio por HTTPS;
 - o painel, no Chrome.
 
@@ -302,6 +318,7 @@ O teste em cluster foi com as versões 0.1.0 e 0.1.1. **A versão 0.1.2 não foi
 
 - outras versões do OpenShift, outro plugin de rede e clusters com muitos nós: o teste foi em um cluster só, pequeno;
 - Kubernetes sem OpenShift;
+- a imagem publicada pelo projeto, em cluster: o teste em cluster usou a imagem construída no próprio cluster;
 - nós de controle (o cluster de teste não os expõe), `tolerations` e `nodeSelector` diferentes do padrão;
 - a captura contínua, o certificado de uma autoridade interna (`LS_DNS_CA`) e a instalação em ambiente desconectado;
 - a sonda que reinicia um sensor travado;

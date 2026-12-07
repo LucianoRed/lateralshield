@@ -9,6 +9,7 @@ testes de envio o tcpdump e o timeout são substituídos por dublês.
 import http.server
 import json
 import os
+import re
 import shutil
 import stat
 import tempfile
@@ -16,7 +17,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from apoio import AWKS, FIXTURES, analisar, linhas, sensor
+from apoio import AWKS, FIXTURES, RAIZ, analisar, linhas, sensor
 
 AWKS_REAIS = AWKS
 
@@ -527,6 +528,19 @@ class Envio(unittest.TestCase):
     def test_token_nao_aparece_na_saida(self):
         _, saida, erro = sensor(["verificar"], self.env)
         self.assertNotIn("lsdns_", saida + erro)
+
+
+class Imagem(unittest.TestCase):
+    """O manifesto, o workflow que publica a imagem e a versão do sensor precisam andar juntos."""
+
+    def test_manifesto_aponta_para_a_imagem_publicada_na_versao_do_sensor(self):
+        _, versao, _ = sensor(["versao"])
+        manifesto = (RAIZ / "dns-intelligence" / "openshift" / "dns-sensor.yaml").read_text(encoding="utf-8")
+        imagens = re.findall(r"^\s+image:\s*(\S+)\s*$", manifesto, re.M)
+        workflow = (RAIZ / ".github" / "workflows" / "imagem-dns-sensor.yml").read_text(encoding="utf-8")
+        publicada = re.search(r"^\s+IMAGEM:\s*(\S+)\s*$", workflow, re.M)
+        self.assertIsNotNone(publicada, "o workflow precisa declarar a imagem em IMAGEM")
+        self.assertEqual(imagens, ["%s:%s" % (publicada.group(1), versao.strip())])
 
 
 if __name__ == "__main__":

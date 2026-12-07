@@ -1,6 +1,17 @@
 ---
 name: Imagem do sensor DNS (Quay.io)
 
+# Constrói a imagem do sensor DNS e a publica no endereço que o manifesto
+# dns-intelligence/openshift/dns-sensor.yaml usa. Roda quando muda algo que
+# entra na imagem, ou à mão, em "Run workflow".
+#
+# Etiquetas publicadas: a versão do sensor (LS_VERSAO), "latest" e "sha-<commit>".
+#
+# Credenciais, em Settings > Secrets and variables > Actions:
+#   QUAY_DNS_USERNAME   a conta-robô do Quay.io com escrita no repositório da imagem
+#   QUAY_DNS_PASSWORD   o token dessa conta
+# São separadas das do workflow do Mission Control, que publica em outro lugar.
+
 "on":
   push:
     branches: [main]
@@ -13,23 +24,37 @@ name: Imagem do sensor DNS (Quay.io)
 permissions:
   contents: read
 
+env:
+  IMAGEM: quay.io/ricardi/dns-sensor
+
 jobs:
   build-push:
+    # Só o repositório do projeto publica: em uma cópia (fork) não há credenciais.
+    if: github.repository == 'LucianoRed/lateralshield'
     runs-on: ubuntu-latest
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
 
-      - name: Validar configurações do Quay.io
-        id: config
+      - name: Conferir as credenciais do Quay.io
         env:
-          QUAY_NS: ${{ vars.QUAY_NAMESPACE || secrets.QUAY_NAMESPACE }}
+          USUARIO: ${{ secrets.QUAY_DNS_USERNAME }}
+          SENHA: ${{ secrets.QUAY_DNS_PASSWORD }}
         run: |
-          if [ -z "$QUAY_NS" ]; then
-            echo "Erro: defina QUAY_NAMESPACE como Variable ou Secret nas configurações do repositório." >&2
+          if [ -z "$USUARIO" ] || [ -z "$SENHA" ]; then
+            echo "Erro: defina os secrets QUAY_DNS_USERNAME e QUAY_DNS_PASSWORD nas configurações do repositório." >&2
             exit 1
           fi
-          echo "namespace=$QUAY_NS" >> "$GITHUB_OUTPUT"
+
+      - name: Ler a versão do sensor
+        id: versao
+        run: |
+          versao="$(sed -n 's/^LS_VERSAO="\([0-9][0-9.]*\)"$/\1/p' dns-intelligence/sensor/lateralshield-dns-sensor)"
+          if [ -z "$versao" ]; then
+            echo "Erro: LS_VERSAO não encontrada em dns-intelligence/sensor/lateralshield-dns-sensor." >&2
+            exit 1
+          fi
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
 
       - name: Configurar QEMU
         uses: docker/setup-qemu-action@v3
@@ -41,19 +66,21 @@ jobs:
         uses: docker/login-action@v3
         with:
           registry: quay.io
-          username: ${{ secrets.QUAY_USERNAME }}
-          password: ${{ secrets.QUAY_PASSWORD }}
+          username: ${{ secrets.QUAY_DNS_USERNAME }}
+          password: ${{ secrets.QUAY_DNS_PASSWORD }}
 
       - name: Gerar tags e metadados
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: quay.io/${{ steps.config.outputs.namespace }}/dns-sensor
+          images: ${{ env.IMAGEM }}
           tags: |
-            type=sha,prefix=sha-
+            type=raw,value=${{ steps.versao.outputs.versao }}
             type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
 
       - name: Construir e enviar imagem
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: dns-intelligence
@@ -64,3 +91,15 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # O resumo é o que identifica a imagem sem depender da etiqueta, que pode ser regravada.
+      - name: Mostrar o resumo da imagem
+        env:
+          VERSAO: ${{ steps.versao.outputs.versao }}
+          RESUMO: ${{ steps.build.outputs.digest }}
+        run: |
+          {
+            echo "Imagem publicada: \`$IMAGEM:$VERSAO\`"
+            echo
+            echo "Pelo resumo: \`$IMAGEM@$RESUMO\`"
+          } >> "$GITHUB_STEP_SUMMARY"

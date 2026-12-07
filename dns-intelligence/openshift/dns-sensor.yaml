@@ -7,10 +7,11 @@
 #   oc -n lateralshield-dns create secret generic dns-sensor-token --from-file=token=./token.txt
 #
 # O ConfigMap dns-sensor-config (endereço do Mission Control, ambiente e
-# cluster) e o campo "image" do DaemonSet vêm com valores de exemplo. Troque-os
-# depois de aplicar, com "oc patch" e "oc set image", ou edite uma cópia deste
-# arquivo antes de aplicar. Os pods ficam aguardando até a imagem ser trocada e
-# o Secret com o token existir. Os comandos estão em dns-intelligence/README.md.
+# cluster) vem com valores de exemplo. Troque-os depois de aplicar, com
+# "oc patch", ou edite uma cópia deste arquivo antes de aplicar. O campo
+# "image" do DaemonSet aponta para a imagem publicada pelo projeto: para usar a
+# sua, "oc set image". Os pods ficam aguardando até o Secret com o token
+# existir. Os comandos estão em dns-intelligence/README.md.
 #
 # Quem pode alterar o ConfigMap, o Secret ou o DaemonSet deste namespace
 # controla o sensor, que roda na rede dos nós: trate o namespace como
@@ -147,12 +148,13 @@ spec:
           type: RuntimeDefault
       containers:
         - name: sensor
-          # TROQUE pelo endereço da imagem no seu registro, de preferência com o
-          # resumo (@sha256:...) em vez de uma etiqueta. O valor abaixo não
-          # existe de propósito: este pod roda na rede de todos os nós, e a
-          # imagem dele não deve vir de um registro que você não controla.
-          # Como construir: dns-intelligence/README.md, "Imagem".
-          image: registro.exemplo.com.br/lateralshield/dns-sensor:0.1.2
+          # Imagem publicada pelo projeto, construída pelo GitHub Actions a
+          # partir do Containerfile deste repositório. Serve para laboratório e
+          # avaliação. Este pod roda na rede de todos os nós: em produção,
+          # construa a imagem no seu processo e publique-a no seu registro, ou
+          # ao menos fixe esta pelo resumo (@sha256:...), porque a etiqueta
+          # pode ser regravada. Veja dns-intelligence/README.md, "Imagem".
+          image: quay.io/ricardi/dns-sensor:0.1.2
           args:
             - executar
           envFrom:
