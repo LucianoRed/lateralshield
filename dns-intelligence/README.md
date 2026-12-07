@@ -160,7 +160,46 @@ oc -n lateralshield-dns set image daemonset/dns-sensor \
 
 A construção baixa a imagem base e os pacotes dos repositórios da UBI: o cluster precisa alcançar `registry.access.redhat.com` e `cdn-ubi.redhat.com`.
 
-**Certificado da rota.** O sensor sempre valida o certificado do Mission Control. Se a rota usa uma autoridade interna, entregue o certificado dela:
+#### Certificado da rota
+
+O sensor sempre valida o certificado do Mission Control, e não há opção para desligar isso.
+
+**Na maioria das instalações este passo não é necessário.** Se a rota apresenta um certificado de autoridade pública, as autoridades que já vêm na imagem bastam: foi o caso do cluster de laboratório do projeto. Só siga adiante se o log do sensor mostrar erro de certificado no envio:
+
+```bash
+oc -n lateralshield-dns logs daemonset/dns-sensor | grep -i 'certificate'
+# curl: (60) SSL certificate problem: unable to get local issuer certificate
+```
+
+**1. Descubra quem assinou o certificado da rota:**
+
+```bash
+ROTA=mission-control.apps.exemplo.com.br
+echo | openssl s_client -connect "$ROTA:443" -servername "$ROTA" 2> /dev/null | openssl x509 -noout -issuer
+```
+
+| Emissor | De onde vem o arquivo `ca-da-rota.crt` |
+|---|---|
+| `CN=ingress-operator@...` | É o certificado padrão, gerado pelo próprio cluster. A autoridade está no cluster: comando abaixo |
+| Uma autoridade da empresa | Peça o certificado da autoridade raiz, em formato PEM, a quem emitiu o certificado da rota |
+| Uma autoridade pública | Não é preciso entregar nada. Se o erro continua, a causa é outra |
+
+**2. Obtenha o certificado da autoridade.** Para o certificado padrão do cluster, ele fica no Secret `router-ca`, do Ingress Operator. O comando extrai só o certificado, e não a chave, e exige permissão de leitura nesse namespace:
+
+```bash
+oc -n openshift-ingress-operator get secret router-ca -o jsonpath='{.data.tls\.crt}' | base64 -d > ca-da-rota.crt
+```
+
+**3. Confira o arquivo antes de entregá-lo ao sensor:**
+
+```bash
+openssl x509 -in ca-da-rota.crt -noout -subject -enddate
+curl --cacert ca-da-rota.crt -sS -o /dev/null -w '%{http_code}\n' "https://$ROTA/"
+```
+
+Qualquer código HTTP na resposta mostra que o certificado da rota foi aceito com essa autoridade. Um erro `curl: (60)` mostra que o arquivo não é a autoridade certa.
+
+**4. Entregue o certificado ao sensor:**
 
 ```bash
 oc -n lateralshield-dns create configmap dns-sensor-ca --from-file=ca.crt=./ca-da-rota.crt
@@ -169,7 +208,11 @@ oc -n lateralshield-dns patch configmap dns-sensor-config --type merge \
 oc -n lateralshield-dns rollout restart daemonset/dns-sensor
 ```
 
-**Nós.** Por padrão o sensor roda nos nós Linux que aceitam pods comuns. Para incluir os nós de controle ou restringir a um grupo, edite `tolerations` e `nodeSelector` no DaemonSet.
+Os passos 1 a 3 seguem a documentação da Red Hat e **não foram executados no teste do projeto**, em que a rota usava certificado de autoridade pública. O passo 4 também não foi testado em cluster: veja [Estado](#estado).
+
+#### Nós
+
+Por padrão o sensor roda nos nós Linux que aceitam pods comuns. Para incluir os nós de controle ou restringir a um grupo, edite `tolerations` e `nodeSelector` no DaemonSet.
 
 ### 2b. Kubernetes
 
