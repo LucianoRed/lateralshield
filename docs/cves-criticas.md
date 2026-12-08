@@ -4,9 +4,9 @@
 
 Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Hat igual ou superior a 9,5, publicadas nos últimos 60 dias, que afetam RHEL, OpenShift Container Platform, JBoss EAP (incluindo o JBoss Core Services) ou Ansible Automation Platform. A fonte é a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index); a página de cada CVE no portal da Red Hat é a referência completa e a que vale em caso de divergência.
 
-- **Gerada em:** 2026-12-05
-- **Janela:** de 2026-10-06 a 2026-12-05
-- **CVEs na lista:** 18
+- **Gerada em:** 2026-12-08
+- **Janela:** de 2026-10-09 a 2026-12-08
+- **CVEs na lista:** 19
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
 
@@ -14,6 +14,7 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 
 | CVE | Nota | Publicada | Componente e descrição | Tecnologias |
 |---|---|---|---|---|
+| [CVE-2026-133354](https://access.redhat.com/security/cve/CVE-2026-133354) | 9,9 | 2026-12-08 | openshift4/ose-operator-lifecycle-manager-rhel9: OLMv0 role aggregation allows namespace-scoped users to escalate privileges through operator custom resources | OpenShift |
 | [CVE-2026-143150](https://access.redhat.com/security/cve/CVE-2026-143150) | 9,8 | 2026-12-03 | kernel: kernel: Denial of service via use-after-free in TCP Fast Open accept processing | RHEL, OpenShift |
 | [CVE-2026-140094](https://access.redhat.com/security/cve/CVE-2026-140094) | 9,9 | 2026-11-30 | openshift-apiserver: OpenShift: unauthorized TemplateInstance spec.requester.groups privilege escalation | OpenShift |
 | [CVE-2026-139120](https://access.redhat.com/security/cve/CVE-2026-139120) | 9,8 | 2026-11-30 | kernel: kernel: arbitrary code execution via race condition in blk-mq queue initialization | RHEL, OpenShift |
@@ -34,6 +35,13 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | [CVE-2026-110152](https://access.redhat.com/security/cve/CVE-2026-110152) | 9,6 | 2026-10-13 | chromium-browser: angle: Buffer overflow in ANGLE | RHEL |
 
 ## Produtos afetados
+
+### CVE-2026-133354
+
+| Tecnologia | Produto | Situação | Advisory |
+|---|---|---|---|
+| OpenShift | Red Hat OpenShift Container Platform 4 | Afetado, sem correção publicada | — |
+| OpenShift | Red Hat OpenShift Container Platform 5 | Afetado, sem correção publicada | — |
 
 ### CVE-2026-143150
 

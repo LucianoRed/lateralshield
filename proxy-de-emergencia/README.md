@@ -6,7 +6,7 @@ Uma imagem do Apache httpd da Red Hat e um script que a colocam, em minutos, **e
 
 Não é um controle do catálogo: não tem identificador, status nem validador. Se o proxy for ficar, siga o controle permanente equivalente, o [LS-JBOSS-006](../catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).
 
-> **Estado: rascunho.** Testado em contêineres e em um Kubernetes local (k3s). **Ainda não foi testado em um cluster OpenShift nem com um JBoss de verdade.** Veja [Estado](#estado) antes de usar e comece por um namespace de homologação.
+> **Estado: rascunho.** Testado em contêineres, em um Kubernetes local (k3s) e em **um** cluster OpenShift 4.22 de laboratório, com um JBoss AS 6 de teste. Veja [Estado](#estado) antes de usar e comece por um namespace de homologação.
 
 ## Como funciona
 
@@ -38,13 +38,13 @@ O script faz **uma única alteração** no que já existe: troca o seletor do Se
 |---|---|
 | Nega os consoles e invocadores do JBoss | `/jmx-console`, `/web-console`, `/admin-console`, `/invoker`, `/jbossmq-httpil` e `/jbossws`, com tudo o que vem abaixo deles. Resposta `403` |
 | Nega as variações de escrita do mesmo caminho | Maiúsculas, codificação por porcentagem (`/%6Amx-console`), barras repetidas, `/./` e `/../`, e parâmetros de caminho (`/jmx-console;a=b/`, `/;a/jmx-console`) |
-| Nega `..;` em qualquer caminho | Servidores baseados em Tomcat leem `/app/..;/jmx-console` como `/jmx-console`, depois de o proxy já ter comparado o caminho. Nenhuma aplicação usa isso de propósito |
+| Nega `..;` em qualquer caminho | Servidores baseados em Tomcat leem `/app/..;/jmx-console` como `/jmx-console`, depois de o proxy já ter comparado o caminho. O JBoss AS 6 do laboratório respondeu assim, e também a `/;a/admin-console/`. Nenhuma aplicação usa isso de propósito |
 | Nega caminhos adicionais | Os que você informar, em `--caminhos-extras` ou em [regras adicionais](#regras-adicionais) |
 | Desliga o método `TRACE` | Resposta `405` |
 | Esconde o servidor de aplicação | Remove `X-Powered-By` e troca o `Server` do JBoss por `Server: Apache` |
 | Registra cada requisição | Na saída do pod, com a regra que casou. Veja [Detecção](#detecção) |
 
-A lista padrão reúne os consoles e invocadores do JBoss AS 4 a 6 e do JBoss EAP 4 e 5, que nessas versões respondem na mesma porta da aplicação. Do EAP 6 em diante o console de gerenciamento fica em outra porta e não passa pelo Service da aplicação: veja o [LS-JBOSS-001](../catalogo/jboss-eap/LS-JBOSS-001-interfaces-de-gerenciamento.md). Para essas versões o proxy vale pelos caminhos que você acrescentar.
+A lista padrão reúne os consoles e invocadores do JBoss AS 4 a 6 e do JBoss EAP 4 e 5, que nessas versões respondem na mesma porta da aplicação. No JBoss AS 6 do laboratório, `/invoker`, `/admin-console` e `/jbossws` respondiam pela rota antes do proxy, e o `/web-console` não existia. Do EAP 6 em diante o console de gerenciamento fica em outra porta e não passa pelo Service da aplicação: veja o [LS-JBOSS-001](../catalogo/jboss-eap/LS-JBOSS-001-interfaces-de-gerenciamento.md). Para essas versões o proxy vale pelos caminhos que você acrescentar.
 
 O que o proxy **não** muda: o cabeçalho `Host`, os cabeçalhos `X-Forwarded-*` que o roteador envia, os cookies, o corpo, o tipo e o conjunto de caracteres das respostas. WebSocket é repassado.
 
@@ -250,7 +250,19 @@ export LS_PROXY_IMAGEM=registro.exemplo.com.br/seguranca/proxy-de-emergencia:0.1
 
 Com `LS_PROXY_IMAGEM` definida, ou com `--imagem`, o script usa a sua imagem. É também o caminho para um cluster desconectado, e os namespaces precisam conseguir baixar a imagem desse registro. A imagem não acessa a rede além do backend.
 
-A configuração do httpd é a deste diretório ([`imagem/httpd.conf`](imagem/httpd.conf)), e não a da imagem base: só os módulos necessários, sem conteúdo local e sem TLS. O script e a configuração pertencem ao root e não podem ser alterados pelo usuário que executa o proxy. O contêiner roda sem root, sem capabilities, sem elevação de privilégio e com o sistema de arquivos somente leitura. O Deployment foi escrito para ser aceito pela SCC `restricted-v2`, o que ainda não foi conferido em cluster.
+Outra opção, sem registro externo, é construir a imagem no próprio cluster, também na raiz de uma cópia do repositório:
+
+```bash
+oc -n <projeto> new-build --name proxy-de-emergencia --binary --strategy docker --to proxy-de-emergencia:0.1.0
+oc -n <projeto> patch bc proxy-de-emergencia --type merge \
+  -p '{"spec":{"strategy":{"dockerStrategy":{"dockerfilePath":"Containerfile"}}}}'
+oc -n <projeto> start-build proxy-de-emergencia --from-dir proxy-de-emergencia --follow
+export LS_PROXY_IMAGEM=image-registry.openshift-image-registry.svc:5000/<projeto>/proxy-de-emergencia:0.1.0
+```
+
+A construção baixa a imagem base de `registry.access.redhat.com`. No laboratório, o proxy foi aplicado no mesmo projeto da imagem. Para usá-la em outros namespaces, as contas de serviço deles precisam de permissão para baixar imagens desse projeto (papel `system:image-puller`), o que não foi testado.
+
+A configuração do httpd é a deste diretório ([`imagem/httpd.conf`](imagem/httpd.conf)), e não a da imagem base: só os módulos necessários, sem conteúdo local e sem TLS. O script e a configuração pertencem ao root e não podem ser alterados pelo usuário que executa o proxy. O contêiner roda sem root, sem capabilities, sem elevação de privilégio e com o sistema de arquivos somente leitura. No cluster de laboratório, os pods foram admitidos pela SCC `restricted-v2`.
 
 O httpd do proxy também recebe correções de segurança: reconstrua a imagem quando a base for atualizada e reinicie os Deployments.
 
@@ -286,7 +298,7 @@ Com muitos namespaces e muito tráfego, `LS_PROXY_LOG=regras` reduz o volume, ao
 - **Barra codificada no caminho.** O httpd responde `404` a caminhos com `%2F`, e a requisição não chega ao JBoss.
 - **Tempo de resposta.** Respostas que demoram mais que `LS_PROXY_TEMPO_LIMITE` (5 minutos, por padrão) recebem `502`. Aumente o valor para aplicações com relatórios ou rotinas longas.
 - **O proxy é mais um componente no caminho.** Se os pods do proxy caírem, a aplicação fica indisponível até eles voltarem ou até a reversão.
-- **Filtro por caminho pode ser contornado** por uma forma de escrever o caminho que o proxy e o JBoss leiam de modo diferente. As formas conhecidas estão cobertas e testadas no proxy, mas não contra um JBoss.
+- **Filtro por caminho pode ser contornado** por uma forma de escrever o caminho que o proxy e o JBoss leiam de modo diferente. As formas conhecidas estão cobertas e foram conferidas contra um JBoss AS 6. Outras versões e outras formas podem existir.
 - **Medida de emergência tende a virar definitiva.** Registre o motivo, o dono e a data de revisão de cada proxy aplicado.
 
 ## Estado
@@ -295,15 +307,21 @@ O que foi testado, em 08/12/2026, com a imagem construída a partir do `ubi9/htt
 
 - a imagem, em contêiner, com usuário aleatório do grupo 0, sem capabilities e com a raiz somente leitura: os caminhos negados e suas variações, o repasse sem alteração de cabeçalhos, corpo e conjunto de caracteres, WebSocket, o tempo limite, os dois modos, o log, as regras adicionais e a parada sem interromper requisições em andamento;
 - o script, com o `oc` 4.15 e o Bash 3.2, em um Kubernetes local (k3s 1.31) com um backend de teste no lugar do JBoss: aplicar, reaplicar com outro modo, reverter, lote em paralelo, Service com várias portas e porta por nome, as recusas, a reversão sem a anotação, o seletor devolvido por fora e uma `NetworkPolicy` impedindo o proxy de alcançar o backend;
-- a lógica do script, nos testes automatizados, com um `oc` de mentira.
+- a lógica do script, nos testes automatizados, com um `oc` de mentira;
+- em **um** cluster OpenShift 4.22 de laboratório (ROSA, OVN-Kubernetes), na frente de um JBoss AS 6 de teste com um pod e rota `edge`:
+  - a construção da imagem no próprio cluster e a admissão dos pods pela SCC `restricted-v2`, com usuário aleatório;
+  - `descobrir`, `aplicar`, `reverter`, a troca de modo e `situacao`, com rotas de verdade;
+  - pela rota, os consoles e invocadores que respondiam antes passaram a receber `403`, inclusive nas variações com parâmetro de caminho que esse JBoss aceitava direto;
+  - durante uma reversão, um novo desvio e duas trocas de modo, 52 requisições seguidas à página inicial, pela rota, responderam `200`. Foi um teste leve, a menos de uma requisição por segundo.
 
 O que **não** foi testado:
 
-- **nenhum cluster OpenShift**: a admissão pela SCC `restricted-v2`, o comportamento do roteador no desvio e na reversão, o OVN-Kubernetes e o `sessionAffinity` nele;
-- **nenhum JBoss de verdade**: a lista de caminhos veio da documentação das versões citadas, e a forma como o JBoss lê parâmetros de caminho não foi conferida;
-- rotas reais: nos testes, as rotas eram objetos de mentira, só para o script ler;
-- o `descobrir` e o `situacao` em um cluster grande, e o lote com centenas de alvos;
-- o exemplo de `NetworkPolicy` de [Fechar o caminho direto](#fechar-o-caminho-direto);
+- aplicação com **mais de um pod do JBoss**: a afinidade (`sessionAffinity`) no OVN-Kubernetes e o efeito nas sessões;
+- **JBoss EAP**, de qualquer versão, e JBoss AS 4 e 5: o JBoss do laboratório era um AS 6;
+- tráfego de verdade: a virada sob carga e com usuários em sessão;
+- o `descobrir` e o `situacao` em um cluster grande, e o lote com centenas de alvos. O lote rodou só no Kubernetes local;
+- namespace com `NetworkPolicy` no OpenShift, e o exemplo de [Fechar o caminho direto](#fechar-o-caminho-direto);
+- a imagem construída no cluster usada a partir de outro namespace;
 - a imagem em `arm64`: os testes rodaram com a de `amd64`.
 
 ## Testes

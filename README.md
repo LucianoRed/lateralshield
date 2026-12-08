@@ -112,7 +112,7 @@ Quer ver o que as cargas consultam no DNS, encontrar domínios com padrão de tu
 
 Está com um incidente em andamento? O [guia de crise](docs/guia-de-crise.md) é um checklist para organizar a sala de crise, do levantamento do incidente à volta dos serviços. As [recomendações gerais para incidentes](docs/recomendacoes-para-incidentes.md) reúnem as medidas de emergência, como restringir a entrada no perímetro a endereços do Brasil, com os cuidados e a forma de desfazer cada uma. Os dois estão na seção "Sala de crise" do Mission Control, onde cada item do guia pode ser marcado e registrado.
 
-Precisa barrar agora o `/jmx-console` e outros caminhos de um JBoss no OpenShift, sem reiniciar a aplicação? O [proxy de emergência](proxy-de-emergencia/README.md) coloca um Apache httpd entre o Service e o JBoss com um comando, em um namespace ou em uma lista deles, e retira com outro. Está em rascunho: foi testado em contêineres e em um Kubernetes local, e ainda não em um cluster OpenShift.
+Precisa barrar agora o `/jmx-console` e outros caminhos de um JBoss no OpenShift, sem reiniciar a aplicação? O [proxy de emergência](proxy-de-emergencia/README.md) coloca um Apache httpd entre o Service e o JBoss com um comando, em um namespace ou em uma lista deles, e retira com outro. Está em rascunho: foi testado em contêineres e em um único cluster OpenShift de laboratório, com um JBoss AS 6 de teste.
 
 ## Instalação do Mission Control
 
