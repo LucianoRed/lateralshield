@@ -32,6 +32,11 @@ jobs:
         env:
           LS_DNS_EXIGIR_PHP: "1"
         run: python3 -m unittest discover -s dns-intelligence/testes -v
+      - name: Testes do proxy de emergência (script e imagem)
+        # LS_PROXY_EXIGIR_CONTEINER faz a falta do docker ser um erro, e não um teste pulado.
+        env:
+          LS_PROXY_EXIGIR_CONTEINER: "1"
+        run: python3 -m unittest discover -s proxy-de-emergencia/testes -v
       - name: Instalar ferramentas de lint
         run: pip install ansible-core ansible-lint yamllint
       - name: Lint de YAML

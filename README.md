@@ -112,6 +112,8 @@ Quer ver o que as cargas consultam no DNS, encontrar domínios com padrão de tu
 
 Está com um incidente em andamento? O [guia de crise](docs/guia-de-crise.md) é um checklist para organizar a sala de crise, do levantamento do incidente à volta dos serviços. As [recomendações gerais para incidentes](docs/recomendacoes-para-incidentes.md) reúnem as medidas de emergência, como restringir a entrada no perímetro a endereços do Brasil, com os cuidados e a forma de desfazer cada uma. Os dois estão na seção "Sala de crise" do Mission Control, onde cada item do guia pode ser marcado e registrado.
 
+Precisa barrar agora o `/jmx-console` e outros caminhos de um JBoss no OpenShift, sem reiniciar a aplicação? O [proxy de emergência](proxy-de-emergencia/README.md) coloca um Apache httpd entre o Service e o JBoss com um comando, em um namespace ou em uma lista deles, e retira com outro. Está em rascunho: foi testado em contêineres e em um Kubernetes local, e ainda não em um cluster OpenShift.
+
 ## Instalação do Mission Control
 
 O [Mission Control](mission-control/README.md) é o painel que guarda o checklist dos controles e das perguntas de processo e emite o relatório. Para instalar no OpenShift, com um banco MySQL:
@@ -154,6 +156,7 @@ Pré-requisitos, execução em contêiner fora do OpenShift e como recuperar a s
 | [automacao/](automacao/) | Playbooks e roles Ansible de avaliação e aplicação |
 | [mission-control/](mission-control/) | Painel de avaliação: checklist dos controles e dos processos, plano de ação e relatório |
 | [dns-intelligence/](dns-intelligence/) | Componente **opcional**: sensor passivo de consultas DNS para OpenShift, Kubernetes e Linux, com a seção "DNS Intelligence" no Mission Control |
+| [proxy-de-emergencia/](proxy-de-emergencia/) | Medida de emergência: imagem do Apache httpd e script que colocam um proxy entre o Service e o JBoss no OpenShift, para negar caminhos como o `/jmx-console`, com reversão por comando |
 | [app-vulneravel-demo/](app-vulneravel-demo/) | Aplicação **deliberadamente vulnerável**, alvo de teste para demonstrar a contenção. Separada do catálogo, para laboratório isolado |
 | [scripts/](scripts/) | Validação do catálogo e geração do índice, da lista de CVEs críticas, dos arquivos do Mission Control e da lista de sufixos do sensor DNS |
 | [apresentacao/](apresentacao/) | Deck de apresentação do projeto |

@@ -1,0 +1,168 @@
+#!/bin/bash
+# Proxy de emergência do LateralShield: valida a configuração recebida por
+# variáveis de ambiente e inicia o Apache httpd como proxy reverso.
+#
+#   ls-proxy executar   valida e inicia o httpd (padrão)
+#   ls-proxy validar    valida e mostra a configuração resultante, sem iniciar
+#   ls-proxy versao     mostra a versão
+#
+# Variáveis (todas descritas em proxy-de-emergencia/README.md):
+#
+#   LS_PROXY_BACKEND           para onde repassar: http://<nome ou IPv4>[:porta]  (obrigatória)
+#   LS_PROXY_PORTA             porta em que o proxy escuta, de 1024 a 65535       (padrão 8080)
+#   LS_PROXY_MODO              "bloquear" ou "observar"                           (padrão bloquear)
+#   LS_PROXY_CAMINHOS          caminhos negados; substitui a lista padrão
+#   LS_PROXY_CAMINHOS_EXTRAS   caminhos negados além da lista
+#   LS_PROXY_TEMPO_LIMITE      segundos de espera pelo backend, de 1 a 3600       (padrão 300)
+#   LS_PROXY_LOG               "tudo" ou "regras"                                 (padrão tudo)
+#
+# Nenhum valor chega ao httpd sem passar por um formato validado ou por uma
+# lista fechada. Não há variável que aceite diretivas, opções ou comandos.
+#
+# O script precisa funcionar também no Bash 3.2, onde rodam os testes do modo
+# "validar": nada de vetores associativos, "mapfile" ou "${var,,}".
+set -eu
+
+LS_PROXY_VERSAO="0.1.0"
+
+CONFIGURACAO="/etc/ls-proxy/httpd.conf"
+
+# Consoles e invocadores do JBoss que não têm motivo para serem alcançados pelo
+# endereço da aplicação. Todos são de JBoss AS 4 a 6 e de JBoss EAP 4 e 5.
+CAMINHOS_PADRAO="/jmx-console /web-console /admin-console /invoker /jbossmq-httpil /jbossws"
+
+erro() {
+  echo "ls-proxy: erro: $*" >&2
+  exit 64
+}
+
+validar_backend() {
+  local padrao='^http://[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(:[0-9]{1,5})?$'
+  [ -n "$LS_PROXY_BACKEND" ] || erro "defina LS_PROXY_BACKEND com o endereço do backend, por exemplo http://minha-aplicacao:8080"
+  case "$LS_PROXY_BACKEND" in
+    https://*) erro "LS_PROXY_BACKEND: esta versão só conecta ao backend por HTTP" ;;
+  esac
+  [[ "$LS_PROXY_BACKEND" =~ $padrao ]] \
+    || erro "LS_PROXY_BACKEND inválida: use http://<nome ou IPv4>[:porta], sem caminho e sem barra no final"
+  case "$LS_PROXY_BACKEND" in
+    *..*) erro "LS_PROXY_BACKEND inválida: nome com dois pontos seguidos" ;;
+  esac
+  local porta="${LS_PROXY_BACKEND##*:}"
+  case "$porta" in
+    //*) ;;
+    *) { [ "$porta" -ge 1 ] && [ "$porta" -le 65535 ]; } || erro "LS_PROXY_BACKEND inválida: porta fora de 1 a 65535" ;;
+  esac
+}
+
+validar_numero() {
+  # validar_numero <nome> <valor> <mínimo> <máximo>
+  local padrao='^[0-9]{1,5}$'
+  [[ "$2" =~ $padrao ]] || erro "$1 inválida: use um número de $3 a $4"
+  { [ "$((10#$2))" -ge "$3" ] && [ "$((10#$2))" -le "$4" ]; } || erro "$1 inválida: use um número de $3 a $4"
+}
+
+# Transforma a lista de caminhos em uma única expressão regular.
+#
+# A expressão compara com o caminho já decodificado e normalizado pelo httpd,
+# e cobre também as formas com parâmetro de caminho (";..."), que servidores
+# baseados em Tomcat descartam antes de localizar a aplicação:
+#   /jmx-console;a=b/x   /;a/jmx-console   /.;a/jmx-console
+montar_expressao() {
+  local lista="$1" item resto segmento expressao alternativas="" total=0
+  local padrao_segmento='^[A-Za-z0-9._~-]+$'
+  local ruido='(?:/+\.?;[^/]*)*'
+  local parametro='(?:;[^/]*)?'
+
+  lista="${lista//,/ }"
+  # shellcheck disable=SC2086  # a separação em palavras é o que se quer aqui
+  set -- $lista
+  for item in "$@"; do
+    case "$item" in
+      /*) ;;
+      *) erro "caminho inválido \"$item\": precisa começar por /" ;;
+    esac
+    resto="${item#/}"
+    resto="${resto%/}"
+    [ -n "$resto" ] || erro "caminho inválido \"$item\": a raiz não pode ser negada"
+    expressao=""
+    while [ -n "$resto" ]; do
+      segmento="${resto%%/*}"
+      case "$resto" in
+        */*) resto="${resto#*/}" ;;
+        *) resto="" ;;
+      esac
+      [[ "$segmento" =~ $padrao_segmento ]] \
+        || erro "caminho inválido \"$item\": use apenas letras, números, ponto, hífen, sublinhado e til"
+      case "$segmento" in
+        . | ..) erro "caminho inválido \"$item\": \".\" e \"..\" não são aceitos" ;;
+      esac
+      expressao="${expressao}${ruido}/+${segmento//./\\.}${parametro}"
+    done
+    alternativas="${alternativas:+${alternativas}|}${expressao}"
+    total=$((total + 1))
+  done
+
+  TOTAL_CAMINHOS="$total"
+  if [ "$total" -eq 0 ]; then
+    # Lista vazia: uma expressão que nunca casa.
+    LS_PROXY_CAMINHOS_RE='(?!)'
+  else
+    LS_PROXY_CAMINHOS_RE="(?i)^(?:${alternativas})(?:/|\$)"
+  fi
+}
+
+preparar() {
+  LS_PROXY_BACKEND="${LS_PROXY_BACKEND:-}"
+  LS_PROXY_PORTA="${LS_PROXY_PORTA:-8080}"
+  LS_PROXY_MODO="${LS_PROXY_MODO:-bloquear}"
+  LS_PROXY_TEMPO_LIMITE="${LS_PROXY_TEMPO_LIMITE:-300}"
+  LS_PROXY_LOG="${LS_PROXY_LOG:-tudo}"
+  # Vazia, mas definida, é uma escolha: nenhum caminho da lista padrão.
+  if [ -z "${LS_PROXY_CAMINHOS+definida}" ]; then
+    LS_PROXY_CAMINHOS="$CAMINHOS_PADRAO"
+  fi
+  LS_PROXY_CAMINHOS_EXTRAS="${LS_PROXY_CAMINHOS_EXTRAS:-}"
+
+  validar_backend
+  validar_numero LS_PROXY_PORTA "$LS_PROXY_PORTA" 1024 65535
+  validar_numero LS_PROXY_TEMPO_LIMITE "$LS_PROXY_TEMPO_LIMITE" 1 3600
+  LS_PROXY_PORTA="$((10#$LS_PROXY_PORTA))"
+  LS_PROXY_TEMPO_LIMITE="$((10#$LS_PROXY_TEMPO_LIMITE))"
+  case "$LS_PROXY_MODO" in
+    bloquear | observar) ;;
+    *) erro "LS_PROXY_MODO inválida: use \"bloquear\" ou \"observar\"" ;;
+  esac
+  case "$LS_PROXY_LOG" in
+    tudo | regras) ;;
+    *) erro "LS_PROXY_LOG inválida: use \"tudo\" ou \"regras\"" ;;
+  esac
+  montar_expressao "$LS_PROXY_CAMINHOS $LS_PROXY_CAMINHOS_EXTRAS"
+
+  export LS_PROXY_BACKEND LS_PROXY_PORTA LS_PROXY_TEMPO_LIMITE LS_PROXY_CAMINHOS_RE
+}
+
+resumo() {
+  echo "ls-proxy $LS_PROXY_VERSAO: backend=$LS_PROXY_BACKEND porta=$LS_PROXY_PORTA modo=$LS_PROXY_MODO caminhos=$TOTAL_CAMINHOS tempo_limite=${LS_PROXY_TEMPO_LIMITE}s log=$LS_PROXY_LOG"
+}
+
+case "${1:-executar}" in
+  versao)
+    echo "$LS_PROXY_VERSAO"
+    ;;
+  validar)
+    preparar
+    resumo
+    echo "expressao=$LS_PROXY_CAMINHOS_RE"
+    ;;
+  executar)
+    preparar
+    resumo
+    set -- -f "$CONFIGURACAO" -D FOREGROUND
+    [ "$LS_PROXY_MODO" = "bloquear" ] && set -- "$@" -D LS_PROXY_BLOQUEAR
+    [ "$LS_PROXY_LOG" = "tudo" ] && set -- "$@" -D LS_PROXY_LOG_TUDO
+    exec httpd "$@"
+    ;;
+  *)
+    erro "comando desconhecido \"$1\": use executar, validar ou versao"
+    ;;
+esac

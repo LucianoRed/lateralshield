@@ -32,6 +32,7 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
 | `dns-intelligence/` | Componente opcional: sensor de consultas DNS, imagem, manifestos, instalação Linux e testes | Segue `dns-intelligence/README.md`. Veja a seção própria |
 | `dns-intelligence/sensor/sufixos-publicos.txt` | Regras da Public Suffix List usadas pelo sensor | **Gerado por `scripts/dns_sufixos.py`. Nunca edite à mão** |
 | `mission-control/web/dns.php`, `mission-control/web/dns.js` | API de ingestão e painel do DNS Intelligence | Escritos à mão; entram no manifesto pelo ConfigMap `mission-control-dns` |
+| `proxy-de-emergencia/` | Medida de emergência: imagem do Apache httpd, script de implantação e testes do proxy entre o Service e o JBoss | Segue `proxy-de-emergencia/README.md`. Veja a seção própria |
 | `apresentacao/` | Decks HTML: o do projeto, em `cliente/` a proposta de trabalho para clientes e, em `repasse/`, o repasse para TAMs e Consultores | Atualize os números quando o catálogo ou o roadmap mudarem |
 | `app-vulneravel-demo/` | Aplicação deliberadamente vulnerável, alvo de teste | Fora do catálogo. Veja a seção própria e `app-vulneravel-demo/README.md` |
 
@@ -156,6 +157,22 @@ A existência de syslog central é a primeira verificação em qualquer ambiente
 - as fixtures de `dns-intelligence/testes/fixtures/` são a saída real do tcpdump, gerada em contêiner entre endereços das faixas de documentação por `gerar_fixtures.sh`. Nunca versione uma captura de ambiente real;
 - não invente o comportamento do OpenShift: o que não foi testado em cluster fica listado em "Estado", no README do componente.
 
+## Proxy de emergência
+
+[proxy-de-emergencia/](proxy-de-emergencia/README.md) é a forma pronta, para o OpenShift, da recomendação "Proteger a aplicação vulnerável com um proxy reverso": uma imagem do Apache httpd da Red Hat e um script que a colocam entre um Service e o JBoss. Não é um controle do catálogo: não tem identificador, status nem validador. Ao mexer nele:
+
+- o script altera **uma coisa só** no que já existe: o seletor do Service, guardado antes em uma anotação. Não acrescente alteração em Route, Deployment ou pods da aplicação, nem nada que reinicie o JBoss;
+- o desvio só acontece depois de o proxy estar pronto e alcançar o backend, e toda falha deixa o tráfego no caminho em que estava. Uma mudança no `aplicar` vem com o teste do caminho de falha correspondente, em `testes/test_implantacao.py`;
+- `reverter` precisa continuar funcionando sem o script: mantenha no README os comandos da reversão à mão;
+- o script roda só com o `oc` (ou o `kubectl`) e precisa funcionar no Bash 3.2: sem `jq`, sem Python, sem vetores associativos;
+- todo valor que chega ao httpd ou ao manifesto vem de formato validado ou de lista fechada. Não acrescente variável que aceite diretivas, opções ou comandos. Regra livre entra só pelo ConfigMap `ls-proxy-regras`;
+- o proxy é transparente para a aplicação: não altere `Host`, cabeçalhos `X-Forwarded-*`, cookies, corpo nem conjunto de caracteres. Uma mudança no que é repassado vem com teste em `testes/test_imagem.py`;
+- a imagem parte da `ubi9/httpd-24` e usa a configuração própria (`imagem/httpd.conf`), que o usuário do contêiner não consegue alterar. O contêiner roda sem root, sem capabilities e com a raiz somente leitura: não acrescente privilégio;
+- o script só aponta, por padrão, para a imagem que o projeto publica, `quay.io/ricardi/proxy-de-emergencia`, construída por `.github/workflows/imagem-proxy-de-emergencia.yml`. A etiqueta é a `LS_PROXY_VERSAO` do script de entrada, igual à `VERSAO` do `ls-proxy.sh`, e um teste confere: ao mudar o que entra na imagem, suba as duas juntas;
+- a lista padrão de caminhos traz só o que não tem uso legítimo pelo endereço da aplicação. Um caminho novo entra com a referência de onde veio, e a tabela "O que o proxy faz" do README muda junto;
+- não descreva como explorar os caminhos negados;
+- não invente o comportamento do OpenShift nem do JBoss: o que não foi testado em cluster ou contra um JBoss de verdade fica listado em "Estado", no README do componente.
+
 ## App vulnerável de demonstração
 
 [app-vulneravel-demo/](app-vulneravel-demo/README.md) é uma aplicação **deliberadamente vulnerável**, usada só como alvo de teste para demonstrar o quanto a defesa contém um componente invadido. É a exceção à regra "sem material ofensivo": ela existe para ser atacada em laboratório, não para o catálogo. Ao mexer nela:
@@ -190,6 +207,7 @@ python3 scripts/mission_control.py --check
 python3 scripts/app_vulneravel.py --check   # confirma o manifesto do app vulnerável de demonstração
 python3 scripts/dns_sufixos.py --check      # valida o formato da lista de sufixos do sensor DNS, sem usar a rede
 python3 -m unittest discover -s dns-intelligence/testes   # testes do sensor DNS e da API (a API exige php com SQLite)
+python3 -m unittest discover -s proxy-de-emergencia/testes   # testes do proxy de emergência (os da imagem exigem docker ou podman)
 yamllint .
 ( cd automacao && ansible-playbook --syntax-check playbooks/*.yml && ansible-lint )
 ```

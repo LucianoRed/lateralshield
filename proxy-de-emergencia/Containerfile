@@ -1,0 +1,46 @@
+# Proxy de emergência do LateralShield: o Apache httpd da Red Hat (UBI 9) como
+# proxy reverso entre o Service e o JBoss, para negar caminhos que não devem
+# ser alcançados. Veja proxy-de-emergencia/README.md.
+#
+#   podman build -t lateralshield-proxy proxy-de-emergencia/
+#
+#   podman run --rm -p 8080:8080 \
+#     -e LS_PROXY_BACKEND=http://<nome ou IP do JBoss>:8080 lateralshield-proxy
+#
+# Da imagem base ficam o httpd e os módulos. A configuração é a deste
+# diretório (imagem/httpd.conf), e não a da imagem base: o script de entrada
+# da base não é usado.
+FROM registry.access.redhat.com/ubi9/httpd-24:latest
+
+USER 0
+COPY imagem/ls-proxy /usr/local/bin/ls-proxy
+COPY imagem/httpd.conf /etc/ls-proxy/httpd.conf
+
+# O script e a configuração pertencem ao root e não podem ser alterados pelo
+# usuário que executa o proxy: nem pelo 1001 da imagem, nem pelo usuário
+# aleatório do OpenShift, que entra pelo grupo 0. O único diretório gravável é
+# /run/ls-proxy (arquivo de PID e arquivos de execução do httpd).
+#
+# O proxy não precisa de nenhum binário com setuid, setgid ou capability de
+# arquivo. A imagem base traz alguns (su, mount, suexec e outros): o build
+# retira as marcas e falha se sobrar alguma.
+RUN chmod 0755 /usr/local/bin/ls-proxy \
+    && mkdir -p /etc/ls-proxy/regras /run/ls-proxy \
+    && chown -R 0:0 /etc/ls-proxy /usr/local/bin/ls-proxy \
+    && chmod -R u=rwX,go=rX /etc/ls-proxy \
+    && chown 1001:0 /run/ls-proxy && chmod 0770 /run/ls-proxy \
+    && find / -xdev -type f -perm /6000 -exec chmod a-s {} + \
+    && getcap -r / 2> /dev/null | cut -d' ' -f1 | xargs -r -n 1 setcap -r \
+    && test -z "$(find / -xdev -type f -perm /6000)" \
+    && test -z "$(getcap -r / 2> /dev/null)"
+
+USER 1001
+
+ENV LS_PROXY_PORTA=8080
+EXPOSE 8080
+
+# SIGWINCH é a parada graciosa do httpd: termina as requisições em andamento.
+STOPSIGNAL SIGWINCH
+
+ENTRYPOINT ["/usr/local/bin/ls-proxy"]
+CMD ["executar"]

@@ -50,7 +50,7 @@ O controle não corrige a falha nem protege caminhos que não passam pelo proxy 
 
 - **Levantamento com o cliente.** Lista das aplicações que não podem ser atualizadas no curto prazo e, para cada uma, as falhas conhecidas e os incidentes já ocorridos. Sem aplicação nessa situação, registre o controle como "não se aplica".
 - **Saber exatamente o que negar.** Caminho, método ou parâmetro que alcança a falha, tirado do boletim do fabricante, do relatório do teste de invasão ou da análise do incidente. Regra escrita sem essa informação bloqueia uso legítimo ou não bloqueia nada.
-- **Apache httpd 2.4 à frente do JBoss**, do RHEL (`httpd`) ou do Red Hat JBoss Core Services. Se o JBoss é acessado diretamente, é preciso antes publicar a aplicação pelo httpd, o que é um trabalho maior do que este controle.
+- **Apache httpd 2.4 à frente do JBoss**, do RHEL (`httpd`) ou do Red Hat JBoss Core Services. Se o JBoss é acessado diretamente, é preciso antes publicar a aplicação pelo httpd, o que é um trabalho maior do que este controle. Para um JBoss que roda no OpenShift, o [proxy de emergência](../../proxy-de-emergencia/README.md) do projeto coloca esse httpd entre o Service e os pods, como medida temporária.
 - Para inspecionar o conteúdo da requisição: o pacote `mod_security`, disponível no repositório AppStream do RHEL 8 e 9 e incluído no JBoss Core Services.
 - Logs do servidor do proxy chegando ao destino central ([LS-RHEL-002](../rhel/LS-RHEL-002-syslog-central.md)).
 - Acesso root ao servidor do proxy e, se o JBoss estiver em outro servidor, também a ele.
