@@ -25,6 +25,7 @@ Um controle **opcional** tem benefício alto e custo de implantação alto: não
 | [LS-OCP-011](openshift/LS-OCP-011-acesso-a-secrets-restrito-por-rbac.md) | Restringir o acesso a Secrets com RBAC | conter | alto | medio | medio | 2 | rascunho |
 | [LS-OCP-012](openshift/LS-OCP-012-adminnetworkpolicy.md) | Aplicar AdminNetworkPolicy para regras que o tenant não sobrescreve | conter | alto | medio | baixo | 2 | rascunho |
 | [LS-OCP-013](openshift/LS-OCP-013-sem-credenciais-embutidas.md) | Eliminar credenciais embutidas em manifestos, imagens e variáveis | conter | alto | baixo | medio | 2 | rascunho |
+| [LS-OCP-014](openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) | Reconstruir e reimplantar as imagens das aplicações quando a imagem base é corrigida | prevenir | alto | medio | medio | 2 | rascunho |
 
 ## Red Hat Enterprise Linux
 
@@ -42,6 +43,7 @@ Um controle **opcional** tem benefício alto e custo de implantação alto: não
 | [LS-RHEL-010](rhel/LS-RHEL-010-core-dumps-e-ptrace.md) | Desabilitar core dumps e restringir o ptrace | conter | medio | baixo | baixo | 2 | rascunho |
 | [LS-RHEL-011](rhel/LS-RHEL-011-parametros-de-rede-do-kernel.md) | Endurecer os parâmetros de rede do kernel | conter | medio | baixo | baixo | 2 | rascunho |
 | [LS-RHEL-012](rhel/LS-RHEL-012-integridade-de-arquivos-com-aide.md) | Verificar a integridade de arquivos com o AIDE | detectar | medio | baixo | baixo | 2 | rascunho |
+| [LS-RHEL-013](rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) | Manter pronta e ensaiada uma correção de emergência aplicada em rodízio por automação | prevenir | alto | medio | medio | 2 | rascunho |
 
 ## Red Hat JBoss EAP
 
@@ -54,6 +56,7 @@ Um controle **opcional** tem benefício alto e custo de implantação alto: não
 | [LS-JBOSS-005](jboss-eap/LS-JBOSS-005-jvm-sem-execucao-de-programas.md) | Impedir que a JVM do JBoss execute shell e outros programas do sistema | conter | alto | medio | medio | 2 | rascunho |
 | [LS-JBOSS-006](jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md) | Bloquear no Apache httpd as requisições que alcançam falhas de aplicações sem correção | conter | alto | medio | medio | 2 | rascunho |
 | [LS-JBOSS-007](jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md) | Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell | conter | alto | alto | medio | opcional | rascunho |
+| [LS-JBOSS-008](jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) | Atualizar o JBoss EAP por procedimento automatizado e ensaiado, uma instância por vez | prevenir | alto | medio | medio | 2 | rascunho |
 
 ## Red Hat Ansible Automation Platform
 

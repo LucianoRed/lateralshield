@@ -989,7 +989,9 @@
       'LS-AAP-001': ['automacao', 'gerenciados'], 'LS-AAP-002': ['automacao', 'aap'], 'LS-AAP-004': ['aap', 'credenciais'], 'LS-AAP-009': ['aap', 'ambientes'],
       'LS-AAP-012': ['automacao', 'aap'], 'LS-AAP-013': ['automacao', 'aap'], 'LS-AAP-014': ['aap', 'credenciais'], 'LS-AAP-015': ['aap', 'credenciais'], 'LS-AAP-016': ['automacao', 'aap']
     },
-    sensores: { 'LS-JBOSS-003': 'jboss', 'LS-OCP-003': 'pod', 'LS-OCP-006': 'plano', 'LS-RHEL-002': 'rhel', 'LS-RHEL-003': 'rhel', 'LS-AAP-007': 'aap' }
+    // Também aqui ficam os controles que agem no próprio ponto de entrada, como a correção rápida (LS-OCP-014, LS-JBOSS-008 e LS-RHEL-013).
+    sensores: { 'LS-JBOSS-003': 'jboss', 'LS-OCP-003': 'pod', 'LS-OCP-006': 'plano', 'LS-RHEL-002': 'rhel', 'LS-RHEL-003': 'rhel', 'LS-AAP-007': 'aap',
+      'LS-OCP-014': 'pod', 'LS-JBOSS-008': 'jboss', 'LS-RHEL-013': 'rhel' }
   };
   const ESTADOS = ['mitigado', 'parcial', 'aberto', 'desconhecido', 'fora'];
   const ROT_ESTADO = {

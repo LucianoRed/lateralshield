@@ -1,0 +1,30 @@
+---
+# LS-RHEL-013 - Correcao de emergencia em rodizio
+
+# "observar" so lista o que seria aplicado, sem alterar nada.
+# "aplicar" aplica a correcao, reinicia se for preciso e confere o resultado.
+# "desfazer" desfaz a transacao do dnf registrada pela ultima aplicacao (reversao).
+ls_rhel_correcao_modo: observar
+
+# "advisories" aplica so os advisories listados abaixo (o caminho de uma CVE critica).
+# "seguranca" aplica todas as atualizacoes marcadas como de seguranca.
+ls_rhel_correcao_escopo: advisories
+
+# Advisories da Red Hat a aplicar, no formato RHSA-AAAA:NNNN (tambem RHBA e RHEA).
+# A pagina da CVE no portal da Red Hat lista o advisory de cada produto.
+ls_rhel_correcao_advisories: []
+#  - RHSA-2026:1234
+
+# "se_necessario" reinicia quando o "dnf needs-restarting -r" indica; "nunca" so avisa.
+ls_rhel_correcao_reiniciar: se_necessario
+
+# Segundos de espera pela volta do servidor depois do reinicio.
+ls_rhel_correcao_tempo_reinicio: 900
+
+# Servicos do systemd que precisam estar em execucao depois da correcao.
+# Um servico parado falha o host, e o rodizio para antes do proximo lote.
+ls_rhel_correcao_servicos: []
+#  - httpd.service
+
+# Onde a role guarda o numero da transacao aplicada, usado pela reversao.
+ls_rhel_correcao_registro: /var/lib/lateralshield/rhel-correcao.json

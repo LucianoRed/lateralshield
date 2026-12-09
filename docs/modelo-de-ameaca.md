@@ -76,6 +76,12 @@ Ficam fora do escopo: ataques físicos, comprometimento da cadeia de suprimentos
 - Uma mesma credencial usada em todos os ambientes, e times com permissão de administrar credenciais que só precisariam usar.
 - Collections e execution environments sem assinatura nem aprovação no private automation hub.
 
+### Em qualquer ponto de entrada: o tempo até a correção
+
+- Uma falha crítica corrigida pela Red Hat leva dias ou semanas para chegar à produção. Nesse intervalo, cada imagem, JBoss EAP ou servidor RHEL ainda sem a correção é um ponto de entrada conhecido, com a descrição da falha publicada.
+- Os vizinhos com a mesma falha são o passo seguinte: o invasor que entrou por um servidor usa a mesma falha para alcançar os outros que ainda não foram corrigidos.
+- A demora raramente é técnica. Ela vem de imagens que ninguém reconstrói, de atualizações feitas à mão, servidor por servidor, e de janelas de mudança que só existem uma vez por mês.
+
 ## Como o catálogo responde
 
 | Caminho | Controles |
@@ -105,6 +111,9 @@ Ficam fora do escopo: ataques físicos, comprometimento da cadeia de suprimentos
 | Extração das credenciais do AAP pelo sistema operacional, pelo banco ou pelo instalador | [LS-AAP-004](../catalogo/aap/LS-AAP-004-acesso-ao-so-dos-nos.md), [LS-AAP-005](../catalogo/aap/LS-AAP-005-protecao-da-secret-key.md), [LS-AAP-006](../catalogo/aap/LS-AAP-006-senhas-do-instalador-em-vault.md), [LS-AAP-010](../catalogo/aap/LS-AAP-010-segmentacao-de-rede-dos-nos.md), [LS-AAP-015](../catalogo/aap/LS-AAP-015-tls-verify-full-no-postgresql.md) |
 | Uma credencial do AAP abre todos os ambientes | [LS-AAP-009](../catalogo/aap/LS-AAP-009-credenciais-por-finalidade-e-ambiente.md), [LS-AAP-011](../catalogo/aap/LS-AAP-011-credenciais-com-propriedade-central.md) |
 | Conteúdo de automação adulterado no hub ou na EE | [LS-AAP-016](../catalogo/aap/LS-AAP-016-assinatura-e-aprovacao-no-hub.md) |
+| Imagem da aplicação continua com a falha já corrigida na imagem base da Red Hat | [LS-OCP-014](../catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) |
+| JBoss EAP continua com a falha já corrigida pela Red Hat | [LS-JBOSS-008](../catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) |
+| Servidor RHEL continua com a falha já corrigida pela Red Hat | [LS-RHEL-013](../catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) |
 | Uso indevido do AAP passa despercebido | [LS-AAP-007](../catalogo/aap/LS-AAP-007-logs-e-activity-stream-em-agregador.md) |
 
 Os caminhos ainda sem controle publicado estão no [roadmap](roadmap.md).

@@ -1,0 +1,177 @@
+---
+- name: Validar parametros
+  ansible.builtin.assert:
+    that:
+      - ls_rhel_correcao_modo in ['observar', 'aplicar', 'desfazer']
+      - ls_rhel_correcao_escopo in ['advisories', 'seguranca']
+      - ls_rhel_correcao_reiniciar in ['se_necessario', 'nunca']
+      - ls_rhel_correcao_advisories is sequence and ls_rhel_correcao_advisories is not string
+      - ls_rhel_correcao_advisories | reject('match', '^RH[SBE]A-[0-9]{4}:[0-9]+$') | list | length == 0
+      - ls_rhel_correcao_servicos is sequence and ls_rhel_correcao_servicos is not string
+      - ls_rhel_correcao_tempo_reinicio | int > 0
+      - ansible_facts['distribution_major_version'] | int in [8, 9]
+    fail_msg: >-
+      Parametros invalidos ou versao fora do RHEL 8 e 9. Advisories no formato
+      RHSA-AAAA:NNNN; modos observar, aplicar ou desfazer; escopos advisories
+      ou seguranca.
+
+- name: Recusar escopo por advisories sem advisories
+  ansible.builtin.assert:
+    that: ls_rhel_correcao_advisories | length > 0
+    fail_msg: >-
+      O escopo "advisories" precisa da lista ls_rhel_correcao_advisories. Para
+      aplicar todas as atualizacoes de seguranca, use o escopo "seguranca".
+  when: ls_rhel_correcao_escopo == 'advisories' and ls_rhel_correcao_modo != 'desfazer'
+
+- name: Montar o filtro do dnf
+  ansible.builtin.set_fact:
+    ls_rhel_correcao_filtro: >-
+      {{ ['--security'] if ls_rhel_correcao_escopo == 'seguranca'
+         else ls_rhel_correcao_advisories | map('regex_replace', '^', '--advisory=') | list }}
+
+- name: Listar as correcoes pendentes
+  ansible.builtin.command:
+    argv: "{{ ['dnf', '-q', 'updateinfo', 'list'] + ls_rhel_correcao_filtro }}"
+  environment:
+    LC_ALL: C
+  register: ls_rhel_correcao_pendentes
+  changed_when: false
+  when: ls_rhel_correcao_modo != 'desfazer'
+
+- name: Mostrar as correcoes pendentes
+  ansible.builtin.debug:
+    msg: >-
+      {{ ls_rhel_correcao_pendentes.stdout_lines | length }} pacote(s) pendente(s):
+      {{ ls_rhel_correcao_pendentes.stdout_lines }}
+  when: ls_rhel_correcao_modo != 'desfazer'
+
+- name: Aplicar a correcao
+  when:
+    - ls_rhel_correcao_modo == 'aplicar'
+    - ls_rhel_correcao_pendentes.stdout_lines | length > 0
+  block:
+    - name: Ler a ultima transacao do dnf antes da correcao
+      ansible.builtin.command:
+        argv: [dnf, history, info, last]
+      environment:
+        LC_ALL: C
+      register: ls_rhel_correcao_antes
+      changed_when: false
+      failed_when: false
+
+    - name: Aplicar as atualizacoes
+      ansible.builtin.command:
+        argv: "{{ ['dnf', '-y', 'upgrade'] + ls_rhel_correcao_filtro }}"
+      environment:
+        LC_ALL: C
+      register: ls_rhel_correcao_aplicacao
+      changed_when: "'Nothing to do.' not in ls_rhel_correcao_aplicacao.stdout"
+
+    - name: Ler a transacao aplicada
+      ansible.builtin.command:
+        argv: [dnf, history, info, last]
+      environment:
+        LC_ALL: C
+      register: ls_rhel_correcao_depois
+      changed_when: false
+
+    - name: Guardar o numero da transacao para a reversao
+      when: ls_rhel_correcao_depois.stdout != ls_rhel_correcao_antes.stdout
+      block:
+        - name: Criar o diretorio do registro
+          ansible.builtin.file:
+            path: "{{ ls_rhel_correcao_registro | dirname }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: Gravar o registro
+          ansible.builtin.copy:
+            dest: "{{ ls_rhel_correcao_registro }}"
+            owner: root
+            group: root
+            mode: "0600"
+            content: >-
+              {{ {'transacao': ls_rhel_correcao_depois.stdout | regex_search('Transaction ID\s*:\s*([0-9]+)', '\1') | first,
+                  'escopo': ls_rhel_correcao_escopo,
+                  'advisories': ls_rhel_correcao_advisories,
+                  'data': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ')} | to_nice_json }}
+
+- name: Desfazer a ultima correcao
+  when: ls_rhel_correcao_modo == 'desfazer'
+  block:
+    - name: Ler o registro da ultima correcao
+      ansible.builtin.slurp:
+        src: "{{ ls_rhel_correcao_registro }}"
+      register: ls_rhel_correcao_lido
+
+    - name: Desfazer a transacao registrada
+      ansible.builtin.command:
+        argv: [dnf, -y, history, undo, "{{ (ls_rhel_correcao_lido.content | b64decode | from_json).transacao | int }}"]
+      environment:
+        LC_ALL: C
+      register: ls_rhel_correcao_desfeito
+      changed_when: "'Nothing to do.' not in ls_rhel_correcao_desfeito.stdout"
+
+    - name: Remover o registro
+      ansible.builtin.file:
+        path: "{{ ls_rhel_correcao_registro }}"
+        state: absent
+
+- name: Reiniciar e conferir
+  when: >-
+    (ls_rhel_correcao_modo == 'aplicar' and ls_rhel_correcao_aplicacao is changed)
+    or (ls_rhel_correcao_modo == 'desfazer' and ls_rhel_correcao_desfeito is changed)
+  block:
+    - name: Verificar se o servidor precisa reiniciar
+      ansible.builtin.command:
+        argv: [dnf, -q, needs-restarting, -r]
+      environment:
+        LC_ALL: C
+      register: ls_rhel_correcao_precisa
+      changed_when: false
+      failed_when: ls_rhel_correcao_precisa.rc not in [0, 1]
+
+    - name: Reiniciar o servidor
+      ansible.builtin.reboot:
+        reboot_timeout: "{{ ls_rhel_correcao_tempo_reinicio | int }}"
+        msg: Reinicio para concluir a correcao de seguranca (LS-RHEL-013)
+      when:
+        - ls_rhel_correcao_precisa.rc == 1
+        - ls_rhel_correcao_reiniciar == 'se_necessario'
+
+    - name: Avisar que o reinicio ficou pendente
+      ansible.builtin.debug:
+        msg: >-
+          O servidor precisa reiniciar para a correcao valer, e o reinicio esta
+          desligado (ls_rhel_correcao_reiniciar=nunca).
+      when:
+        - ls_rhel_correcao_precisa.rc == 1
+        - ls_rhel_correcao_reiniciar == 'nunca'
+
+    - name: Listar os servicos
+      ansible.builtin.service_facts:
+      when: ls_rhel_correcao_servicos | length > 0
+
+    - name: Conferir que os servicos voltaram
+      ansible.builtin.assert:
+        that: ansible_facts.services[item].state | default('ausente') == 'running'
+        fail_msg: "O servico {{ item }} nao esta em execucao depois da correcao."
+      loop: "{{ ls_rhel_correcao_servicos }}"
+
+- name: Conferir que a correcao nao ficou pendente
+  when: ls_rhel_correcao_modo == 'aplicar' and ls_rhel_correcao_aplicacao is changed
+  block:
+    - name: Listar de novo as correcoes pendentes
+      ansible.builtin.command:
+        argv: "{{ ['dnf', '-q', 'updateinfo', 'list'] + ls_rhel_correcao_filtro }}"
+      environment:
+        LC_ALL: C
+      register: ls_rhel_correcao_restante
+      changed_when: false
+
+    - name: Recusar correcao incompleta
+      ansible.builtin.assert:
+        that: ls_rhel_correcao_restante.stdout_lines | length == 0
+        fail_msg: "Correcoes ainda pendentes: {{ ls_rhel_correcao_restante.stdout_lines }}"

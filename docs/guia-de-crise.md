@@ -25,10 +25,10 @@ Três avisos:
 | [Abertura da sala de crise](#abertura-da-sala-de-crise) | Quem decide, quem faz o quê e por onde a equipe fala? | 1 a 6 |
 | [Levantamento do incidente](#levantamento-do-incidente) | O que aconteceu, por onde entrou e até onde chegou? | 7 a 16 |
 | [Coleta de evidências](#coleta-de-evidências) | O que precisa ser guardado antes que alguém reinicie ou limpe? | 17 a 22 |
-| [Bloqueios e contenção](#bloqueios-e-contenção) | O que o invasor ainda alcança, e onde isso é cortado? | 23 a 29 |
-| [Erradicação e credenciais](#erradicação-e-credenciais) | Por onde ele entrou e o que deixou para voltar? | 30 a 33 |
-| [Voltar os serviços com segurança](#voltar-os-serviços-com-segurança) | O que precisa ser verdade para o serviço voltar? | 34 a 38 |
-| [Encerramento](#encerramento) | O que fica permanente, o que é removido e o que se aprende? | 39 a 42 |
+| [Bloqueios e contenção](#bloqueios-e-contenção) | O que o invasor ainda alcança, e onde isso é cortado? | 23 a 30 |
+| [Erradicação e credenciais](#erradicação-e-credenciais) | Por onde ele entrou e o que deixou para voltar? | 31 a 34 |
+| [Voltar os serviços com segurança](#voltar-os-serviços-com-segurança) | O que precisa ser verdade para o serviço voltar? | 35 a 39 |
+| [Encerramento](#encerramento) | O que fica permanente, o que é removido e o que se aprende? | 40 a 43 |
 
 ## Abertura da sala de crise
 
@@ -75,37 +75,38 @@ Três avisos:
 | 24 | As interfaces administrativas expostas à internet foram fechadas? | O que estava exposto e o que foi restrito: SSH, consoles de gerenciamento, API e console do OpenShift, interface do Ansible Automation Platform | [Fechar interfaces administrativas](recomendacoes-para-incidentes.md#fechar-interfaces-administrativas-expostas-à-internet) tira do invasor o caminho mais direto de volta |
 | 25 | A saída dos servidores para a internet foi restrita, e as tentativas estão sendo registradas? | Segmentos afetados, destinos liberados e onde ficam os registros de bloqueio | [Restringir a saída](recomendacoes-para-incidentes.md#restringir-a-saída-dos-servidores-para-a-internet) dificulta comando remoto e saída de dados, e as tentativas registradas mostram outros servidores com o mesmo comportamento |
 | 26 | A entrada no perímetro foi reduzida ao necessário? | Regra aplicada, exceções criadas e data de revisão | [Aceitar entrada apenas do Brasil](recomendacoes-para-incidentes.md#aceitar-entrada-apenas-do-brasil-no-perímetro) reduz o volume e ganha tempo. Não contém quem já entrou |
-| 27 | As contas e as sessões suspeitas foram bloqueadas? | Contas bloqueadas, sessões e tokens encerrados, e a que horas | Uma sessão aberta continua valendo depois do bloqueio da conta ou da troca da senha |
-| 28 | Cada bloqueio foi registrado com dono, prazo e forma de desfazer? | Uma entrada na linha do tempo por bloqueio | Medida de emergência sem prazo vira configuração permanente que ninguém sabe explicar |
-| 29 | A contenção foi conferida? | O teste que mostra que o ativo isolado não alcança mais os vizinhos, e o horário da última atividade suspeita observada | Bloqueio aplicado no lugar errado dá a sensação de contenção com o caminho ainda aberto |
+| 27 | O payload do ataque foi analisado, e as requisições que o carregam estão bloqueadas no Apache httpd à frente da aplicação? | A requisição de ataque copiada dos logs, o que a distingue do uso legítimo (caminho, método, parâmetro, cabeçalho ou trecho do corpo), a regra criada no proxy e o teste que mostra a negação | Enquanto a falha não é corrigida, a mesma requisição continua funcionando, para o invasor e para quem mais a conhecer. Ver [Proteger a aplicação vulnerável com um proxy reverso](recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso) e [LS-JBOSS-006](../catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md) |
+| 28 | As contas e as sessões suspeitas foram bloqueadas? | Contas bloqueadas, sessões e tokens encerrados, e a que horas | Uma sessão aberta continua valendo depois do bloqueio da conta ou da troca da senha |
+| 29 | Cada bloqueio foi registrado com dono, prazo e forma de desfazer? | Uma entrada na linha do tempo por bloqueio | Medida de emergência sem prazo vira configuração permanente que ninguém sabe explicar |
+| 30 | A contenção foi conferida? | O teste que mostra que o ativo isolado não alcança mais os vizinhos, e o horário da última atividade suspeita observada | Bloqueio aplicado no lugar errado dá a sensação de contenção com o caminho ainda aberto |
 
 ## Erradicação e credenciais
 
 | # | Verificação | O que registrar | Por que importa |
 |---|---|---|---|
-| 30 | O ponto de entrada foi fechado? | Falha corrigida, serviço retirado ou caminho contido, e como isso foi conferido | Sem isso, o invasor volta pelo mesmo caminho. Se a correção não sai a tempo, [um proxy reverso à frente da aplicação](recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso) nega as requisições que alcançam a falha |
-| 31 | As credenciais ao alcance foram trocadas, depois da contenção e começando pelas de maior alcance? | Lista das credenciais, ordem da troca e sessões encerradas | [Trocar credenciais na ordem certa](recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa): trocar a senha enquanto o invasor ainda lê o arquivo só entrega a senha nova |
-| 32 | Foi procurado o que o invasor deixou para voltar? | Contas e chaves SSH novas, tarefas agendadas, regras de `sudo`, permissões e service accounts criadas no cluster, workloads desconhecidos e alterações em projetos e credenciais do Ansible Automation Platform | Um acesso esquecido desfaz todo o trabalho de contenção |
-| 33 | Os componentes comprometidos serão reconstruídos a partir de fonte confiável? | De onde vem a reconstrução: imagem, automação ou mídia de instalação, e quem conferiu a origem | Não há como provar que um sistema invadido com privilégio de administrador foi limpo por completo |
+| 31 | O ponto de entrada foi fechado? | Falha corrigida, serviço retirado ou caminho contido, e como isso foi conferido | Sem isso, o invasor volta pelo mesmo caminho. Se a correção não sai a tempo, [um proxy reverso à frente da aplicação](recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso) nega as requisições que alcançam a falha |
+| 32 | As credenciais ao alcance foram trocadas, depois da contenção e começando pelas de maior alcance? | Lista das credenciais, ordem da troca e sessões encerradas | [Trocar credenciais na ordem certa](recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa): trocar a senha enquanto o invasor ainda lê o arquivo só entrega a senha nova |
+| 33 | Foi procurado o que o invasor deixou para voltar? | Contas e chaves SSH novas, tarefas agendadas, regras de `sudo`, permissões e service accounts criadas no cluster, workloads desconhecidos e alterações em projetos e credenciais do Ansible Automation Platform | Um acesso esquecido desfaz todo o trabalho de contenção |
+| 34 | Os componentes comprometidos serão reconstruídos a partir de fonte confiável? | De onde vem a reconstrução: imagem, automação ou mídia de instalação, e quem conferiu a origem | Não há como provar que um sistema invadido com privilégio de administrador foi limpo por completo |
 
 ## Voltar os serviços com segurança
 
 | # | Verificação | O que registrar | Por que importa |
 |---|---|---|---|
-| 34 | O critério para voltar está definido e foi aprovado pelo responsável pelo incidente? | O que precisa ser verdade para o serviço voltar, e quem aprovou | Sob pressão, o serviço volta antes de o caminho estar fechado |
-| 35 | O backup usado é anterior ao comprometimento e foi conferido? | Data do backup, data do evento mais antigo encontrado e como a cópia foi conferida | Restaurar um backup já comprometido devolve o acesso ao invasor |
-| 36 | O caminho usado pelo invasor está fechado nos componentes que voltam? | Correção ou controle aplicado, e a avaliação que confirma | Um componente reconstruído igual ao anterior tem a mesma falha. Procure o controle correspondente no [catálogo](../catalogo/INDICE.md) |
-| 37 | O retorno é gradual e com monitoramento reforçado? | Ordem de retorno, quem acompanha os logs e os alertas, e por quanto tempo | Os primeiros dias depois do retorno mostram se sobrou algum acesso |
-| 38 | As partes interessadas foram comunicadas? | Usuários, áreas de negócio e, quando exigido, autoridades e titulares de dados, com data | As obrigações de comunicação podem ter prazo: confirme com a área jurídica |
+| 35 | O critério para voltar está definido e foi aprovado pelo responsável pelo incidente? | O que precisa ser verdade para o serviço voltar, e quem aprovou | Sob pressão, o serviço volta antes de o caminho estar fechado |
+| 36 | O backup usado é anterior ao comprometimento e foi conferido? | Data do backup, data do evento mais antigo encontrado e como a cópia foi conferida | Restaurar um backup já comprometido devolve o acesso ao invasor |
+| 37 | O caminho usado pelo invasor está fechado nos componentes que voltam? | Correção ou controle aplicado, e a avaliação que confirma | Um componente reconstruído igual ao anterior tem a mesma falha. Procure o controle correspondente no [catálogo](../catalogo/INDICE.md) |
+| 38 | O retorno é gradual e com monitoramento reforçado? | Ordem de retorno, quem acompanha os logs e os alertas, e por quanto tempo | Os primeiros dias depois do retorno mostram se sobrou algum acesso |
+| 39 | As partes interessadas foram comunicadas? | Usuários, áreas de negócio e, quando exigido, autoridades e titulares de dados, com data | As obrigações de comunicação podem ter prazo: confirme com a área jurídica |
 
 ## Encerramento
 
 | # | Verificação | O que registrar | Por que importa |
 |---|---|---|---|
-| 39 | Cada medida de emergência foi tornada permanente ou removida? | A decisão, a data e o responsável, medida por medida | Ver [Encerrar o incidente](recomendacoes-para-incidentes.md#encerrar-o-incidente): a medida que fica passa a ser tratada como controle |
-| 40 | O destino das evidências foi definido? | Prazo de retenção, responsável pela guarda e data de descarte | Cópias de disco e de log esquecidas guardam credenciais e dados sensíveis sem dono |
-| 41 | O relatório do incidente foi escrito? | Linha do tempo, causa, impacto e ações, cada uma com responsável e prazo | É o que transforma o caminho percorrido pelo invasor em controle permanente |
-| 42 | As avaliações do catálogo foram rodadas nos componentes envolvidos? | Controles avaliados e lacunas levadas ao plano de ação | O caminho que o invasor percorreu indica quais controles de contenção e de detecção faltavam |
+| 40 | Cada medida de emergência foi tornada permanente ou removida? | A decisão, a data e o responsável, medida por medida | Ver [Encerrar o incidente](recomendacoes-para-incidentes.md#encerrar-o-incidente): a medida que fica passa a ser tratada como controle |
+| 41 | O destino das evidências foi definido? | Prazo de retenção, responsável pela guarda e data de descarte | Cópias de disco e de log esquecidas guardam credenciais e dados sensíveis sem dono |
+| 42 | O relatório do incidente foi escrito? | Linha do tempo, causa, impacto e ações, cada uma com responsável e prazo | É o que transforma o caminho percorrido pelo invasor em controle permanente |
+| 43 | As avaliações do catálogo foram rodadas nos componentes envolvidos? | Controles avaliados e lacunas levadas ao plano de ação | O caminho que o invasor percorreu indica quais controles de contenção e de detecção faltavam |
 
 ## Referências
 

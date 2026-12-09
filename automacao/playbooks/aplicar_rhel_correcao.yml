@@ -1,0 +1,21 @@
+---
+# LS-RHEL-013 - Correcao de emergencia em rodizio.
+#
+# 1. Observar: lista, em cada servidor, o que seria aplicado. Nao altera nada.
+#      ansible-playbook playbooks/aplicar_rhel_correcao.yml \
+#        -e '{"ls_rhel_correcao_advisories": ["RHSA-2026:1234"]}'
+# 2. Aplicar, em lotes: um servidor, depois 10% e depois 25% por vez.
+#      ... -e ls_rhel_correcao_modo=aplicar
+# 3. Reversao: desfaz a transacao do dnf registrada pela ultima aplicacao.
+#      ... -e ls_rhel_correcao_modo=desfazer
+#
+# Uma falha em qualquer servidor para o rodizio antes do lote seguinte
+# (max_fail_percentage: 0). Os lotes mudam com -e, por exemplo
+# '{"ls_rhel_correcao_lotes": [1, "50%"]}', e o grupo com ls_rhel_correcao_alvo.
+- name: Aplicar LS-RHEL-013 (correcao de emergencia em rodizio)
+  hosts: "{{ ls_rhel_correcao_alvo | default('rhel') }}"
+  become: true
+  serial: "{{ ls_rhel_correcao_lotes | default([1, '10%', '25%']) }}"
+  max_fail_percentage: 0
+  roles:
+    - role: rhel_correcao

@@ -247,6 +247,23 @@ window.LS_DADOS = {
    "avaliacao": "Os comandos mostram apenas **onde** há suspeita, sem exibir os valores.\n\n**1. Variáveis de ambiente com valor literal e nome de credencial:**\n\n```bash\noc get deployments,statefulsets,daemonsets,cronjobs -A -o json | jq -r '\n  .items[]\n  | select(.metadata.namespace | test(\"^(openshift.*|kube-.*|default)$\") | not)\n  | . as $w\n  | [.. | objects | select(has(\"containers\")) | .containers[], (.initContainers // [])[]]\n  | .[] | .name as $c | .env[]?\n  | select(.value != null and .value != \"\"\n           and (.name | test(\"PASS|PWD|SECRET|TOKEN|CREDENTIAL|API_?KEY|PRIVATE\"; \"i\")))\n  | \"\\($w.kind)\\t\\($w.metadata.namespace)/\\($w.metadata.name)\\t\\($c)\\t\\(.name)\"' | sort -u\n```\n\n**2. ConfigMaps com chaves ou conteúdo que parecem credenciais:**\n\n```bash\noc get configmaps -A -o json | jq -r '\n  .items[]\n  | select(.metadata.namespace | test(\"^(openshift.*|kube-.*|default)$\") | not)\n  | . as $cm | (.data // {}) | to_entries[]\n  | select((.key + \"\\n\" + .value)\n           | test(\"passw(or)?d\\\\s*[=:]|secret\\\\s*[=:]|token\\\\s*[=:]|BEGIN [A-Z ]*PRIVATE KEY\"; \"i\"))\n  | \"\\($cm.metadata.namespace)/\\($cm.metadata.name)\\t\\(.key)\"' | sort -u\n```\n\n**3. Imagens.** Para as imagens construídas internamente, liste os nomes das variáveis definidas e os comandos de construção:\n\n```bash\npodman image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' <imagem> | cut -d= -f1\npodman history --no-trunc --format '{{.CreatedBy}}' <imagem> | grep -iE 'pass|secret|token|key' | cut -c1-120\n```\n\n**4. Repositórios.** Procure nos manifestos versionados, inclusive no histórico, objetos `kind: Secret` com dados e os mesmos padrões de nome dos passos 1 e 2.\n\nComo interpretar: cada linha é um candidato, e não uma confirmação — há falsos positivos (por exemplo, uma variável que guarda o caminho de um arquivo de senha). Toda credencial confirmada em claro deve ser considerada **exposta**: não há como saber quem já a leu."
   },
   {
+   "id": "LS-OCP-014",
+   "titulo": "Reconstruir e reimplantar as imagens das aplicações quando a imagem base é corrigida",
+   "tecnologia": "openshift",
+   "pilar": "prevenir",
+   "nota_beneficio": "alto",
+   "impacto": "medio",
+   "esforco": "medio",
+   "custo": "medio",
+   "prioridade": 2,
+   "versoes": "OpenShift 4.x com builds por BuildConfig (documentação conferida nas versões 4.16, 4.18 e 4.20)",
+   "status": "rascunho",
+   "arquivo": "catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md",
+   "problema": "A imagem de uma aplicação congela a imagem base do dia em que foi construída: o sistema operacional, o OpenSSL, a glibc e o Java que vieram da UBI ou da imagem do JBoss EAP naquele dia. Quando a Red Hat corrige uma falha nessa base, a imagem nova sai no catálogo, mas os pods em produção continuam rodando a antiga. Em geral, a imagem só é reconstruída na próxima mudança de código, e algumas aplicações passam meses sem mudança.",
+   "beneficio": "A correção da imagem base passa a chegar à produção sozinha, em horas: o OpenShift confere a imagem base a cada 15 minutos, reconstrói a imagem da aplicação quando ela muda e reimplanta os pods em rodízio. O tempo até a correção deixa de depender de alguém perceber a falha, abrir uma demanda e esperar a próxima mudança da aplicação.",
+   "avaliacao": "Os comandos abaixo só leem.\n\n**1. Qual imagem base cada build usa, e se tem gatilho de mudança de imagem:**\n\n```bash\noc get bc -A -o jsonpath='{range .items[*]}{.metadata.namespace}{\"\\t\"}{.metadata.name}{\"\\t\"}{.spec.strategy.type}{\"\\t\"}{.spec.strategy.sourceStrategy.from.kind}{.spec.strategy.dockerStrategy.from.kind}:{.spec.strategy.sourceStrategy.from.name}{.spec.strategy.dockerStrategy.from.name}{\"\\t\"}{.spec.triggers[*].type}{\"\\n\"}{end}'\n```\n\n- `from` do tipo `ImageStreamTag` e `ImageChange` entre os gatilhos: a build é refeita quando a base muda.\n- `from` do tipo `DockerImage`, ou sem `ImageChange`: a build só é refeita à mão.\n- Estratégia `Source` ou `Docker` com origem binária (`.spec.source.type` igual a `Binary`): sem gatilho possível.\n\n**2. Se a imagem base é conferida periodicamente.** Para cada image stream de base encontrada no passo 1:\n\n```bash\noc -n <projeto> get imagestream <base> -o jsonpath=\"{range .spec.tags[*]}Tag: {.name}{'\\t'}Scheduled: {.importPolicy.scheduled}{'\\n'}{end}\"\n```\n\n`Scheduled: true` indica importação periódica. Vazio ou `false`: a image stream só muda quando alguém importa à mão, e o gatilho da build nunca dispara.\n\n**3. Se o Deployment é reimplantado quando a imagem da aplicação muda:**\n\n```bash\noc get deploy -A -o jsonpath='{range .items[*]}{.metadata.namespace}{\"\\t\"}{.metadata.name}{\"\\t\"}{.metadata.annotations.image\\.openshift\\.io/triggers}{\"\\n\"}{end}'\n```\n\nSem a anotação `image.openshift.io/triggers`, a imagem nova é construída, mas os pods continuam com a antiga até um `oc rollout`.\n\n**4. Quando foi a última vez que a cadeia rodou:**\n\n```bash\noc -n <projeto> get bc <aplicacao> -o jsonpath='{range .status.imageChangeTriggers[*]}{.from.name}{\"\\t\"}{.lastTriggerTime}{\"\\n\"}{end}'\noc -n <projeto> get imagestream <base> -o jsonpath='{range .status.tags[*]}{.tag}{\"\\t\"}{.items[0].created}{\"\\n\"}{end}'\n```\n\nO primeiro mostra quando a build foi disparada por mudança de imagem. O segundo, quando entrou a imagem base mais recente.\n\n**5. O último caso real.** Pergunte à equipe pela última correção crítica de uma imagem base Red Hat: quando a imagem corrigida saiu e quando os pods de produção passaram a rodá-la. É a medida que este controle muda.\n\nComo interpretar:\n\n- **Exposto:** a cadeia está interrompida em qualquer ponto. Pode ser a base sem importação periódica, a build sem `ImageChange` ou o Deployment sem gatilho. Nesses casos, a correção depende de uma ação manual.\n- **Parcial:** a cadeia existe em homologação, mas a produção depende de uma promoção manual sem prazo, ou só parte das aplicações tem a cadeia.\n- **Aplicado:** a cadeia completa existe para as aplicações em produção, e o último caso real levou horas."
+  },
+  {
    "id": "LS-RHEL-001",
    "titulo": "Aceitar SSH somente de origens administrativas",
    "tecnologia": "rhel",
@@ -451,6 +468,23 @@ window.LS_DADOS = {
    "avaliacao": "```bash\nrpm -q aide\nls -l /var/lib/aide/\ngrep -rs 'aide' /etc/crontab /etc/cron.d/ /etc/cron.daily/ /etc/cron.weekly/ /var/spool/cron/ 2>/dev/null\nsystemctl list-timers --all 2>/dev/null | grep -i aide\n```\n\n- Pacote ausente, ou instalado sem `/var/lib/aide/aide.db.gz`: **sem detecção** de adulteração.\n- Base existente, mas sem agendamento: a verificação nunca roda.\n- Base com data muito antiga em servidor que recebe atualizações: toda verificação acusa centenas de diferenças, e ninguém mais lê o resultado."
   },
   {
+   "id": "LS-RHEL-013",
+   "titulo": "Manter pronta e ensaiada uma correção de emergência aplicada em rodízio por automação",
+   "tecnologia": "rhel",
+   "pilar": "prevenir",
+   "nota_beneficio": "alto",
+   "impacto": "medio",
+   "esforco": "medio",
+   "custo": "medio",
+   "prioridade": 2,
+   "versoes": "RHEL 8 e 9, com Ansible Automation Platform 2.x ou ansible-core",
+   "status": "rascunho",
+   "arquivo": "catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md",
+   "problema": "Quando a Red Hat publica a correção de uma falha crítica, o pacote corrigido fica disponível no mesmo dia. Em muitos ambientes, ele só chega aos servidores dias ou semanas depois:",
+   "beneficio": "A correção de uma falha crítica passa a chegar a todos os servidores RHEL em horas, e não em dias:",
+   "avaliacao": "**1. Onde a correção está pendente.** Em cada servidor, só com leitura:\n\n```bash\ndnf updateinfo list --security\ndnf updateinfo list --advisory RHSA-AAAA:NNNN\ndnf history list | head -5\n```\n\nO primeiro lista as atualizações de segurança pendentes. O segundo mostra se um advisory específico se aplica ao servidor. O terceiro mostra quando o servidor recebeu atualizações pela última vez.\n\n**2. Se existe o caminho rápido.** Pergunte e confira:\n\n- Existe um playbook, ou job template no AAP, que aplica um advisory em todos os servidores, em lotes? Quando foi a última execução?\n- Ele foi usado em um ensaio, em homologação, com reinício?\n- O processo de mudanças aceita esse job em uma correção crítica, sem esperar a janela mensal?\n- Com Satellite: quanto tempo leva para uma errata nova chegar à Content View dos servidores de produção?\n\n**3. O último caso real.** Pegue a última CVE crítica que afetou o RHEL no ambiente, por exemplo uma da [lista da mitigação imediata](docs/cves-criticas.md). Compare a data do advisory com a data em que o último servidor recebeu a correção. O `dnf history` de cada servidor mostra essa data.\n\nComo interpretar:\n\n- **Exposto:** não existe automação para aplicar a correção, ou ela nunca foi executada, ou o último caso real levou mais de alguns dias.\n- **Parcial:** a automação existe, mas cobre só parte dos servidores, nunca foi ensaiada com reinício ou depende de uma janela de mudança.\n- **Aplicado:** a automação cobre todos os servidores, foi ensaiada, está autorizada para emergências e o último caso real levou horas."
+  },
+  {
    "id": "LS-JBOSS-001",
    "titulo": "Fechar as interfaces de gerenciamento do JBoss EAP para a rede",
    "tecnologia": "jboss-eap",
@@ -570,6 +604,23 @@ window.LS_DADOS = {
    "avaliacao": "No servidor do proxy, veja se o ModSecurity está carregado, em que modo e com quais limites e regras:\n\n```bash\nhttpd -M 2>/dev/null | grep -E 'proxy_module|security2_module'\nrpm -q mod_security mod_security_crs\ngrep -rsnE '^\\s*(SecRuleEngine|SecRequestBodyAccess|SecRequestBodyLimit|SecRequestBodyNoFilesLimit|SecRule .*ARGS)' /etc/httpd/conf.d /etc/httpd/modsecurity.d\n```\n\n- `security2_module` ausente: o proxy não inspeciona o conteúdo das requisições.\n- `SecRuleEngine DetectionOnly`: o ModSecurity registra, mas não bloqueia.\n- Nenhuma `SecRule` sobre `ARGS` ou `ARGS_POST`: não há filtro de conteúdo.\n\nVeja também quais caminhos recebem POST, para limitar a regra ao que precisa dela. O comando vale para os formatos `common` e `combined` do log de acesso:\n\n```bash\nawk '$6 == \"\\\"POST\" {print $7}' /var/log/httpd/access_log | cut -d'?' -f1 | sort | uniq -c | sort -rn | head -20\n```\n\nComo interpretar:\n\n- **Sem incidente e sem falha explorada:** a ausência do filtro não é exposição. Registre o controle como \"não se aplica\".\n- **Com incidente ou falha explorada, e sem filtro de conteúdo:** **exposto**.\n\nNo JBoss Core Services, o httpd fica em outro diretório: use o `httpd` e o diretório de configuração da instalação do produto.",
    "opcional": true,
    "justificativa": "Opcional. Só com incidente em andamento ou recente, ou com exploração ativa de uma falha para a qual ainda não há regra específica. Fora desses casos o benefício é baixo e o controle não se aplica"
+  },
+  {
+   "id": "LS-JBOSS-008",
+   "titulo": "Atualizar o JBoss EAP por procedimento automatizado e ensaiado, uma instância por vez",
+   "tecnologia": "jboss-eap",
+   "pilar": "prevenir",
+   "nota_beneficio": "alto",
+   "impacto": "medio",
+   "esforco": "medio",
+   "custo": "medio",
+   "prioridade": 2,
+   "versoes": "JBoss EAP 7.4 e 8.x em RHEL 8 e 9, instalados por ZIP, pelo instalador ou por RPM",
+   "status": "rascunho",
+   "arquivo": "catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md",
+   "problema": "O JBoss EAP é, quase sempre, a porta de entrada mais exposta do ambiente: atende a internet, roda código de terceiros e tem um histórico longo de falhas críticas. A Red Hat publica as correções em atualizações cumulativas, mas aplicá-las costuma ser um evento raro e manual:",
+   "beneficio": "A correção do JBoss EAP passa a chegar a todas as instâncias em horas:",
+   "avaliacao": "Os comandos abaixo só leem. `$JBOSS_HOME` é o diretório da instalação.\n\n**1. Como a instância foi instalada:**\n\n```bash\nrpm -qf \"$JBOSS_HOME/bin/standalone.sh\"\n```\n\nSe o arquivo pertence a um pacote, a instalação é por RPM. Se não pertence, foi pelo ZIP ou pelo instalador.\n\n**2. Em que nível de atualização ela está, e o que falta:**\n\n| Instalação | Comando | O que mostra |\n|---|---|---|\n| EAP 8 (ZIP ou instalador) | `jboss-eap-installation-manager.sh history --dir \"$JBOSS_HOME\"` | As atualizações já aplicadas |\n| EAP 8 (ZIP ou instalador) | `jboss-eap-installation-manager.sh update list --dir \"$JBOSS_HOME\"` | As atualizações disponíveis e ainda não aplicadas |\n| EAP 7.4 (ZIP ou instalador) | `\"$JBOSS_HOME/bin/jboss-cli.sh\" \"patch info\"` | A versão e a atualização cumulativa aplicada |\n| RPM | `dnf updateinfo list --security` | As atualizações de segurança pendentes, inclusive as do EAP |\n\nO `patch info` foi escrito na mesma forma do `patch apply` das notas da versão do EAP 7.4, sem conectar a um servidor. Confira em laboratório se ele funciona assim na sua instalação.\n\nCompare o resultado com a última atualização publicada para a versão, que aparece nas notas da versão no portal da Red Hat.\n\n**3. Se existe o caminho rápido.** Pergunte e confira:\n\n- Existe um procedimento escrito e automatizado que atualiza todas as instâncias, uma por vez? Quando foi usado pela última vez?\n- Ele inclui retirar a instância do balanceador e devolvê-la, e conferir a aplicação antes de seguir?\n- O processo de mudanças aceita aplicá-lo em uma correção crítica, sem esperar a janela?\n\n**4. O último caso real.** Compare a data de publicação da última atualização com correção de segurança crítica para o EAP em uso com a data em que a última instância de produção a recebeu.\n\nComo interpretar:\n\n- **Exposto:** as instâncias estão atrás da última atualização disponível e não há procedimento automatizado, ou o último caso real levou mais de alguns dias.\n- **Parcial:** o procedimento existe, mas é manual, cobre só parte das instâncias ou depende de janela.\n- **Aplicado:** todas as instâncias estão na última atualização, o procedimento é automatizado, foi ensaiado e o último caso real levou horas.\n- **Não se aplica:** EAP 5, ou EAP 6 e 7.4 sem contrato de suporte estendido. A instância precisa dos controles de contenção e de um plano de migração."
   },
   {
    "id": "LS-AAP-001",
@@ -967,7 +1018,7 @@ window.LS_DADOS = {
       "n": 10,
       "pergunta": "Há um processo para acompanhar e aplicar correções de segurança, com prazo?",
       "sim": "Alguém acompanha os avisos de segurança do fornecedor, há prazo definido por severidade e a data da última rodada de correções é conhecida",
-      "porque": "Vulnerabilidade sem correção é a primeira forma de entrada citada no [modelo de ameaça](docs/modelo-de-ameaca.md)",
+      "porque": "Vulnerabilidade sem correção é a primeira forma de entrada citada no [modelo de ameaça](docs/modelo-de-ameaca.md). O que permite corrigir em horas está em [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md), [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md)",
       "primeiro_passo": "Definir quem acompanha os avisos de segurança do fornecedor e um prazo para as correções de severidade crítica"
      },
      {
@@ -1109,7 +1160,7 @@ window.LS_DADOS = {
     "grupo": "Perímetro de rede",
     "titulo": "Proteger a aplicação vulnerável com um proxy reverso",
     "link": "docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso",
-    "corpo": "**Quando usar.** A falha explorada está em uma aplicação que não será corrigida no tempo do incidente: legado que ninguém mais atualiza, versão sem suporte, correção que depende de fornecedor ou que ainda está em teste. E tirar a aplicação do ar não é uma opção.\n\n**O que fazer.** Colocar um proxy reverso entre os clientes e a aplicação e negar nele as requisições que alcançam a falha, registrando o que for negado. É uma correção virtual: a aplicação continua vulnerável, mas a falha deixa de ser alcançável por aquele caminho.\n\n- **Aproveitar o que já existe.** Se já há um Apache httpd à frente da aplicação, como o balanceador do JBoss EAP, a regra entra nele, sem servidor novo. O Apache httpd do RHEL e o do Red Hat JBoss Core Services trazem o `mod_proxy`, o `mod_rewrite` e o ModSecurity (no RHEL, pacotes `mod_security` e `mod_security_crs`).\n- **Fazer do proxy o único caminho.** A aplicação passa a aceitar conexões apenas do proxy, pelo firewall do host ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md)) ou, no OpenShift, por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)). Sem isso, quem conhece o endereço da aplicação contorna o proxy.\n- **Começar pela regra mais simples.** Negar o caminho, o método ou o parâmetro vulnerável. Se a parte vulnerável não é usada (console esquecido, tela de administração, funcionalidade aposentada), negar por inteiro: uma regra de `mod_rewrite` ou de acesso por caminho resolve.\n- **Inspecionar o conteúdo só quando for preciso.** Se a falha está em uma funcionalidade em uso e depende do conteúdo da requisição (corpo, cabeçalhos, parâmetros), usar o ModSecurity com uma regra específica para a falha. O conjunto de regras genéricas (`mod_security_crs`) é complemento, não substituto. Enquanto não se sabe qual requisição alcança a falha, o [LS-JBOSS-007](catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md), opcional, traz um filtro genérico para POST com conteúdo parecido com comandos de shell.\n- **Observar antes de bloquear, se o tempo permitir.** O ModSecurity tem um modo que só registra (`SecRuleEngine DetectionOnly`), útil para medir os falsos positivos antes de negar.\n- **Mandar os logs para o destino central.** O log de acesso e o log de auditoria do proxy seguem para o syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)). As requisições negadas mostram quem continua tentando; a mesma busca nos logs antigos mostra desde quando a falha vem sendo explorada.\n- **No OpenShift,** o proxy é um `Deployment` posto entre o `Service` da aplicação e os pods dela. O [proxy de emergência](proxy-de-emergencia/README.md) do projeto faz isso com um comando, em um namespace ou em uma lista deles, e desfaz com outro: troca só o seletor do `Service`, sem reiniciar a aplicação. Está em rascunho: foi testado em um único cluster de laboratório.\n\n**Cuidados.**\n\n- **Não corrige a falha.** A aplicação continua vulnerável para quem a alcança por outro caminho: um vizinho já comprometido, a rede interna, uma segunda rota esquecida.\n- **Não remove quem já entrou.** Se a falha já foi explorada, o servidor é tratado como comprometido: [isolar](docs/recomendacoes-para-incidentes.md#isolar-o-componente-suspeito-sem-desligá-lo), [preservar evidências](docs/recomendacoes-para-incidentes.md#preservar-evidências-antes-de-limpar) e [trocar credenciais](docs/recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa) continuam necessários.\n- **Regra que reconhece o ataque pode ser contornada.** Variações de codificação e de formato escapam de padrões de texto. Negar o caminho inteiro é mais confiável do que tentar distinguir a requisição maliciosa da legítima.\n- **Falsos positivos.** Regras genéricas bloqueiam uso legítimo, sobretudo em aplicações antigas. Tenha um canal para o usuário reclamar e registre cada exceção criada.\n- **TLS e endereço de origem mudam.** Para inspecionar, o proxy precisa terminar o TLS, e o certificado e a chave passam a existir nele. A aplicação passa a ver o endereço do proxy, não o do cliente: logs e regras por endereço na aplicação precisam considerar isso.\n- **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.\n- **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.\n\n**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra, e siga o controle permanente equivalente, o [LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).",
+    "corpo": "**Quando usar.** A falha explorada está em uma aplicação que não será corrigida no tempo do incidente: legado que ninguém mais atualiza, versão sem suporte, correção que depende de fornecedor ou que ainda está em teste. E tirar a aplicação do ar não é uma opção.\n\n**O que fazer.** Colocar um proxy reverso entre os clientes e a aplicação e negar nele as requisições que alcançam a falha, registrando o que for negado. É uma correção virtual: a aplicação continua vulnerável, mas a falha deixa de ser alcançável por aquele caminho.\n\n- **Aproveitar o que já existe.** Se já há um Apache httpd à frente da aplicação, como o balanceador do JBoss EAP, a regra entra nele, sem servidor novo. O Apache httpd do RHEL e o do Red Hat JBoss Core Services trazem o `mod_proxy`, o `mod_rewrite` e o ModSecurity (no RHEL, pacotes `mod_security` e `mod_security_crs`).\n- **Fazer do proxy o único caminho.** A aplicação passa a aceitar conexões apenas do proxy, pelo firewall do host ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md)) ou, no OpenShift, por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)). Sem isso, quem conhece o endereço da aplicação contorna o proxy.\n- **Analisar o payload do ataque antes de escrever a regra.** Copie dos logs as requisições do ataque: o log de acesso do proxy ou do roteador do OpenShift ([LS-OCP-003](catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md)), os logs do JBoss ([LS-JBOSS-004](catalogo/jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md)) e, quando a falha está no corpo da requisição, o log de auditoria do ModSecurity, que guarda o corpo. Compare com requisições legítimas ao mesmo caminho e procure o que só o ataque tem: o caminho, o método, o nome de um parâmetro, um cabeçalho, o tipo de conteúdo ou um trecho do corpo. A regra fica melhor quando nega essa característica estável, e não o texto exato do payload, que o invasor troca com facilidade. Procure a mesma característica nos logs antigos: ela mostra desde quando a falha vem sendo explorada e de quais origens. Para conferir a regra, envie uma requisição inofensiva com a mesma característica, e nunca o payload. No OpenShift, com o [proxy de emergência](proxy-de-emergencia/README.md), a regra entra pelo ConfigMap de regras adicionais.\n- **Começar pela regra mais simples.** Negar o caminho, o método ou o parâmetro vulnerável. Se a parte vulnerável não é usada (console esquecido, tela de administração, funcionalidade aposentada), negar por inteiro: uma regra de `mod_rewrite` ou de acesso por caminho resolve.\n- **Inspecionar o conteúdo só quando for preciso.** Se a falha está em uma funcionalidade em uso e depende do conteúdo da requisição (corpo, cabeçalhos, parâmetros), usar o ModSecurity com uma regra específica para a falha. O conjunto de regras genéricas (`mod_security_crs`) é complemento, não substituto. Enquanto não se sabe qual requisição alcança a falha, o [LS-JBOSS-007](catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md), opcional, traz um filtro genérico para POST com conteúdo parecido com comandos de shell.\n- **Observar antes de bloquear, se o tempo permitir.** O ModSecurity tem um modo que só registra (`SecRuleEngine DetectionOnly`), útil para medir os falsos positivos antes de negar.\n- **Mandar os logs para o destino central.** O log de acesso e o log de auditoria do proxy seguem para o syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)). As requisições negadas mostram quem continua tentando; a mesma busca nos logs antigos mostra desde quando a falha vem sendo explorada.\n- **No OpenShift,** o proxy é um `Deployment` posto entre o `Service` da aplicação e os pods dela. O [proxy de emergência](proxy-de-emergencia/README.md) do projeto faz isso com um comando, em um namespace ou em uma lista deles, e desfaz com outro: troca só o seletor do `Service`, sem reiniciar a aplicação. Está em rascunho: foi testado em um único cluster de laboratório.\n\n**Cuidados.**\n\n- **Não corrige a falha.** A aplicação continua vulnerável para quem a alcança por outro caminho: um vizinho já comprometido, a rede interna, uma segunda rota esquecida.\n- **Não remove quem já entrou.** Se a falha já foi explorada, o servidor é tratado como comprometido: [isolar](docs/recomendacoes-para-incidentes.md#isolar-o-componente-suspeito-sem-desligá-lo), [preservar evidências](docs/recomendacoes-para-incidentes.md#preservar-evidências-antes-de-limpar) e [trocar credenciais](docs/recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa) continuam necessários.\n- **Regra que reconhece o ataque pode ser contornada.** Variações de codificação e de formato escapam de padrões de texto. Negar o caminho inteiro é mais confiável do que tentar distinguir a requisição maliciosa da legítima.\n- **Falsos positivos.** Regras genéricas bloqueiam uso legítimo, sobretudo em aplicações antigas. Tenha um canal para o usuário reclamar e registre cada exceção criada.\n- **TLS e endereço de origem mudam.** Para inspecionar, o proxy precisa terminar o TLS, e o certificado e a chave passam a existir nele. A aplicação passa a ver o endereço do proxy, não o do cliente: logs e regras por endereço na aplicação precisam considerar isso.\n- **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.\n- **O payload é evidência, e pode ser código malicioso.** Não abra em navegador, não execute e não cole em ferramentas on-line. Guarde junto com as demais evidências, com acesso restrito: ele pode conter credenciais e dados pessoais enviados pelo invasor ou pelos usuários.\n- **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.\n\n**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra, e siga o controle permanente equivalente, o [LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).",
     "curto": "Proxy reverso à frente da aplicação vulnerável",
     "efeito": "A falha conhecida deixa de ser alcançável enquanto a correção não vem",
     "tipo": "Contém"
@@ -1393,20 +1444,27 @@ window.LS_DADOS = {
      {
       "id": "CRISE-27",
       "n": 27,
+      "verificacao": "O payload do ataque foi analisado, e as requisições que o carregam estão bloqueadas no Apache httpd à frente da aplicação?",
+      "registrar": "A requisição de ataque copiada dos logs, o que a distingue do uso legítimo (caminho, método, parâmetro, cabeçalho ou trecho do corpo), a regra criada no proxy e o teste que mostra a negação",
+      "porque": "Enquanto a falha não é corrigida, a mesma requisição continua funcionando, para o invasor e para quem mais a conhecer. Ver [Proteger a aplicação vulnerável com um proxy reverso](docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso) e [LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md)"
+     },
+     {
+      "id": "CRISE-28",
+      "n": 28,
       "verificacao": "As contas e as sessões suspeitas foram bloqueadas?",
       "registrar": "Contas bloqueadas, sessões e tokens encerrados, e a que horas",
       "porque": "Uma sessão aberta continua valendo depois do bloqueio da conta ou da troca da senha"
      },
      {
-      "id": "CRISE-28",
-      "n": 28,
+      "id": "CRISE-29",
+      "n": 29,
       "verificacao": "Cada bloqueio foi registrado com dono, prazo e forma de desfazer?",
       "registrar": "Uma entrada na linha do tempo por bloqueio",
       "porque": "Medida de emergência sem prazo vira configuração permanente que ninguém sabe explicar"
      },
      {
-      "id": "CRISE-29",
-      "n": 29,
+      "id": "CRISE-30",
+      "n": 30,
       "verificacao": "A contenção foi conferida?",
       "registrar": "O teste que mostra que o ativo isolado não alcança mais os vizinhos, e o horário da última atividade suspeita observada",
       "porque": "Bloqueio aplicado no lugar errado dá a sensação de contenção com o caminho ainda aberto"
@@ -1418,29 +1476,29 @@ window.LS_DADOS = {
     "central": "Por onde ele entrou e o que deixou para voltar?",
     "itens": [
      {
-      "id": "CRISE-30",
-      "n": 30,
+      "id": "CRISE-31",
+      "n": 31,
       "verificacao": "O ponto de entrada foi fechado?",
       "registrar": "Falha corrigida, serviço retirado ou caminho contido, e como isso foi conferido",
       "porque": "Sem isso, o invasor volta pelo mesmo caminho. Se a correção não sai a tempo, [um proxy reverso à frente da aplicação](docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso) nega as requisições que alcançam a falha"
      },
      {
-      "id": "CRISE-31",
-      "n": 31,
+      "id": "CRISE-32",
+      "n": 32,
       "verificacao": "As credenciais ao alcance foram trocadas, depois da contenção e começando pelas de maior alcance?",
       "registrar": "Lista das credenciais, ordem da troca e sessões encerradas",
       "porque": "[Trocar credenciais na ordem certa](docs/recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa): trocar a senha enquanto o invasor ainda lê o arquivo só entrega a senha nova"
      },
      {
-      "id": "CRISE-32",
-      "n": 32,
+      "id": "CRISE-33",
+      "n": 33,
       "verificacao": "Foi procurado o que o invasor deixou para voltar?",
       "registrar": "Contas e chaves SSH novas, tarefas agendadas, regras de `sudo`, permissões e service accounts criadas no cluster, workloads desconhecidos e alterações em projetos e credenciais do Ansible Automation Platform",
       "porque": "Um acesso esquecido desfaz todo o trabalho de contenção"
      },
      {
-      "id": "CRISE-33",
-      "n": 33,
+      "id": "CRISE-34",
+      "n": 34,
       "verificacao": "Os componentes comprometidos serão reconstruídos a partir de fonte confiável?",
       "registrar": "De onde vem a reconstrução: imagem, automação ou mídia de instalação, e quem conferiu a origem",
       "porque": "Não há como provar que um sistema invadido com privilégio de administrador foi limpo por completo"
@@ -1452,36 +1510,36 @@ window.LS_DADOS = {
     "central": "O que precisa ser verdade para o serviço voltar?",
     "itens": [
      {
-      "id": "CRISE-34",
-      "n": 34,
+      "id": "CRISE-35",
+      "n": 35,
       "verificacao": "O critério para voltar está definido e foi aprovado pelo responsável pelo incidente?",
       "registrar": "O que precisa ser verdade para o serviço voltar, e quem aprovou",
       "porque": "Sob pressão, o serviço volta antes de o caminho estar fechado"
      },
      {
-      "id": "CRISE-35",
-      "n": 35,
+      "id": "CRISE-36",
+      "n": 36,
       "verificacao": "O backup usado é anterior ao comprometimento e foi conferido?",
       "registrar": "Data do backup, data do evento mais antigo encontrado e como a cópia foi conferida",
       "porque": "Restaurar um backup já comprometido devolve o acesso ao invasor"
      },
      {
-      "id": "CRISE-36",
-      "n": 36,
+      "id": "CRISE-37",
+      "n": 37,
       "verificacao": "O caminho usado pelo invasor está fechado nos componentes que voltam?",
       "registrar": "Correção ou controle aplicado, e a avaliação que confirma",
       "porque": "Um componente reconstruído igual ao anterior tem a mesma falha. Procure o controle correspondente no [catálogo](catalogo/INDICE.md)"
      },
      {
-      "id": "CRISE-37",
-      "n": 37,
+      "id": "CRISE-38",
+      "n": 38,
       "verificacao": "O retorno é gradual e com monitoramento reforçado?",
       "registrar": "Ordem de retorno, quem acompanha os logs e os alertas, e por quanto tempo",
       "porque": "Os primeiros dias depois do retorno mostram se sobrou algum acesso"
      },
      {
-      "id": "CRISE-38",
-      "n": 38,
+      "id": "CRISE-39",
+      "n": 39,
       "verificacao": "As partes interessadas foram comunicadas?",
       "registrar": "Usuários, áreas de negócio e, quando exigido, autoridades e titulares de dados, com data",
       "porque": "As obrigações de comunicação podem ter prazo: confirme com a área jurídica"
@@ -1493,29 +1551,29 @@ window.LS_DADOS = {
     "central": "O que fica permanente, o que é removido e o que se aprende?",
     "itens": [
      {
-      "id": "CRISE-39",
-      "n": 39,
+      "id": "CRISE-40",
+      "n": 40,
       "verificacao": "Cada medida de emergência foi tornada permanente ou removida?",
       "registrar": "A decisão, a data e o responsável, medida por medida",
       "porque": "Ver [Encerrar o incidente](docs/recomendacoes-para-incidentes.md#encerrar-o-incidente): a medida que fica passa a ser tratada como controle"
      },
      {
-      "id": "CRISE-40",
-      "n": 40,
+      "id": "CRISE-41",
+      "n": 41,
       "verificacao": "O destino das evidências foi definido?",
       "registrar": "Prazo de retenção, responsável pela guarda e data de descarte",
       "porque": "Cópias de disco e de log esquecidas guardam credenciais e dados sensíveis sem dono"
      },
      {
-      "id": "CRISE-41",
-      "n": 41,
+      "id": "CRISE-42",
+      "n": 42,
       "verificacao": "O relatório do incidente foi escrito?",
       "registrar": "Linha do tempo, causa, impacto e ações, cada uma com responsável e prazo",
       "porque": "É o que transforma o caminho percorrido pelo invasor em controle permanente"
      },
      {
-      "id": "CRISE-42",
-      "n": 42,
+      "id": "CRISE-43",
+      "n": 43,
       "verificacao": "As avaliações do catálogo foram rodadas nos componentes envolvidos?",
       "registrar": "Controles avaliados e lacunas levadas ao plano de ação",
       "porque": "O caminho que o invasor percorreu indica quais controles de contenção e de detecção faltavam"
@@ -1530,7 +1588,7 @@ window.LS_DADOS = {
   "gerada": "2026-12-08",
   "janela_dias": 60,
   "nota_minima": 9.5,
-  "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
+  "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nQuanto esse prazo pode ser curto depende do que existe antes da CVE aparecer. Três controles do catálogo tratam disso, para que a correção chegue à produção em horas, e não em dias: [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) reconstrói as imagens das aplicações quando a imagem base é corrigida, [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) atualiza o JBoss EAP em rodízio e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) mantém pronta e ensaiada a correção de emergência dos servidores RHEL.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
   "sem_correcao": "- **Leia a página da CVE no portal da Red Hat.** Quando existe uma medida de contorno, ela está descrita ali. Não aplique contornos de outras fontes sem conferir com essa página.\n- **Reduza o alcance com o que o catálogo já oferece.** Uma falha em uma aplicação web pode ser filtrada no proxy ([LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md)). Um servidor que não pode ser corrigido pode ter a entrada e a saída limitadas ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md), [LS-JBOSS-002](catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md)), e um pod pode ser isolado por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)).\n- **Garanta que a tentativa seja vista.** Os logs do componente afetado precisam chegar ao destino central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)).\n- **Dê prazo à mitigação.** Medida de contorno sem data de revisão vira configuração permanente na frente de um sistema que continua vulnerável.\n\nSe a falha já está sendo explorada no ambiente, o assunto deixa de ser mitigação: siga o [guia de crise](docs/guia-de-crise.md) e as [recomendações gerais para incidentes](docs/recomendacoes-para-incidentes.md).",
   "verificar": {
    "rhel": {
@@ -2445,6 +2503,24 @@ window.LS_DADOS = {
     "caminho": "Conteúdo de automação adulterado no hub ou na EE",
     "controles": [
      "LS-AAP-016"
+    ]
+   },
+   {
+    "caminho": "Imagem da aplicação continua com a falha já corrigida na imagem base da Red Hat",
+    "controles": [
+     "LS-OCP-014"
+    ]
+   },
+   {
+    "caminho": "JBoss EAP continua com a falha já corrigida pela Red Hat",
+    "controles": [
+     "LS-JBOSS-008"
+    ]
+   },
+   {
+    "caminho": "Servidor RHEL continua com a falha já corrigida pela Red Hat",
+    "controles": [
+     "LS-RHEL-013"
     ]
    },
    {
