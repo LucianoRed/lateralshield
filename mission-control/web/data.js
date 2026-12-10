@@ -1585,7 +1585,7 @@ window.LS_DADOS = {
  "mitigacao": {
   "arquivo": "docs/cves-criticas.md",
   "pagina": "docs/mitigacao-imediata.md",
-  "gerada": "2026-12-08",
+  "gerada": "2026-12-10",
   "janela_dias": 60,
   "nota_minima": 9.5,
   "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nQuanto esse prazo pode ser curto depende do que existe antes da CVE aparecer. Três controles do catálogo tratam disso, para que a correção chegue à produção em horas, e não em dias: [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) reconstrói as imagens das aplicações quando a imagem base é corrigida, [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) atualiza o JBoss EAP em rodízio e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) mantém pronta e ensaiada a correção de emergência dos servidores RHEL.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
@@ -1610,6 +1610,43 @@ window.LS_DADOS = {
   },
   "cves": [
    {
+    "id": "CVE-2026-141373",
+    "nota": 9.9,
+    "publicada": "2026-12-08",
+    "descricao": "operator-framework-olm, k8s.io/client-go: operator-framework-olm: catalog-operator service account token disclosure via crafted owner references",
+    "tecnologias": [
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "openshift",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "OpenShift 4.12",
+       "OpenShift 4.14",
+       "OpenShift 4.16",
+       "OpenShift 4.18",
+       "OpenShift 4.19",
+       "OpenShift 4.20",
+       "OpenShift 4.21",
+       "OpenShift 4.22",
+       "OpenShift 5.0"
+      ],
+      "advisories": [
+       "RHSA-2026:110674",
+       "RHSA-2026:110672",
+       "RHSA-2026:110673",
+       "RHSA-2026:110671",
+       "RHSA-2026:108662",
+       "RHSA-2026:108661",
+       "RHSA-2026:108660",
+       "RHSA-2026:108659",
+       "RHSA-2026:108005"
+      ]
+     }
+    ]
+   },
+   {
     "id": "CVE-2026-133354",
     "nota": 9.9,
     "publicada": "2026-12-08",
@@ -1622,10 +1659,65 @@ window.LS_DADOS = {
       "tecnologia": "openshift",
       "situacao": "Afetado, sem correção publicada",
       "produtos": [
+       "OpenShift 4"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "openshift",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "OpenShift 5.0"
+      ],
+      "advisories": [
+       "RHSA-2026:108005"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-126533",
+    "nota": 9.9,
+    "publicada": "2026-12-08",
+    "descricao": "kubernetes: k8s.io/client-go: kubernetes: kube-controller-manager service account token disclosure via crafted owner references",
+    "tecnologias": [
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "openshift",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
        "OpenShift 4",
        "OpenShift 5"
       ],
       "advisories": []
+     },
+     {
+      "tecnologia": "openshift",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "OpenShift 4.12",
+       "OpenShift 4.14",
+       "OpenShift 4.16",
+       "OpenShift 4.18",
+       "OpenShift 4.19",
+       "OpenShift 4.20",
+       "OpenShift 4.21",
+       "OpenShift 4.22",
+       "OpenShift 5.0"
+      ],
+      "advisories": [
+       "RHSA-2026:110674",
+       "RHSA-2026:110672",
+       "RHSA-2026:110673",
+       "RHSA-2026:110671",
+       "RHSA-2026:108662",
+       "RHSA-2026:108661",
+       "RHSA-2026:108660",
+       "RHSA-2026:108659",
+       "RHSA-2026:108005"
+      ]
      }
     ]
    },
