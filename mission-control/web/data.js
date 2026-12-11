@@ -1585,7 +1585,7 @@ window.LS_DADOS = {
  "mitigacao": {
   "arquivo": "docs/cves-criticas.md",
   "pagina": "docs/mitigacao-imediata.md",
-  "gerada": "2026-12-10",
+  "gerada": "2026-12-11",
   "janela_dias": 60,
   "nota_minima": 9.5,
   "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nQuanto esse prazo pode ser curto depende do que existe antes da CVE aparecer. Três controles do catálogo tratam disso, para que a correção chegue à produção em horas, e não em dias: [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) reconstrói as imagens das aplicações quando a imagem base é corrigida, [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) atualiza o JBoss EAP em rodízio e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) mantém pronta e ensaiada a correção de emergência dos servidores RHEL.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
@@ -1609,6 +1609,271 @@ window.LS_DADOS = {
    }
   },
   "cves": [
+   {
+    "id": "CVE-2026-147933",
+    "nota": 9.6,
+    "publicada": "2026-12-09",
+    "descricao": "chromium-browser: angle: Buffer overflow in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-147913",
+    "nota": 9.6,
+    "publicada": "2026-12-09",
+    "descricao": "chromium-browser: angle: Use after free in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-133569",
+    "nota": 9.8,
+    "publicada": "2026-12-09",
+    "descricao": "Unbound: Possible arbitrary code execution when jostling a DNS-over-QUIC stream",
+    "tecnologias": [
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "openshift",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "OpenShift 4",
+       "OpenShift 5"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-133557",
+    "nota": 9.8,
+    "publicada": "2026-12-09",
+    "descricao": "unbound: Possible arbitrary code execution via the DNS-over-QUIC acknowledgment",
+    "tecnologias": [
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "openshift",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "OpenShift 4",
+       "OpenShift 5"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-141887",
+    "nota": 9.6,
+    "publicada": "2026-12-08",
+    "descricao": "chromium-browser: angle: Improper state validation in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-141885",
+    "nota": 9.6,
+    "publicada": "2026-12-08",
+    "descricao": "chromium-browser: angle: Buffer overflow in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-141877",
+    "nota": 9.6,
+    "publicada": "2026-12-08",
+    "descricao": "chromium-browser: skia: Integer overflow in Skia",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-141847",
+    "nota": 9.6,
+    "publicada": "2026-12-08",
+    "descricao": "chromium-browser: skia: Use after free in Skia",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-141729",
+    "nota": 9.6,
+    "publicada": "2026-12-08",
+    "descricao": "chromium-browser: angle: Buffer overflow in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-141692",
+    "nota": 9.6,
+    "publicada": "2026-12-08",
+    "descricao": "chromium-browser: angle: Out of bounds write in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-141691",
+    "nota": 9.6,
+    "publicada": "2026-12-08",
+    "descricao": "chromium-browser: angle: Use after free in ANGLE",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6",
+       "RHEL 7"
+      ],
+      "advisories": []
+     }
+    ]
+   },
    {
     "id": "CVE-2026-141373",
     "nota": 9.9,
@@ -1643,6 +1908,45 @@ window.LS_DADOS = {
        "RHSA-2026:108659",
        "RHSA-2026:108005"
       ]
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-137827",
+    "nota": 9.8,
+    "publicada": "2026-12-08",
+    "descricao": "mod_http2: mod_http2: race condition in host name lookups can lead to heap corruption and possible RCE",
+    "tecnologias": [
+     "rhel",
+     "jboss-eap"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 10"
+      ],
+      "advisories": [
+       "RHSA-2026:112930"
+      ]
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "jboss-eap",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "JBoss Core Services"
+      ],
+      "advisories": []
      }
     ]
    },
@@ -1722,38 +2026,6 @@ window.LS_DADOS = {
     ]
    },
    {
-    "id": "CVE-2026-143150",
-    "nota": 9.8,
-    "publicada": "2026-12-03",
-    "descricao": "kernel: kernel: Denial of service via use-after-free in TCP Fast Open accept processing",
-    "tecnologias": [
-     "rhel",
-     "openshift"
-    ],
-    "grupos": [
-     {
-      "tecnologia": "rhel",
-      "situacao": "Afetado, sem correção publicada",
-      "produtos": [
-       "RHEL 10",
-       "RHEL 6",
-       "RHEL 8",
-       "RHEL 9"
-      ],
-      "advisories": []
-     },
-     {
-      "tecnologia": "openshift",
-      "situacao": "Afetado, sem correção publicada",
-      "produtos": [
-       "OpenShift 4",
-       "OpenShift 5"
-      ],
-      "advisories": []
-     }
-    ]
-   },
-   {
     "id": "CVE-2026-140094",
     "nota": 9.9,
     "publicada": "2026-11-30",
@@ -1793,6 +2065,19 @@ window.LS_DADOS = {
        "RHEL 9"
       ],
       "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 8.4 Advanced Mission Critical Update Support",
+       "RHEL 8.4 Extended Update Support Long-Life Add-On",
+       "RHEL 9.4 Update Services for SAP Solutions"
+      ],
+      "advisories": [
+       "RHSA-2026:112703",
+       "RHSA-2026:111509"
+      ]
      },
      {
       "tecnologia": "openshift",
@@ -2048,8 +2333,7 @@ window.LS_DADOS = {
     "publicada": "2026-11-17",
     "descricao": "OpenJDK: OpenJDK: remote code execution via memory corruption on x86-64 systems with AVX-512 VBMI",
     "tecnologias": [
-     "rhel",
-     "jboss-eap"
+     "rhel"
     ],
     "grupos": [
      {
@@ -2080,15 +2364,6 @@ window.LS_DADOS = {
        "RHSA-2026:100564",
        "RHSA-2026:100571"
       ]
-     },
-     {
-      "tecnologia": "jboss-eap",
-      "situacao": "Afetado, sem correção publicada",
-      "produtos": [
-       "JBoss EAP 7",
-       "JBoss EAP 8"
-      ],
-      "advisories": []
      }
     ]
    },
@@ -2289,6 +2564,7 @@ window.LS_DADOS = {
        "RHSA-2026:94303",
        "RHSA-2026:100524",
        "RHSA-2026:93412",
+       "RHSA-2026:97873",
        "RHSA-2026:100521",
        "RHSA-2026:94477",
        "RHSA-2026:94558",
