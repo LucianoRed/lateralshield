@@ -3,11 +3,14 @@
 
 A partir do catálogo, dos documentos e da lista de CVEs críticas, gera:
 
-    mission-control/web/data.js                     dados exibidos pela página
+    mission-control/web/data.js                     dados exibidos pela página (catálogo,
+                                                    processos e ameaças)
+    mission-control/web/data-crise.js               dados da sala de crise (incidentes,
+                                                    guia de crise e mitigação imediata)
     mission-control/openshift/mission-control.yaml  manifesto pronto para "oc apply"
 
 Uso:
-    python3 scripts/mission_control.py           gera os dois arquivos
+    python3 scripts/mission_control.py           gera os três arquivos
     python3 scripts/mission_control.py --check   falha se algum estiver desatualizado
 """
 import json
@@ -23,6 +26,10 @@ RAIZ = Path(__file__).resolve().parent.parent
 MC = RAIZ / "mission-control"
 WEB = MC / "web"
 DADOS = WEB / "data.js"
+DADOS_CRISE = WEB / "data-crise.js"
+# Chaves de LS_DADOS que vão para data-crise.js. A divisão existe só para caber
+# nos ConfigMaps: a página e a API juntam os dois arquivos em um objeto só.
+CHAVES_CRISE = ("incidentes", "crise", "mitigacao")
 BASE = MC / "openshift" / "base.yaml"
 MANIFESTO = MC / "openshift" / "mission-control.yaml"
 
@@ -36,6 +43,7 @@ NOMES_CURTOS = {"openshift": "OpenShift", "rhel": "RHEL", "jboss-eap": "JBoss EA
 CONFIGMAPS = {
     "mission-control-web": ["index.html", "index.php", "relatorio.php", ".htaccess"],
     "mission-control-dados": ["data.js"],
+    "mission-control-dados-crise": ["data-crise.js"],
     # DNS Intelligence, componente opcional: API de ingestão e painel.
     "mission-control-dns": ["dns.php", "dns.js"],
 }
@@ -359,10 +367,17 @@ def gerar_dados():
         "mitigacao": ler_mitigacao(),
         "ameacas": ler_ameacas(controles),
     }
-    corpo = json.dumps(dados, ensure_ascii=False, indent=1)
-    # "</" não pode aparecer cru dentro de um <script>.
-    corpo = corpo.replace("</", "<\\/")
-    return "// " + dados["aviso"] + "\nwindow.LS_DADOS = " + corpo + ";\n"
+    crise = {"aviso": dados["aviso"], **{k: dados.pop(k) for k in CHAVES_CRISE}}
+
+    def js(obj):
+        corpo = json.dumps(obj, ensure_ascii=False, indent=1)
+        # "</" não pode aparecer cru dentro de um <script>.
+        return corpo.replace("</", "<\\/")
+
+    principal = "// " + dados["aviso"] + "\nwindow.LS_DADOS = " + js(dados) + ";\n"
+    # Carregado depois de data.js: completa o mesmo objeto.
+    complemento = "// " + dados["aviso"] + "\nObject.assign(window.LS_DADOS, " + js(crise) + ");\n"
+    return principal, complemento
 
 
 def bloco_yaml(nome, conteudo, recuo="    "):
@@ -380,7 +395,7 @@ def bloco_yaml(nome, conteudo, recuo="    "):
     return "\n".join(recuo + linha if linha else "" for linha in linhas) + "\n"
 
 
-def gerar_manifesto(dados_js):
+def gerar_manifesto(gerados):
     base = BASE.read_text(encoding="utf-8")
     if not base.endswith("\n"):
         base += "\n"
@@ -406,7 +421,7 @@ def gerar_manifesto(dados_js):
         )
         tamanho = 0
         for arquivo in arquivos:
-            conteudo = dados_js if arquivo == "data.js" else (WEB / arquivo).read_text(encoding="utf-8")
+            conteudo = gerados.get(arquivo) or (WEB / arquivo).read_text(encoding="utf-8")
             tamanho += len(conteudo.encode("utf-8"))
             cm += f"  {arquivo}: |\n" + bloco_yaml(arquivo, conteudo)
         if tamanho > LIMITE_CONFIGMAP:
@@ -416,8 +431,9 @@ def gerar_manifesto(dados_js):
 
 
 def main():
-    dados_js = gerar_dados()
-    saidas = {DADOS: dados_js, MANIFESTO: gerar_manifesto(dados_js)}
+    dados_js, crise_js = gerar_dados()
+    gerados = {DADOS.name: dados_js, DADOS_CRISE.name: crise_js}
+    saidas = {DADOS: dados_js, DADOS_CRISE: crise_js, MANIFESTO: gerar_manifesto(gerados)}
     if "--check" in sys.argv:
         velhos = [c for c, t in saidas.items() if not c.exists() or c.read_text(encoding="utf-8") != t]
         for caminho in velhos:

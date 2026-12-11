@@ -42,6 +42,6 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/cves-criticas.md mission-control/web/data.js mission-control/openshift/mission-control.yaml
+          git add docs/cves-criticas.md mission-control/web/data.js mission-control/web/data-crise.js mission-control/openshift/mission-control.yaml
           git commit -m "Lista de CVEs críticas atualizada"
           git push

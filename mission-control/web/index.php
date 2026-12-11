@@ -54,23 +54,27 @@ function erro(int $codigo, string $mensagem, string $chave = 'erro'): never
     responder($codigo, ['erro' => $chave, 'mensagem' => $mensagem]);
 }
 
-/** Catálogo, perguntas e recomendações: o mesmo data.js usado pela página. */
+/** Catálogo, perguntas e recomendações: os mesmos data.js e data-crise.js usados pela página. */
 function dados(): array
 {
     static $dados = null;
     if ($dados === null) {
-        $js = (string) file_get_contents(__DIR__ . '/data.js');
-        $inicio = strpos($js, '{');
-        $fim = strrpos($js, '}');
-        $dados = json_decode(substr($js, (int) $inicio, $fim - $inicio + 1), true);
-        if (!is_array($dados)) {
-            erro(500, 'data.js ilegível.');
+        $dados = [];
+        foreach (['data.js', 'data-crise.js'] as $arquivo) {
+            $js = (string) @file_get_contents(__DIR__ . '/' . $arquivo);
+            $inicio = strpos($js, '{');
+            $fim = strrpos($js, '}');
+            $parte = $inicio === false || $fim === false ? null : json_decode(substr($js, $inicio, $fim - $inicio + 1), true);
+            if (!is_array($parte)) {
+                erro(500, "$arquivo ilegível.");
+            }
+            $dados = array_merge($dados, $parte);
         }
     }
     return $dados;
 }
 
-/** Devolve [id => 'controle' | 'processo' | 'crise' | 'mitigacao'] dos itens avaliáveis que estão em data.js. */
+/** Devolve [id => 'controle' | 'processo' | 'crise' | 'mitigacao'] dos itens avaliáveis que estão nos dados. */
 function tipos_de_item(): array
 {
     static $tipos = null;
@@ -415,8 +419,8 @@ try {
     if ($metodo === 'GET' && ($rota === '/' || $rota === '/index.html')) {
         entregar_arquivo('index.html', 'text/html; charset=utf-8');
     }
-    if ($metodo === 'GET' && $rota === '/data.js') {
-        entregar_arquivo('data.js', 'application/javascript; charset=utf-8');
+    if ($metodo === 'GET' && ($rota === '/data.js' || $rota === '/data-crise.js')) {
+        entregar_arquivo(substr($rota, 1), 'application/javascript; charset=utf-8');
     }
     if ($metodo === 'GET' && $rota === '/dns.js' && is_file(__DIR__ . '/dns.js')) {
         entregar_arquivo('dns.js', 'application/javascript; charset=utf-8');

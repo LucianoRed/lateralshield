@@ -263,6 +263,8 @@ spec:
               - configMap:
                   name: mission-control-dados
               - configMap:
+                  name: mission-control-dados-crise
+              - configMap:
                   name: mission-control-dns
 ---
 apiVersion: v1
@@ -706,6 +708,7 @@ data:
     <div id="impressao"></div>
 
     <script src="data.js"></script>
+    <script src="data-crise.js"></script>
     <script src="dns.js"></script>
     <script>
     (function () {
@@ -2124,23 +2127,27 @@ data:
         responder($codigo, ['erro' => $chave, 'mensagem' => $mensagem]);
     }
 
-    /** Catálogo, perguntas e recomendações: o mesmo data.js usado pela página. */
+    /** Catálogo, perguntas e recomendações: os mesmos data.js e data-crise.js usados pela página. */
     function dados(): array
     {
         static $dados = null;
         if ($dados === null) {
-            $js = (string) file_get_contents(__DIR__ . '/data.js');
-            $inicio = strpos($js, '{');
-            $fim = strrpos($js, '}');
-            $dados = json_decode(substr($js, (int) $inicio, $fim - $inicio + 1), true);
-            if (!is_array($dados)) {
-                erro(500, 'data.js ilegível.');
+            $dados = [];
+            foreach (['data.js', 'data-crise.js'] as $arquivo) {
+                $js = (string) @file_get_contents(__DIR__ . '/' . $arquivo);
+                $inicio = strpos($js, '{');
+                $fim = strrpos($js, '}');
+                $parte = $inicio === false || $fim === false ? null : json_decode(substr($js, $inicio, $fim - $inicio + 1), true);
+                if (!is_array($parte)) {
+                    erro(500, "$arquivo ilegível.");
+                }
+                $dados = array_merge($dados, $parte);
             }
         }
         return $dados;
     }
 
-    /** Devolve [id => 'controle' | 'processo' | 'crise' | 'mitigacao'] dos itens avaliáveis que estão em data.js. */
+    /** Devolve [id => 'controle' | 'processo' | 'crise' | 'mitigacao'] dos itens avaliáveis que estão nos dados. */
     function tipos_de_item(): array
     {
         static $tipos = null;
@@ -2485,8 +2492,8 @@ data:
         if ($metodo === 'GET' && ($rota === '/' || $rota === '/index.html')) {
             entregar_arquivo('index.html', 'text/html; charset=utf-8');
         }
-        if ($metodo === 'GET' && $rota === '/data.js') {
-            entregar_arquivo('data.js', 'application/javascript; charset=utf-8');
+        if ($metodo === 'GET' && ($rota === '/data.js' || $rota === '/data-crise.js')) {
+            entregar_arquivo(substr($rota, 1), 'application/javascript; charset=utf-8');
         }
         if ($metodo === 'GET' && $rota === '/dns.js' && is_file(__DIR__ . '/dns.js')) {
             entregar_arquivo('dns.js', 'application/javascript; charset=utf-8');
@@ -4577,6 +4584,226 @@ data:
        }
       ]
      },
+     "ameacas": {
+      "arquivo": "docs/modelo-de-ameaca.md",
+      "caminhos": [
+       {
+        "caminho": "Saída irrestrita do JBoss",
+        "controles": [
+         "LS-JBOSS-002"
+        ]
+       },
+       {
+        "caminho": "JBoss invadido executa shell e ferramentas do host",
+        "controles": [
+         "LS-JBOSS-005"
+        ]
+       },
+       {
+        "caminho": "Interfaces de gerenciamento do JBoss expostas",
+        "controles": [
+         "LS-JBOSS-001"
+        ]
+       },
+       {
+        "caminho": "Falha conhecida em aplicação que não pode ser corrigida continua alcançável",
+        "controles": [
+         "LS-GER-002"
+        ]
+       },
+       {
+        "caminho": "Invasão do JBoss passa despercebida",
+        "controles": [
+         "LS-JBOSS-003",
+         "LS-JBOSS-004"
+        ]
+       },
+       {
+        "caminho": "Ponto de entrada pela web não fica registrado",
+        "controles": [
+         "LS-OCP-003"
+        ]
+       },
+       {
+        "caminho": "Machine Config Server acessível",
+        "controles": [
+         "LS-OCP-001"
+        ]
+       },
+       {
+        "caminho": "Rede de pods plana",
+        "controles": [
+         "LS-OCP-002",
+         "LS-GER-001",
+         "LS-OCP-012"
+        ]
+       },
+       {
+        "caminho": "Contêiner com root, SCC privilegiada ou acesso ao host",
+        "controles": [
+         "LS-OCP-008",
+         "LS-OCP-009"
+        ]
+       },
+       {
+        "caminho": "Token de service account e Secrets com alcance além do necessário",
+        "controles": [
+         "LS-OCP-010",
+         "LS-OCP-011",
+         "LS-OCP-013"
+        ]
+       },
+       {
+        "caminho": "Conta administrativa do OpenShift excessiva ou sem dono",
+        "controles": [
+         "LS-OCP-004",
+         "LS-OCP-005"
+        ]
+       },
+       {
+        "caminho": "Ações na API do OpenShift passam despercebidas",
+        "controles": [
+         "LS-OCP-006",
+         "LS-OCP-007"
+        ]
+       },
+       {
+        "caminho": "SSH livre entre servidores",
+        "controles": [
+         "LS-RHEL-001",
+         "LS-RHEL-007"
+        ]
+       },
+       {
+        "caminho": "Root direto, contas compartilhadas e `sudo` amplo",
+        "controles": [
+         "LS-RHEL-004",
+         "LS-RHEL-005"
+        ]
+       },
+       {
+        "caminho": "Serviço invadido sem confinamento no host",
+        "controles": [
+         "LS-RHEL-006",
+         "LS-RHEL-010"
+        ]
+       },
+       {
+        "caminho": "Portas abertas além do necessário, saída irrestrita do host e host usado como roteador",
+        "controles": [
+         "LS-RHEL-008",
+         "LS-RHEL-011"
+        ]
+       },
+       {
+        "caminho": "Invasor apaga os logs do host invadido",
+        "controles": [
+         "LS-RHEL-002"
+        ]
+       },
+       {
+        "caminho": "Ações privilegiadas e troca de binários passam despercebidas",
+        "controles": [
+         "LS-RHEL-003",
+         "LS-RHEL-009",
+         "LS-RHEL-012"
+        ]
+       },
+       {
+        "caminho": "Chave da automação aceita de qualquer origem",
+        "controles": [
+         "LS-AAP-001"
+        ]
+       },
+       {
+        "caminho": "Tomada do AAP por uma conta de usuário",
+        "controles": [
+         "LS-AAP-002",
+         "LS-AAP-003",
+         "LS-AAP-008",
+         "LS-AAP-012"
+        ]
+       },
+       {
+        "caminho": "Token ou senha de integração com alcance de administrador",
+        "controles": [
+         "LS-AAP-013"
+        ]
+       },
+       {
+        "caminho": "Segredo no playbook, em `extra_vars` ou no log do job",
+        "controles": [
+         "LS-AAP-014"
+        ]
+       },
+       {
+        "caminho": "Extração das credenciais do AAP pelo sistema operacional, pelo banco ou pelo instalador",
+        "controles": [
+         "LS-AAP-004",
+         "LS-AAP-005",
+         "LS-AAP-006",
+         "LS-AAP-010",
+         "LS-AAP-015"
+        ]
+       },
+       {
+        "caminho": "Uma credencial do AAP abre todos os ambientes",
+        "controles": [
+         "LS-AAP-009",
+         "LS-AAP-011"
+        ]
+       },
+       {
+        "caminho": "Conteúdo de automação adulterado no hub ou na EE",
+        "controles": [
+         "LS-AAP-016"
+        ]
+       },
+       {
+        "caminho": "Imagem da aplicação continua com a falha já corrigida na imagem base da Red Hat",
+        "controles": [
+         "LS-OCP-014"
+        ]
+       },
+       {
+        "caminho": "JBoss EAP continua com a falha já corrigida pela Red Hat",
+        "controles": [
+         "LS-JBOSS-008"
+        ]
+       },
+       {
+        "caminho": "Servidor RHEL continua com a falha já corrigida pela Red Hat",
+        "controles": [
+         "LS-RHEL-013"
+        ]
+       },
+       {
+        "caminho": "Correção da aplicação espera o fluxo normal do pipeline de entrega",
+        "controles": [
+         "LS-GER-004"
+        ]
+       },
+       {
+        "caminho": "Uso indevido do AAP passa despercebido",
+        "controles": [
+         "LS-AAP-007"
+        ]
+       }
+      ]
+     }
+    };
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mission-control-dados-crise
+  labels:
+    app.kubernetes.io/part-of: lateralshield-mission-control
+data:
+  data-crise.js: |
+    // Gerado por scripts/mission_control.py a partir de catalogo/ e docs/. Não edite manualmente.
+    Object.assign(window.LS_DADOS, {
+     "aviso": "Gerado por scripts/mission_control.py a partir de catalogo/ e docs/. Não edite manualmente.",
      "incidentes": {
       "arquivo": "docs/recomendacoes-para-incidentes.md",
       "regras": "1. **Dono e prazo.** Toda medida é registrada com quem aplicou, quando, por quê e até quando vale. Medida de emergência sem prazo vira configuração permanente que ninguém sabe explicar.\n2. **Reversão conhecida antes de aplicar.** Se não se sabe desfazer, não é medida de emergência, é mudança de risco.\n3. **Registrar o que foi bloqueado.** Um bloqueio que não gera log tira da equipe a informação de que ela mais precisa.\n4. **Conter antes de limpar.** Remover o invasor de um servidor enquanto ele ainda alcança os outros só o avisa de que foi percebido.\n5. **Não confundir redução de ruído com contenção.** Algumas medidas abaixo apenas diminuem o volume de ataque; a tabela indica quais.",
@@ -6158,215 +6385,8 @@ data:
         ]
        }
       ]
-     },
-     "ameacas": {
-      "arquivo": "docs/modelo-de-ameaca.md",
-      "caminhos": [
-       {
-        "caminho": "Saída irrestrita do JBoss",
-        "controles": [
-         "LS-JBOSS-002"
-        ]
-       },
-       {
-        "caminho": "JBoss invadido executa shell e ferramentas do host",
-        "controles": [
-         "LS-JBOSS-005"
-        ]
-       },
-       {
-        "caminho": "Interfaces de gerenciamento do JBoss expostas",
-        "controles": [
-         "LS-JBOSS-001"
-        ]
-       },
-       {
-        "caminho": "Falha conhecida em aplicação que não pode ser corrigida continua alcançável",
-        "controles": [
-         "LS-GER-002"
-        ]
-       },
-       {
-        "caminho": "Invasão do JBoss passa despercebida",
-        "controles": [
-         "LS-JBOSS-003",
-         "LS-JBOSS-004"
-        ]
-       },
-       {
-        "caminho": "Ponto de entrada pela web não fica registrado",
-        "controles": [
-         "LS-OCP-003"
-        ]
-       },
-       {
-        "caminho": "Machine Config Server acessível",
-        "controles": [
-         "LS-OCP-001"
-        ]
-       },
-       {
-        "caminho": "Rede de pods plana",
-        "controles": [
-         "LS-OCP-002",
-         "LS-GER-001",
-         "LS-OCP-012"
-        ]
-       },
-       {
-        "caminho": "Contêiner com root, SCC privilegiada ou acesso ao host",
-        "controles": [
-         "LS-OCP-008",
-         "LS-OCP-009"
-        ]
-       },
-       {
-        "caminho": "Token de service account e Secrets com alcance além do necessário",
-        "controles": [
-         "LS-OCP-010",
-         "LS-OCP-011",
-         "LS-OCP-013"
-        ]
-       },
-       {
-        "caminho": "Conta administrativa do OpenShift excessiva ou sem dono",
-        "controles": [
-         "LS-OCP-004",
-         "LS-OCP-005"
-        ]
-       },
-       {
-        "caminho": "Ações na API do OpenShift passam despercebidas",
-        "controles": [
-         "LS-OCP-006",
-         "LS-OCP-007"
-        ]
-       },
-       {
-        "caminho": "SSH livre entre servidores",
-        "controles": [
-         "LS-RHEL-001",
-         "LS-RHEL-007"
-        ]
-       },
-       {
-        "caminho": "Root direto, contas compartilhadas e `sudo` amplo",
-        "controles": [
-         "LS-RHEL-004",
-         "LS-RHEL-005"
-        ]
-       },
-       {
-        "caminho": "Serviço invadido sem confinamento no host",
-        "controles": [
-         "LS-RHEL-006",
-         "LS-RHEL-010"
-        ]
-       },
-       {
-        "caminho": "Portas abertas além do necessário, saída irrestrita do host e host usado como roteador",
-        "controles": [
-         "LS-RHEL-008",
-         "LS-RHEL-011"
-        ]
-       },
-       {
-        "caminho": "Invasor apaga os logs do host invadido",
-        "controles": [
-         "LS-RHEL-002"
-        ]
-       },
-       {
-        "caminho": "Ações privilegiadas e troca de binários passam despercebidas",
-        "controles": [
-         "LS-RHEL-003",
-         "LS-RHEL-009",
-         "LS-RHEL-012"
-        ]
-       },
-       {
-        "caminho": "Chave da automação aceita de qualquer origem",
-        "controles": [
-         "LS-AAP-001"
-        ]
-       },
-       {
-        "caminho": "Tomada do AAP por uma conta de usuário",
-        "controles": [
-         "LS-AAP-002",
-         "LS-AAP-003",
-         "LS-AAP-008",
-         "LS-AAP-012"
-        ]
-       },
-       {
-        "caminho": "Token ou senha de integração com alcance de administrador",
-        "controles": [
-         "LS-AAP-013"
-        ]
-       },
-       {
-        "caminho": "Segredo no playbook, em `extra_vars` ou no log do job",
-        "controles": [
-         "LS-AAP-014"
-        ]
-       },
-       {
-        "caminho": "Extração das credenciais do AAP pelo sistema operacional, pelo banco ou pelo instalador",
-        "controles": [
-         "LS-AAP-004",
-         "LS-AAP-005",
-         "LS-AAP-006",
-         "LS-AAP-010",
-         "LS-AAP-015"
-        ]
-       },
-       {
-        "caminho": "Uma credencial do AAP abre todos os ambientes",
-        "controles": [
-         "LS-AAP-009",
-         "LS-AAP-011"
-        ]
-       },
-       {
-        "caminho": "Conteúdo de automação adulterado no hub ou na EE",
-        "controles": [
-         "LS-AAP-016"
-        ]
-       },
-       {
-        "caminho": "Imagem da aplicação continua com a falha já corrigida na imagem base da Red Hat",
-        "controles": [
-         "LS-OCP-014"
-        ]
-       },
-       {
-        "caminho": "JBoss EAP continua com a falha já corrigida pela Red Hat",
-        "controles": [
-         "LS-JBOSS-008"
-        ]
-       },
-       {
-        "caminho": "Servidor RHEL continua com a falha já corrigida pela Red Hat",
-        "controles": [
-         "LS-RHEL-013"
-        ]
-       },
-       {
-        "caminho": "Correção da aplicação espera o fluxo normal do pipeline de entrega",
-        "controles": [
-         "LS-GER-004"
-        ]
-       },
-       {
-        "caminho": "Uso indevido do AAP passa despercebido",
-        "controles": [
-         "LS-AAP-007"
-        ]
-       }
-      ]
      }
-    };
+    });
 ---
 apiVersion: v1
 kind: ConfigMap

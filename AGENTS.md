@@ -28,7 +28,7 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
 | `scripts/cves_criticas.py` | Consulta a API Red Hat Security Data e gera a lista de CVEs críticas | Usa a rede. `--check` valida só o formato |
 | `scripts/dns_sufixos.py` | Baixa a Public Suffix List e gera a lista de sufixos do sensor DNS | Usa a rede. `--check` valida só o formato. Com `cves_criticas.py`, são os dois únicos scripts que usam a rede |
 | `mission-control/` | Painel de avaliação: página, API em PHP e manifesto do OpenShift | Segue `mission-control/README.md` |
-| `mission-control/web/data.js`, `mission-control/openshift/mission-control.yaml` | Dados da página e manifesto pronto para `oc apply` | **Gerados por `scripts/mission_control.py`. Nunca edite à mão** |
+| `mission-control/web/data.js`, `mission-control/web/data-crise.js`, `mission-control/openshift/mission-control.yaml` | Dados da página e manifesto pronto para `oc apply` | **Gerados por `scripts/mission_control.py`. Nunca edite à mão** |
 | `dns-intelligence/` | Componente opcional: sensor de consultas DNS, imagem, manifestos, instalação Linux e testes | Segue `dns-intelligence/README.md`. Veja a seção própria |
 | `dns-intelligence/sensor/sufixos-publicos.txt` | Regras da Public Suffix List usadas pelo sensor | **Gerado por `scripts/dns_sufixos.py`. Nunca edite à mão** |
 | `mission-control/web/dns.php`, `mission-control/web/dns.js` | API de ingestão e painel do DNS Intelligence | Escritos à mão; entram no manifesto pelo ConfigMap `mission-control-dns` |
@@ -135,9 +135,9 @@ A existência de syslog central é a primeira verificação em qualquer ambiente
 - a situação registrada no painel é a do ambiente avaliado e não altera o `status` do controle no catálogo;
 - o registro de uma CVE não se perde quando ela sai da lista: a API aceita qualquer identificador no formato `CVE-AAAA-NNNN` e a página mostra esses registros em "Fora da janela";
 - quando um controle muda de identificador (ao passar para outra tecnologia, por exemplo), acrescente o par antigo → novo em `MC_IDS_ANTIGOS`, no `index.php`, e em `IDS_ANTIGOS`, no `index.html`: o registro feito com o identificador antigo é migrado no servidor, no modo local e na importação do JSON. Nunca reaproveite um identificador antigo para outro controle;
-- os itens manuais do plano de ação (`ACAO-…`) são criados e removidos pela equipe na página e não estão em `data.js`: valem pelo formato do identificador, como as CVEs fora da lista. Têm os mesmos campos de um controle, mais o texto do item, não entram no nível de proteção e são o único tipo de item que a API aceita remover;
+- os itens manuais do plano de ação (`ACAO-…`) são criados e removidos pela equipe na página e não estão nos dados gerados: valem pelo formato do identificador, como as CVEs fora da lista. Têm os mesmos campos de um controle, mais o texto do item, não entram no nível de proteção e são o único tipo de item que a API aceita remover;
 - o JSON exportado é a cópia completa das respostas, e importar sobrescreve tudo depois de uma confirmação explícita. Ao criar um tipo novo de item, garanta que ele entra na exportação e volta na importação com data e autor;
-- os arquivos vão para o cluster em ConfigMaps com limite de tamanho, conferido pelo gerador. O de dados já passa de 80% do limite: cada controle novo e cada CVE da lista ocupam espaço;
+- os arquivos vão para o cluster em ConfigMaps com limite de tamanho, conferido pelo gerador. Os dados são divididos em dois: `data.js` (catálogo, processos e ameaças) e `data-crise.js` (incidentes, guia de crise e mitigação imediata), que a página e a API juntam em um objeto só. Cada controle novo e cada CVE da lista ocupam espaço: se um dos dois passar do limite, mude a divisão em `CHAVES_CRISE`, no gerador;
 - a seção "Sala de crise" mostra o guia de crise e o texto completo das recomendações dentro da página, sem depender de links para o repositório. Mantenha assim: durante um incidente a equipe pode estar sem acesso à internet;
 - nunca versione respostas, relatórios, registros de crise ou exportações de um ambiente real.
 

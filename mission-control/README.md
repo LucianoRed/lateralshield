@@ -192,7 +192,8 @@ Dois arquivos são **gerados** e não devem ser editados à mão:
 
 | Arquivo | Gerado a partir de |
 |---|---|
-| `web/data.js` | `catalogo/`, `docs/avaliacao-de-processos.md`, `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, `docs/cves-criticas.md`, `docs/mitigacao-imediata.md`, a tabela de logs de `docs/metodologia.md` e a tabela de caminhos de `docs/modelo-de-ameaca.md` |
+| `web/data.js` | `catalogo/`, `docs/avaliacao-de-processos.md`, a tabela de logs de `docs/metodologia.md` e a tabela de caminhos de `docs/modelo-de-ameaca.md` |
+| `web/data-crise.js` | `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, `docs/cves-criticas.md` e `docs/mitigacao-imediata.md`. Fica separado de `data.js` só para caber nos ConfigMaps; a página carrega os dois |
 | `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/`, em três ConfigMaps: página e código, dados e DNS Intelligence |
 
 ```bash
@@ -204,7 +205,7 @@ Rode o script sempre que um controle, uma pergunta, a lista de CVEs críticas ou
 
 | Arquivo | Papel |
 |---|---|
-| `web/index.html` | A página. Funciona sozinha, com `data.js` |
+| `web/index.html` | A página. Funciona sozinha, com `data.js` e `data-crise.js` |
 | `web/index.php` | Autenticação, API e roteamento. Todas as requisições passam por ele |
 | `web/relatorio.php` | Geração do PDF e da planilha, sem bibliotecas externas |
 | `web/dns.php` | DNS Intelligence: ingestão das amostras, migrações das tabelas `mc_dns_*`, heurísticas e consultas do painel. Opcional: sem ele, o `index.php` segue funcionando |
