@@ -10,6 +10,11 @@
 # requisição forjada (SSRF) e o comando remoto. A política de saída exige um
 # provedor de rede que a suporte, como o OVN-Kubernetes padrão do OpenShift.
 #
+# Efeito sobre o serviço vizinho: a saída da aplicação não inclui o api-legada e
+# a negação padrão bloqueia a entrada nele. Assim o pivô da aplicação
+# comprometida para o backend legado (e o comando remoto nele) deixa de ser
+# possível. Na linha de base, sem estas políticas, a rede é plana e o pivô passa.
+#
 # A contenção de rede não cobre o token da service account nem o reforço do
 # contêiner. Para isso, veja os comandos "oc patch" no README (LS-OCP-009 e
 # LS-OCP-010). Para remover a contenção e voltar à linha de base:

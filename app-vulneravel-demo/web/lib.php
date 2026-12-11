@@ -116,6 +116,7 @@ function layout(string $titulo, string $conteudo): string
         'diagnostico' => 'Diagnóstico',
         'abrir' => 'Abrir URL',
         'arquivos' => 'Arquivos',
+        'sistema' => 'Sistema',
     ];
     if ($u && ($u['papel'] ?? '') === 'admin') {
         $nav['admin'] = 'Administração';

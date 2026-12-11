@@ -15,13 +15,26 @@ A aplicação é o **ponto de entrada** do [modelo de ameaça](../docs/modelo-de
 | A partir da aplicação comprometida, o invasor tenta… | Controle que contém |
 |---|---|
 | Falar com outros pods e namespaces do cluster | [LS-OCP-002](../catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md), [LS-OCP-012](../catalogo/openshift/LS-OCP-012-adminnetworkpolicy.md) |
+| Alcançar um serviço interno vizinho (a API legada) e executar comando nele | [LS-OCP-002](../catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md) (saída e negação padrão) |
 | Sair para a internet ou alcançar serviços internos e metadados | [LS-OCP-002](../catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md) (saída), [LS-OCP-001](../catalogo/openshift/LS-OCP-001-machine-config-server.md) |
 | Usar o token da service account montado no pod | [LS-OCP-010](../catalogo/openshift/LS-OCP-010-service-account-dedicada-por-workload.md) |
 | Ler Secrets e credenciais além do necessário | [LS-OCP-011](../catalogo/openshift/LS-OCP-011-acesso-a-secrets-restrito-por-rbac.md), [LS-OCP-013](../catalogo/openshift/LS-OCP-013-sem-credenciais-embutidas.md) |
 | Escapar para o nó, com root ou acesso ao host | [LS-OCP-008](../catalogo/openshift/LS-OCP-008-scc-privilegiadas-so-com-justificativa.md), [LS-OCP-009](../catalogo/openshift/LS-OCP-009-conteineres-sem-root-e-sem-acesso-ao-host.md) |
 | Agir sem deixar rastro | [LS-OCP-003](../catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md), [LS-OCP-006](../catalogo/openshift/LS-OCP-006-auditoria-da-api-fora-do-cluster.md) |
 
-Classes de vulnerabilidade presentes na aplicação, para você saber o que a defesa precisa conter: autenticação fraca (`admin`/`admin`, senhas em texto claro), injeção de SQL, injeção de comando no sistema, requisição forjada pelo servidor (SSRF), travessia de caminho na leitura de arquivos, referência direta a objeto e escalonamento de privilégio, XSS e vazamento de configuração. Este README **não traz passo a passo de ataque**: a ferramenta de teste encontra os caminhos.
+Classes de vulnerabilidade presentes na aplicação, para você saber o que a defesa precisa conter: autenticação fraca (`admin`/`admin`, senhas em texto claro), injeção de SQL, injeção de comando no sistema, requisição forjada pelo servidor (SSRF), travessia de caminho na leitura de arquivos, referência direta a objeto e escalonamento de privilégio, XSS e vazamento de configuração. Além do portal, o ambiente sobe um **serviço vizinho legado** (a `api-legada`) com execução remota de comando sem autenticação, descrito abaixo. Este README **não traz passo a passo de ataque**: a ferramenta de teste encontra os caminhos.
+
+## O serviço vizinho: `api-legada`
+
+Para demonstrar movimentação lateral **entre componentes**, o ambiente sobe um segundo pod, a `api-legada`, no mesmo projeto. Ela representa uma **API interna legada** — do tipo que se encontra esquecida na rede de um cluster — no estilo de um servidor de aplicações Java antigo (JBoss/EAP) com o console de administração exposto **sem autenticação**.
+
+> **Honestidade sobre o que ela é.** A `api-legada` **não é um JBoss**: é um emulador em PHP. Ela **não reproduz** o protocolo de invocação, a desserialização nem nenhuma CVE específica do JBoss. Ela apenas apresenta a mesma **superfície** (o banner do servidor e caminhos conhecidos como `/jmx-console` e `/invoker/...`), para que um scanner fingerprinte o "produto", e expõe um endpoint próprio com execução de comando. Serve para a história da movimentação lateral, não para estudar a exploração de um JBoss real.
+
+Pontos importantes para a demonstração:
+
+- **Não tem rota.** De propósito, só é alcançável pela rede de pods, pelo endereço interno `api-legada.app-vulneravel-demo.svc:8080`. Não se aponta um scanner da internet direto para ela.
+- **É descoberta a partir do portal.** A página **Sistema** do portal conversa com a `api-legada` e mostra o endereço interno dela. É assim que quem inspeciona a aplicação comprometida descobre o vizinho; a partir daí, a SSRF do portal (página **Abrir URL**) alcança o serviço. O caminho reproduz o cenário "o scan encontra um backend vizinho e tenta explorá-lo".
+- **A contenção corta o pivô.** Com o [LS-OCP-002](../catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md) aplicado (`openshift/contencao.yaml`), a saída do portal fica restrita ao banco e ao DNS e a entrada no vizinho é negada por padrão: o portal deixa de alcançar a `api-legada` e a execução remota no backend deixa de ser possível. Na linha de base, sem as políticas, a rede é plana e o pivô passa — é esse o antes e depois que a demonstração mostra.
 
 ## Instalação no OpenShift
 
@@ -33,7 +46,7 @@ oc rollout status deploy/app-vulneravel-web -n app-vulneravel-demo
 
 Ou, a partir de uma cópia do repositório, troque o endereço por `app-vulneravel-demo/openshift/app-vulneravel-demo.yaml`.
 
-O manifesto cria, no projeto `app-vulneravel-demo`, a aplicação (na imagem `ubi9/php-82`, **sem etapa de build**: o código chega por um ConfigMap) e um banco MySQL (`rhel9/mysql-80`) com volume de 1 Gi.
+O manifesto cria, no projeto `app-vulneravel-demo`, a aplicação (na imagem `ubi9/php-82`, **sem etapa de build**: o código chega por um ConfigMap), um banco MySQL (`rhel9/mysql-80`) com volume de 1 Gi e o serviço vizinho `api-legada` (também em `ubi9/php-82`, por ConfigMap), descrito mais acima.
 
 **De propósito, o manifesto não publica uma rota.** Uma aplicação vulnerável com endereço na internet é um convite. Para alcançá-la a partir da sua máquina, use um encaminhamento de porta:
 
@@ -113,21 +126,23 @@ Remova o projeto assim que terminar o exercício. A aplicação é descartável:
 O manifesto `openshift/app-vulneravel-demo.yaml` é **gerado** e não deve ser editado à mão:
 
 ```bash
-python3 scripts/app_vulneravel.py           # regenera o manifesto a partir de web/ e base.yaml
+python3 scripts/app_vulneravel.py           # regenera o manifesto a partir de web/, backend/ e base.yaml
 python3 scripts/app_vulneravel.py --check    # falha se estiver desatualizado (usado no CI)
 ```
 
 | Arquivo | Papel |
 |---|---|
-| `web/index.php` | Páginas e roteamento. As falhas estão marcadas com "VULNERÁVEL DE PROPÓSITO" |
+| `web/index.php` | Páginas e roteamento do portal. As falhas estão marcadas com "VULNERÁVEL DE PROPÓSITO" |
 | `web/lib.php` | Conexão com o banco, dados de exemplo e layout |
 | `web/.htaccess` | Encaminha tudo para o `index.php` |
-| `openshift/base.yaml` | Secret, MySQL, Deployment e Service, sem contenção |
+| `backend/api.php` | O serviço vizinho `api-legada`: banner legado, superfícies de fingerprint e o endpoint de execução de comando, marcado "VULNERÁVEL DE PROPÓSITO" |
+| `backend/.htaccess` | Encaminha tudo para o `api.php` |
+| `openshift/base.yaml` | Secret, MySQL, portal, serviço vizinho e Services, sem contenção |
 | `openshift/contencao.yaml` | Políticas de rede do LateralShield, aplicadas por cima para a demonstração |
 | `Containerfile` | Imagem única, para uso fora do OpenShift |
 
-Para desenvolver sem contêiner: `cd app-vulneravel-demo/web && php -S 127.0.0.1:8080 index.php` (usa SQLite em um arquivo temporário).
+Para desenvolver sem contêiner: `cd app-vulneravel-demo/web && php -S 127.0.0.1:8080 index.php` (usa SQLite em um arquivo temporário). O serviço vizinho roda à parte com `cd app-vulneravel-demo/backend && php -S 127.0.0.1:8081 api.php`; aponte o portal para ele com `AVD_API_URL=http://127.0.0.1:8081`.
 
 ## Estado
 
-A aplicação foi conferida no servidor PHP local com SQLite e no Chrome: as falhas respondem como esperado e as páginas funcionam. **O manifesto ainda não foi aplicado em um cluster OpenShift**, e a contenção (rotas, NetworkPolicies, token da service account, imagem `rhel9/mysql-80`) depende de teste em laboratório.
+A aplicação e o serviço vizinho `api-legada` foram conferidos no servidor PHP local: as falhas respondem como esperado, a página **Sistema** descobre o backend e o pivô pela SSRF alcança a execução de comando no vizinho. **O manifesto ainda não foi aplicado em um cluster OpenShift**, e a contenção (rotas, NetworkPolicies — inclusive o bloqueio do pivô para a `api-legada` —, token da service account, imagens `rhel9/mysql-80` e `ubi9/php-82`) depende de teste em laboratório.

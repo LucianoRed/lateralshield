@@ -17,13 +17,26 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 APP = RAIZ / "app-vulneravel-demo"
 WEB = APP / "web"
+BACKEND = APP / "backend"
 BASE = APP / "openshift" / "base.yaml"
 MANIFESTO = APP / "openshift" / "app-vulneravel-demo.yaml"
 
-ARQUIVOS = ["index.php", "lib.php", ".htaccess", "arquivos/leia-me.txt", "arquivos/politica.txt"]
-NOME_CONFIGMAP = "app-vulneravel-web"
+# Cada componente vira um ConfigMap com o seu código. O "web" é o portal; o "api"
+# é o serviço vizinho legado (api-legada), alvo do pivô na demonstração.
+COMPONENTES = [
+    {
+        "configmap": "app-vulneravel-web",
+        "dir": WEB,
+        "arquivos": ["index.php", "lib.php", ".htaccess", "arquivos/leia-me.txt", "arquivos/politica.txt"],
+    },
+    {
+        "configmap": "app-vulneravel-api",
+        "dir": BACKEND,
+        "arquivos": ["api.php", ".htaccess"],
+    },
+]
 # Um ConfigMap aplicado com "oc apply" guarda uma cópia de si mesmo em uma anotação
-# limitada a 262144 bytes. O manifesto é recusado se o código passar deste limite.
+# limitada a 262144 bytes. O manifesto é recusado se um ConfigMap passar deste limite.
 LIMITE_CONFIGMAP = 200_000
 
 
@@ -50,26 +63,34 @@ def nome_chave(arquivo):
     return arquivo.replace("/", "-")
 
 
+def gerar_configmap(componente, base):
+    nome = componente["configmap"]
+    raiz = componente["dir"]
+    rotulo = raiz.relative_to(APP)
+    # O volume do Deployment precisa mapear cada chave do ConfigMap ao seu caminho.
+    for arquivo in componente["arquivos"]:
+        if f"key: {nome_chave(arquivo)}" not in base or f"path: {arquivo}" not in base:
+            falhar(f"base.yaml não mapeia o arquivo {rotulo}/{arquivo} no volume 'codigo'")
+    cm = (
+        "---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n"
+        f"  name: {nome}\n  namespace: app-vulneravel-demo\n"
+        "  labels:\n    app.kubernetes.io/part-of: app-vulneravel-demo\ndata:\n"
+    )
+    tamanho = 0
+    for arquivo in componente["arquivos"]:
+        conteudo = (raiz / arquivo).read_text(encoding="utf-8")
+        tamanho += len(conteudo.encode("utf-8"))
+        cm += f"  {nome_chave(arquivo)}: |\n" + bloco_yaml(arquivo, conteudo)
+    if tamanho > LIMITE_CONFIGMAP:
+        falhar(f"ConfigMap {nome} com {tamanho} bytes: acima de {LIMITE_CONFIGMAP}")
+    return cm
+
+
 def gerar_manifesto():
     base = BASE.read_text(encoding="utf-8")
     if not base.endswith("\n"):
         base += "\n"
-    # O volume do Deployment precisa mapear cada chave do ConfigMap ao seu caminho.
-    for arquivo in ARQUIVOS:
-        if f"key: {nome_chave(arquivo)}" not in base or f"path: {arquivo}" not in base:
-            falhar(f"base.yaml não mapeia o arquivo web/{arquivo} no volume 'codigo'")
-    cm = (
-        "---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n"
-        f"  name: {NOME_CONFIGMAP}\n  namespace: app-vulneravel-demo\n"
-        "  labels:\n    app.kubernetes.io/part-of: app-vulneravel-demo\ndata:\n"
-    )
-    tamanho = 0
-    for arquivo in ARQUIVOS:
-        conteudo = (WEB / arquivo).read_text(encoding="utf-8")
-        tamanho += len(conteudo.encode("utf-8"))
-        cm += f"  {nome_chave(arquivo)}: |\n" + bloco_yaml(arquivo, conteudo)
-    if tamanho > LIMITE_CONFIGMAP:
-        falhar(f"ConfigMap com {tamanho} bytes: acima de {LIMITE_CONFIGMAP}")
+    cm = "".join(gerar_configmap(componente, base) for componente in COMPONENTES)
     cabecalho = (
         "# GERADO por scripts/app_vulneravel.py. Não edite manualmente.\n"
         "# Fontes: app-vulneravel-demo/openshift/base.yaml e app-vulneravel-demo/web/.\n"

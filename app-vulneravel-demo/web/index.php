@@ -215,6 +215,30 @@ switch ($pagina) {
         echo layout('Administração', $corpo);
         break;
 
+    case 'sistema':
+        // Mostra o estado do backend interno consultando-o pela rede de pods.
+        // De propósito, revela o endereço interno do serviço vizinho (api-legada):
+        // é por aqui que quem inspeciona a aplicação comprometida descobre o
+        // backend legado e, com a SSRF da página "Abrir URL", alcança-o.
+        $api = env('AVD_API_URL', 'http://api-legada:8080');
+        $alvo = rtrim($api, '/') . '/status';
+        $estado = '';
+        try {
+            $estado = (string) @file_get_contents($alvo, false, stream_context_create(['http' => ['timeout' => 3]]));
+        } catch (Throwable $e) {
+            $estado = 'Erro: ' . $e->getMessage();
+        }
+        if ($estado === '') {
+            $estado = 'Backend indisponível (sem resposta de ' . $alvo . ').';
+        }
+        $corpo = '<h1>Sistema</h1>'
+            . '<div class="card"><p class="muted">Esta aplicação integra-se a um serviço interno legado para tarefas de retaguarda.</p>'
+            . '<p>Backend configurado: <code>' . h($api) . '</code></p>'
+            . '<p>Estado reportado por <code>' . h($alvo) . '</code>:</p>'
+            . '<pre>' . h(substr($estado, 0, 2000)) . '</pre></div>';
+        echo layout('Sistema', $corpo);
+        break;
+
     default:
         http_response_code(404);
         echo layout('Não encontrado', '<h1>Página não encontrada</h1><p><a href="?p=inicio">Início</a></p>');

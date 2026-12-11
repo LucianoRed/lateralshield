@@ -164,6 +164,9 @@ spec:
               value: app-vulneravel-mysql
             - name: AVD_DB_PORT
               value: "3306"
+            # Serviço interno legado com o qual a aplicação conversa (página "Sistema").
+            - name: AVD_API_URL
+              value: http://api-legada:8080
             - name: AVD_DB_NAME
               valueFrom:
                 secretKeyRef:
@@ -224,6 +227,87 @@ metadata:
 spec:
   selector:
     app.kubernetes.io/name: app-vulneravel-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# Serviço interno legado (api-legada): stand-in de um app server Java antigo com
+# o console de administração exposto sem autenticação. DE PROPÓSITO, não tem
+# rota: só é alcançável pela rede de pods. É o alvo do pivô a partir da aplicação
+# web comprometida; a contenção (openshift/contencao.yaml) corta esse caminho.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-legada
+  namespace: app-vulneravel-demo
+  labels:
+    app.kubernetes.io/name: api-legada
+    app.kubernetes.io/part-of: app-vulneravel-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api-legada
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api-legada
+        app.kubernetes.io/part-of: app-vulneravel-demo
+    spec:
+      containers:
+        - name: api
+          image: registry.access.redhat.com/ubi9/php-82:latest
+          # Inicia o httpd e o PHP da imagem, sem etapa de build.
+          args:
+            - /usr/libexec/s2i/run
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PHP_CLEAR_ENV
+              value: "OFF"
+            - name: DISPLAY_ERRORS
+              value: "OFF"
+            - name: HTTPD_START_SERVERS
+              value: "2"
+          volumeMounts:
+            - name: codigo
+              mountPath: /opt/app-root/src
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: codigo
+          configMap:
+            name: app-vulneravel-api
+            items:
+              - key: api.php
+                path: api.php
+              - key: .htaccess
+                path: .htaccess
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-legada
+  namespace: app-vulneravel-demo
+  labels:
+    app.kubernetes.io/part-of: app-vulneravel-demo
+spec:
+  selector:
+    app.kubernetes.io/name: api-legada
   ports:
     - name: http
       port: 8080
