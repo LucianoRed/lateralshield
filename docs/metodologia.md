@@ -98,7 +98,7 @@ Um controle de benefício alto e custo de implantação alto só entra no catál
 - Um controle opcional não tem prioridade: aparece como "opcional" no [índice do catálogo](../catalogo/INDICE.md) e não entra no nível de proteção do [Mission Control](../mission-control/README.md).
 - Onde a situação não existe, o controle é registrado como "não se aplica".
 
-O [LS-JBOSS-007](../catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md) é o exemplo: um filtro genérico de conteúdo no proxy, que barra uso legítimo com facilidade e só se justifica durante um incidente.
+O [LS-GER-003](../catalogo/geral/LS-GER-003-filtro-de-conteudo-com-modsecurity.md) é o exemplo: um filtro genérico de conteúdo no proxy, que barra uso legítimo com facilidade e só se justifica durante um incidente.
 
 ## Anatomia de um controle
 

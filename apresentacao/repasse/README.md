@@ -14,7 +14,7 @@ Os tempos somam 90 minutos e são os do convite.
 |---|---|---|---|
 | | 1 | Capa | Do que trata a sessão: avaliar, aplicar e verificar |
 | | 2 | Hoje | Os seis blocos e o resultado esperado: conduzir uma avaliação |
-| 1 · 10 min | 3 | O método | A premissa é assumir o comprometimento. 51 controles em quatro tecnologias e três pilares. Conter é o que costuma estar abandonado |
+| 1 · 10 min | 3 | O método | A premissa é assumir o comprometimento. 53 controles em quatro tecnologias, mais a categoria geral, e três pilares. Conter é o que costuma estar abandonado |
 | | 4 | Critério 80/20 | Três notas por controle: benefício (quanto protege), impacto (o que a implantação pode quebrar ou mudar na rotina) e esforço (trabalho de implantar e manter). A prioridade sai do benefício e do pior entre impacto e esforço. "Impacto" é sempre o de implantar, nunca o ganho de segurança. 80/20 é critério de entrada, e não uma promessa de redução de risco |
 | 2 · 15 min | 5 | O percurso | **O slide central.** Os seis passos. Só no passo 5 os sistemas do cliente são alterados. Voltar a este slide ao fim de cada passo |
 | | 6 | 1 · A conversa | O [deck de proposta](../cliente/README.md) termina em três pedidos: data, ponto focal e acesso de leitura |
@@ -26,7 +26,7 @@ Os tempos somam 90 minutos e são os do convite.
 | | 12 | 6 · A verificação | A avaliação se repete, porque a configuração se degrada. E o relato de quem executou é o que leva um controle de `rascunho` a `validado` |
 | 6 · 15 min | 13 | Sala de crise | Para o cliente que já está em incidente: o guia de crise e as medidas de emergência, usados fora do ambiente afetado |
 | | 14 | Papéis | O que se pede do cliente e o que fica do nosso lado. A divisão entre TAM e Consultor está em aberto |
-| | 15 | Estado atual | Dizer com clareza: os 51 controles estão em rascunho, a automação não rodou em host real e o manifesto do Mission Control não foi aplicado em cluster |
+| | 15 | Estado atual | Dizer com clareza: os 53 controles estão em rascunho, a automação não rodou em host real e o manifesto do Mission Control não foi aplicado em cluster |
 | | 16 | A mensagem | O que dizer ao cliente e o que não prometer |
 | | 17 | Encerramento | Três pedidos aos participantes: rodar no laboratório, escolher um cliente e devolver o resultado |
 
@@ -43,15 +43,15 @@ Os números vêm do catálogo e dos documentos. Atualize o deck quando eles muda
 
 | Slide | Número | Fonte |
 |---|---|---|
-| 3 | 51 controles; 13, 14, 8 e 16 por tecnologia; 12, 29 e 10 por pilar | [catalogo/INDICE.md](../../catalogo/INDICE.md) |
-| 4 | 20 de prioridade 1, 30 de prioridade 2, 0 de impacto ou esforço alto | [catalogo/INDICE.md](../../catalogo/INDICE.md), pela matriz de [docs/metodologia.md](../../docs/metodologia.md) |
+| 3 | 53 controles; 13, 14, 6, 16 e 4 por tecnologia (a última é a categoria geral); 13, 30 e 10 por pilar | [catalogo/INDICE.md](../../catalogo/INDICE.md) |
+| 4 | 20 de prioridade 1, 32 de prioridade 2, 1 opcional | [catalogo/INDICE.md](../../catalogo/INDICE.md), pela matriz de [docs/metodologia.md](../../docs/metodologia.md) |
 | 6 | Os três pedidos | Encerramento do [deck do cliente](../cliente/index.html) |
 | 7 | Uso de `sudo` e de `oc` nas avaliações | `become: true` em `automacao/playbooks/avaliar_rhel_jboss.yml` e o cabeçalho de `automacao/playbooks/avaliar_openshift.yml` |
 | 8 | 11 controles com playbook de avaliação (8 e 3) e 40 sem; os dois comandos | [automacao/README.md](../../automacao/README.md) |
 | 9 | 20 perguntas e a numeração dos cinco blocos | [docs/avaliacao-de-processos.md](../../docs/avaliacao-de-processos.md) |
 | 10 | Formatos do relatório em cada forma de uso | [mission-control/README.md](../../mission-control/README.md) |
 | 11 | Sequência do LS-JBOSS-002 e o fato de ser a única role de aplicação | [automacao/README.md](../../automacao/README.md) |
-| 12 e 15 | 51 em rascunho, nenhum validado nem em produção | [catalogo/INDICE.md](../../catalogo/INDICE.md); significado dos status em [CONTRIBUTING.md](../../CONTRIBUTING.md) |
+| 12 e 15 | 53 em rascunho, nenhum validado nem em produção | [catalogo/INDICE.md](../../catalogo/INDICE.md); significado dos status em [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 | 13 | 43 itens em 7 seções; 10 medidas de emergência | [docs/guia-de-crise.md](../../docs/guia-de-crise.md) e [docs/recomendacoes-para-incidentes.md](../../docs/recomendacoes-para-incidentes.md) |
 | 15 | Estado da automação e do Mission Control | Seções "Estado" de [automacao/README.md](../../automacao/README.md) e de [mission-control/README.md](../../mission-control/README.md) |
 

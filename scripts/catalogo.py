@@ -18,7 +18,12 @@ TECNOLOGIAS = {
     "rhel": ("Red Hat Enterprise Linux", "LS-RHEL-"),
     "jboss-eap": ("Red Hat JBoss EAP", "LS-JBOSS-"),
     "aap": ("Red Hat Ansible Automation Platform", "LS-AAP-"),
+    # Controles que não pertencem a um produto: valem para aplicações de qualquer tecnologia
+    # nos ambientes Red Hat (o filtro no Apache httpd, o pipeline de entrega, o isolamento de namespaces).
+    "geral": ("Geral", "LS-GER-"),
 }
+# Tecnologias que são produtos Red Hat. A categoria "geral" não tem CVEs nem tabela de verificação própria.
+PRODUTOS = [t for t in TECNOLOGIAS if t != "geral"]
 VALORES = {
     "pilar": ["prevenir", "conter", "detectar"],
     "beneficio": ["alto", "medio", "baixo"],
@@ -120,6 +125,9 @@ def gerar_indice(controles):
         "",
         "Controles do LateralShield para tecnologias Red Hat. "
         "A prioridade segue o filtro 80/20 da [metodologia](../docs/metodologia.md).",
+        "",
+        "Os controles da categoria **Geral** não pertencem a um produto: valem para aplicações de qualquer "
+        "tecnologia nos ambientes Red Hat.",
         "",
         "Cada controle tem três notas. **Benefício** é quanto ele protege: quanto maior, melhor. "
         "**Impacto** é o que a implantação pode quebrar ou mudar na rotina, e **Esforço** é o trabalho "

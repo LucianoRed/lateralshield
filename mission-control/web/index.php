@@ -25,6 +25,9 @@ const MC_CVE = '/^CVE-\d{4}-\d{4,7}$/';
 // Item acrescentado manualmente ao plano de ação: o identificador é criado pela página.
 const MC_ACAO = '/^ACAO-[A-Z0-9]{6,12}$/';
 const MC_FORMATO = 'lateralshield-mission-control';
+// Controles que mudaram de identificador: o registro feito com o antigo passa para o novo.
+// O mesmo par fica em IDS_ANTIGOS, no index.html. Um identificador antigo nunca é reaproveitado.
+const MC_IDS_ANTIGOS = ['LS-JBOSS-006' => 'LS-GER-002', 'LS-JBOSS-007' => 'LS-GER-003'];
 const MC_META = ['organizacao' => 200, 'ambiente' => 200, 'responsavel' => 200, 'inicio' => 10, 'observacoes' => 2000];
 const MC_SENHA_MINIMA = 10;
 
@@ -157,7 +160,32 @@ function banco(): PDO
             $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
         }
     }
+    migrar_ids($pdo);
     return $pdo;
+}
+
+/**
+ * Passa para o identificador novo os registros feitos com um identificador antigo.
+ * Se o novo já tem registro, ele foi feito depois da mudança e prevalece: o antigo sai.
+ */
+function migrar_ids(PDO $pdo): void
+{
+    $antigos = array_keys(MC_IDS_ANTIGOS);
+    $consulta = $pdo->prepare('SELECT id FROM mc_item WHERE id IN (' . implode(',', array_fill(0, count($antigos), '?')) . ')');
+    $consulta->execute($antigos);
+    foreach ($consulta->fetchAll(PDO::FETCH_COLUMN) as $antigo) {
+        $existe = $pdo->prepare('SELECT COUNT(*) FROM mc_item WHERE id = ?');
+        $existe->execute([MC_IDS_ANTIGOS[$antigo]]);
+        try {
+            if ((int) $existe->fetchColumn() === 0) {
+                $pdo->prepare('UPDATE mc_item SET id = ? WHERE id = ?')->execute([MC_IDS_ANTIGOS[$antigo], $antigo]);
+            } else {
+                $pdo->prepare('DELETE FROM mc_item WHERE id = ?')->execute([$antigo]);
+            }
+        } catch (PDOException $e) {
+            // Outra requisição migrou o mesmo registro ao mesmo tempo: o próximo acesso confere de novo.
+        }
+    }
 }
 
 function agora(): string
@@ -455,6 +483,15 @@ try {
         $ignorados = 0;
         foreach ($corpo['itens'] as $id => $entrada) {
             $id = (string) $id;
+            // Cópia feita antes de um controle mudar de identificador: o registro vai para o novo,
+            // a não ser que a própria cópia já traga o novo.
+            if (isset(MC_IDS_ANTIGOS[$id])) {
+                if (array_key_exists(MC_IDS_ANTIGOS[$id], $corpo['itens'])) {
+                    $ignorados++;
+                    continue;
+                }
+                $id = MC_IDS_ANTIGOS[$id];
+            }
             if (tipo_de_item($id) === null || !is_array($entrada)) {
                 $ignorados++;
                 continue;

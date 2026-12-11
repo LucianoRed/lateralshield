@@ -4,6 +4,8 @@
 
 Controles do LateralShield para tecnologias Red Hat. A prioridade segue o filtro 80/20 da [metodologia](../docs/metodologia.md).
 
+Os controles da categoria **Geral** não pertencem a um produto: valem para aplicações de qualquer tecnologia nos ambientes Red Hat.
+
 Cada controle tem três notas. **Benefício** é quanto ele protege: quanto maior, melhor. **Impacto** é o que a implantação pode quebrar ou mudar na rotina, e **Esforço** é o trabalho de implantar e manter: nos dois, quanto menor, melhor. A prioridade sai do benefício e do custo de implantação, que é a pior nota entre impacto e esforço.
 
 Um controle **opcional** tem benefício alto e custo de implantação alto: não tem prioridade e só entra quando vale a justificativa registrada no próprio controle.
@@ -54,8 +56,6 @@ Um controle **opcional** tem benefício alto e custo de implantação alto: não
 | [LS-JBOSS-003](jboss-eap/LS-JBOSS-003-auditoria-de-processos.md) | Auditar a execução de processos pelo usuário do JBoss | detectar | alto | baixo | baixo | 1 | rascunho |
 | [LS-JBOSS-004](jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md) | Enviar os logs do JBoss EAP para um syslog central | detectar | alto | baixo | baixo | 1 | rascunho |
 | [LS-JBOSS-005](jboss-eap/LS-JBOSS-005-jvm-sem-execucao-de-programas.md) | Impedir que a JVM do JBoss execute shell e outros programas do sistema | conter | alto | medio | medio | 2 | rascunho |
-| [LS-JBOSS-006](jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md) | Bloquear no Apache httpd as requisições que alcançam falhas de aplicações sem correção | conter | alto | medio | medio | 2 | rascunho |
-| [LS-JBOSS-007](jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md) | Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell | conter | alto | alto | medio | opcional | rascunho |
 | [LS-JBOSS-008](jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) | Atualizar o JBoss EAP por procedimento automatizado e ensaiado, uma instância por vez | prevenir | alto | medio | medio | 2 | rascunho |
 
 ## Red Hat Ansible Automation Platform
@@ -78,3 +78,12 @@ Um controle **opcional** tem benefício alto e custo de implantação alto: não
 | [LS-AAP-014](aap/LS-AAP-014-sem-segredos-em-playbooks-e-extra-vars.md) | Eliminar segredos de playbooks e extra_vars | conter | alto | baixo | medio | 2 | rascunho |
 | [LS-AAP-015](aap/LS-AAP-015-tls-verify-full-no-postgresql.md) | Exigir TLS verify-full nas conexões com o PostgreSQL | conter | alto | medio | medio | 2 | rascunho |
 | [LS-AAP-016](aap/LS-AAP-016-assinatura-e-aprovacao-no-hub.md) | Assinar e aprovar conteúdo no private automation hub | prevenir | alto | medio | medio | 2 | rascunho |
+
+## Geral
+
+| Controle | Título | Pilar | Benefício | Impacto | Esforço | Prioridade | Status |
+|---|---|---|---|---|---|---|---|
+| [LS-GER-001](geral/LS-GER-001-isolar-namespaces-com-uma-networkpolicy.md) | Isolar todos os namespaces de aplicação com uma única NetworkPolicy | conter | alto | medio | baixo | 2 | rascunho |
+| [LS-GER-002](geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md) | Bloquear no Apache httpd as requisições que alcançam falhas de aplicações sem correção | conter | alto | medio | medio | 2 | rascunho |
+| [LS-GER-003](geral/LS-GER-003-filtro-de-conteudo-com-modsecurity.md) | Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell | conter | alto | alto | medio | opcional | rascunho |
+| [LS-GER-004](geral/LS-GER-004-pipeline-revisado-para-correcao-rapida.md) | Revisar o pipeline de entrega para que uma correção de segurança chegue à produção em horas | prevenir | alto | medio | medio | 2 | rascunho |

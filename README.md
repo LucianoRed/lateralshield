@@ -72,7 +72,7 @@ Linhas contínuas são tráfego permitido, linhas tracejadas são tentativas de 
 | **Conter** | Bloqueia os caminhos tracejados: o componente invadido só alcança o que realmente usa | [LS-JBOSS-002](catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md), [LS-RHEL-001](catalogo/rhel/LS-RHEL-001-ssh-somente-de-origens-administrativas.md), [LS-OCP-001](catalogo/openshift/LS-OCP-001-machine-config-server.md), [LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md), [LS-AAP-001](catalogo/aap/LS-AAP-001-chave-de-automacao-restrita.md) |
 | **Detectar** | Transforma cada tentativa bloqueada e cada comando anômalo em alerta | [LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md), [LS-OCP-003](catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md), [LS-JBOSS-003](catalogo/jboss-eap/LS-JBOSS-003-auditoria-de-processos.md), [LS-JBOSS-004](catalogo/jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md) e os registros de bloqueio dos controles de contenção |
 
-O diagrama mostra só uma parte do catálogo. O [índice](catalogo/INDICE.md) lista todos os controles de OpenShift, RHEL, JBoss EAP e Ansible Automation Platform, com pilar e prioridade.
+O diagrama mostra só uma parte do catálogo. O [índice](catalogo/INDICE.md) lista todos os controles de OpenShift, RHEL, JBoss EAP e Ansible Automation Platform, e os da categoria geral, com pilar e prioridade.
 
 ## Escopo tecnológico
 
@@ -82,6 +82,7 @@ O diagrama mostra só uma parte do catálogo. O [índice](catalogo/INDICE.md) li
 | **Red Hat Enterprise Linux (RHEL)** | Hardening do sistema operacional, segmentação, controle de acesso, serviços e monitoramento |
 | **Red Hat JBoss EAP** | Proteção de middleware, especialmente versões legadas que não podem ser atualizadas imediatamente |
 | **Red Hat Ansible Automation Platform** | Automação de assessments, aplicação de controles e verificação de conformidade |
+| **Geral** | Controles que não pertencem a um produto e valem para aplicações de qualquer tecnologia nos ambientes acima: isolamento de namespaces, filtro no Apache httpd à frente da aplicação e o pipeline de entrega das correções |
 
 Outras tecnologias Red Hat podem entrar no escopo conforme a relevância dos riscos e a disponibilidade de contribuições. Ferramentas de terceiros são aceitas quando necessárias para proteger ambientes Red Hat, sem desviar o foco do projeto.
 

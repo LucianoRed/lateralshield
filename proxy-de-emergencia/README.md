@@ -4,7 +4,7 @@ Uma imagem do Apache httpd da Red Hat e um script que a colocam, em minutos, **e
 
 É a forma pronta, para o OpenShift, da recomendação [Proteger a aplicação vulnerável com um proxy reverso](../docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso). Serve para ganhar tempo durante um incidente ou enquanto a correção não sai. Não corrige a aplicação e não substitui a atualização do JBoss.
 
-Não é um controle do catálogo: não tem identificador, status nem validador. Se o proxy for ficar, siga o controle permanente equivalente, o [LS-JBOSS-006](../catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).
+Não é um controle do catálogo: não tem identificador, status nem validador. Se o proxy for ficar, siga o controle permanente equivalente, o [LS-GER-002](../catalogo/geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md).
 
 > **Estado: rascunho.** Testado em contêineres, em um Kubernetes local (k3s) e em **um** cluster OpenShift 4.22 de laboratório, com um JBoss AS 6 de teste. Veja [Estado](#estado) antes de usar e comece por um namespace de homologação.
 
@@ -178,7 +178,7 @@ oc -n <namespace> set env deployment/ls-proxy-<service> LS_PROXY_TEMPO_LIMITE=90
 
 ### Regras adicionais
 
-Para negar por método, por parâmetro ou com outra lógica, o proxy lê arquivos `*.conf` do ConfigMap `ls-proxy-regras`, se ele existir no namespace. É a sintaxe do Apache httpd, como nos passos 2 e 3 do [LS-JBOSS-006](../catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md):
+Para negar por método, por parâmetro ou com outra lógica, o proxy lê arquivos `*.conf` do ConfigMap `ls-proxy-regras`, se ele existir no namespace. É a sintaxe do Apache httpd, como nos passos 2 e 3 do [LS-GER-002](../catalogo/geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md):
 
 ```apache
 # Motivo: <incidente ou falha>. Dono: <time>. Revisar em: <data>.
@@ -197,7 +197,7 @@ oc -n <namespace> rollout status deployment/ls-proxy-<service>
 - **Um erro de sintaxe impede os pods novos de iniciar.** Os antigos continuam atendendo, e o `rollout status` não termina: veja o log do pod novo, corrija e reinicie.
 - A configuração da imagem carrega poucos módulos. Uma regra que precise de outro o carrega no próprio arquivo, por exemplo `LoadModule rewrite_module modules/mod_rewrite.so`.
 - Quem pode alterar esse ConfigMap controla o que o proxy nega e o que deixa passar.
-- O ModSecurity está na imagem base, mas a configuração do proxy não o usa. As regras de conteúdo do LS-JBOSS-006 e do [LS-JBOSS-007](../catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md) não fazem parte desta versão.
+- O ModSecurity está na imagem base, mas a configuração do proxy não o usa. As regras de conteúdo do LS-GER-002 e do [LS-GER-003](../catalogo/geral/LS-GER-003-filtro-de-conteudo-com-modsecurity.md) não fazem parte desta versão.
 
 ## Fechar o caminho direto
 

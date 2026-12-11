@@ -40,7 +40,7 @@ O controle não corrige a aplicação implantada no JBoss: falhas no código e n
 
 ## Pré-requisitos
 
-- **Uma versão que recebe correções.** EAP 8.x, ou EAP 6 e 7.4 com contrato de suporte estendido. Para o EAP 5, e para versões sem contrato, registre o controle como "não se aplica". Proteja a instância com os controles de contenção ([LS-JBOSS-002](LS-JBOSS-002-egress-por-usuario.md), [LS-JBOSS-005](LS-JBOSS-005-jvm-sem-execucao-de-programas.md), [LS-JBOSS-006](LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md)) e trate a migração.
+- **Uma versão que recebe correções.** EAP 8.x, ou EAP 6 e 7.4 com contrato de suporte estendido. Para o EAP 5, e para versões sem contrato, registre o controle como "não se aplica". Proteja a instância com os controles de contenção ([LS-JBOSS-002](LS-JBOSS-002-egress-por-usuario.md), [LS-JBOSS-005](LS-JBOSS-005-jvm-sem-execucao-de-programas.md), [LS-GER-002](../geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md)) e trate a migração.
 - **Saber como cada instância foi instalada:** pelo ZIP ou pelo instalador, ou por RPM. O jeito de atualizar é diferente, e o EAP instalado por RPM não pode ser atualizado pelo CLI.
 - **Mais de uma instância atrás de um balanceador** (Apache httpd com `mod_proxy` ou `mod_cluster`), para atualizar uma enquanto as outras atendem. Com uma instância só, cada atualização é uma indisponibilidade curta, e o controle continua valendo.
 - **A atualização ao alcance dos servidores:**
@@ -177,7 +177,7 @@ Pelo método de instalação, com a instância fora do balanceador:
 
 - **RPM:** `dnf history undo <número da transação>`, ou o modo `desfazer` do playbook do [LS-RHEL-013](../rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md).
 
-Voltar a versão anterior reabre a falha corrigida. Use só quando a atualização quebrou a aplicação, e proteja a instância enquanto isso com o filtro no proxy ([LS-JBOSS-006](LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md)) e os controles de contenção.
+Voltar a versão anterior reabre a falha corrigida. Use só quando a atualização quebrou a aplicação, e proteja a instância enquanto isso com o filtro no proxy ([LS-GER-002](../geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md)) e os controles de contenção.
 
 Para remover o controle, desative o job da automação. Nada fica instalado nos servidores.
 

@@ -12,6 +12,7 @@ O catálogo reúne os controles do LateralShield para tecnologias Red Hat. Cada 
 | [rhel/](rhel/) | Red Hat Enterprise Linux | `LS-RHEL-` |
 | [jboss-eap/](jboss-eap/) | Red Hat JBoss EAP | `LS-JBOSS-` |
 | [aap/](aap/) | Red Hat Ansible Automation Platform | `LS-AAP-` |
+| [geral/](geral/) | Geral: controles que valem para aplicações de qualquer tecnologia nos ambientes Red Hat | `LS-GER-` |
 
 ## Metadados
 
@@ -19,7 +20,7 @@ O catálogo reúne os controles do LateralShield para tecnologias Red Hat. Cada 
 |---|---|
 | `id` | Prefixo da tecnologia e número sequencial, igual ao início do nome do arquivo |
 | `titulo` | Título curto |
-| `tecnologia` | `openshift`, `rhel`, `jboss-eap`, `aap` |
+| `tecnologia` | `openshift`, `rhel`, `jboss-eap`, `aap`, `geral` |
 | `pilar` | `prevenir`, `conter`, `detectar` |
 | `beneficio` | `alto`, `medio`, `baixo`: quanto o controle protege. Quanto maior, melhor |
 | `impacto` | `baixo`, `medio`, `alto`: o que a implantação pode quebrar ou mudar na rotina. Quanto menor, melhor |

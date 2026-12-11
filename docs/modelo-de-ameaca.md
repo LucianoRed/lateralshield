@@ -89,11 +89,11 @@ Ficam fora do escopo: ataques físicos, comprometimento da cadeia de suprimentos
 | Saída irrestrita do JBoss | [LS-JBOSS-002](../catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md) |
 | JBoss invadido executa shell e ferramentas do host | [LS-JBOSS-005](../catalogo/jboss-eap/LS-JBOSS-005-jvm-sem-execucao-de-programas.md) |
 | Interfaces de gerenciamento do JBoss expostas | [LS-JBOSS-001](../catalogo/jboss-eap/LS-JBOSS-001-interfaces-de-gerenciamento.md) |
-| Falha conhecida em aplicação que não pode ser corrigida continua alcançável | [LS-JBOSS-006](../catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md) |
+| Falha conhecida em aplicação que não pode ser corrigida continua alcançável | [LS-GER-002](../catalogo/geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md) |
 | Invasão do JBoss passa despercebida | [LS-JBOSS-003](../catalogo/jboss-eap/LS-JBOSS-003-auditoria-de-processos.md), [LS-JBOSS-004](../catalogo/jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md) |
 | Ponto de entrada pela web não fica registrado | [LS-OCP-003](../catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md) |
 | Machine Config Server acessível | [LS-OCP-001](../catalogo/openshift/LS-OCP-001-machine-config-server.md) |
-| Rede de pods plana | [LS-OCP-002](../catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md), [LS-OCP-012](../catalogo/openshift/LS-OCP-012-adminnetworkpolicy.md) |
+| Rede de pods plana | [LS-OCP-002](../catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md), [LS-GER-001](../catalogo/geral/LS-GER-001-isolar-namespaces-com-uma-networkpolicy.md), [LS-OCP-012](../catalogo/openshift/LS-OCP-012-adminnetworkpolicy.md) |
 | Contêiner com root, SCC privilegiada ou acesso ao host | [LS-OCP-008](../catalogo/openshift/LS-OCP-008-scc-privilegiadas-so-com-justificativa.md), [LS-OCP-009](../catalogo/openshift/LS-OCP-009-conteineres-sem-root-e-sem-acesso-ao-host.md) |
 | Token de service account e Secrets com alcance além do necessário | [LS-OCP-010](../catalogo/openshift/LS-OCP-010-service-account-dedicada-por-workload.md), [LS-OCP-011](../catalogo/openshift/LS-OCP-011-acesso-a-secrets-restrito-por-rbac.md), [LS-OCP-013](../catalogo/openshift/LS-OCP-013-sem-credenciais-embutidas.md) |
 | Conta administrativa do OpenShift excessiva ou sem dono | [LS-OCP-004](../catalogo/openshift/LS-OCP-004-remover-kubeadmin.md), [LS-OCP-005](../catalogo/openshift/LS-OCP-005-restringir-cluster-admin.md) |
@@ -114,6 +114,7 @@ Ficam fora do escopo: ataques físicos, comprometimento da cadeia de suprimentos
 | Imagem da aplicação continua com a falha já corrigida na imagem base da Red Hat | [LS-OCP-014](../catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) |
 | JBoss EAP continua com a falha já corrigida pela Red Hat | [LS-JBOSS-008](../catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) |
 | Servidor RHEL continua com a falha já corrigida pela Red Hat | [LS-RHEL-013](../catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) |
+| Correção da aplicação espera o fluxo normal do pipeline de entrega | [LS-GER-004](../catalogo/geral/LS-GER-004-pipeline-revisado-para-correcao-rapida.md) |
 | Uso indevido do AAP passa despercebido | [LS-AAP-007](../catalogo/aap/LS-AAP-007-logs-e-activity-stream-em-agregador.md) |
 
 Os caminhos ainda sem controle publicado estão no [roadmap](roadmap.md).

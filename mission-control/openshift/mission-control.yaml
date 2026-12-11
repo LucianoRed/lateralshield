@@ -733,6 +733,18 @@ data:
         ['plano', 'Plano de ação'], ['incidentes', 'Sala de crise'], ['dns', 'DNS Intelligence'], ['relatorio', 'Relatório e dados']
       ];
       const CHAVE = 'lateralshield-mission-control-v1';
+      // Controles que mudaram de identificador. O mesmo par fica em MC_IDS_ANTIGOS, no index.php.
+      const IDS_ANTIGOS = { 'LS-JBOSS-006': 'LS-GER-002', 'LS-JBOSS-007': 'LS-GER-003' };
+      // Passa para o identificador novo o registro feito com o antigo, a não ser que o novo já tenha registro.
+      function migrarIds(itens) {
+        const r = {};
+        Object.keys(itens).forEach(id => {
+          const novo = IDS_ANTIGOS[id];
+          if (!novo) r[id] = itens[id];
+          else if (!Object.prototype.hasOwnProperty.call(itens, novo)) r[novo] = itens[id];
+        });
+        return r;
+      }
       const BASE = location.protocol === 'file:' ? '../../' : D.repositorio + '/blob/main/';
       // Endereço absoluto da API, sem usuário e senha, mesmo que a página tenha sido aberta com eles no endereço.
       const API = location.origin + location.pathname.replace(/[^/]*$/, '') + 'api/';
@@ -858,7 +870,7 @@ data:
       function carregarLocal() {
         try {
           const j = JSON.parse(localStorage.getItem(CHAVE) || '{}');
-          E.meta = j.meta || {}; E.itens = j.itens || {};
+          E.meta = j.meta || {}; E.itens = migrarIds(j.itens || {});
         } catch (e) { /* armazenamento indisponível: a página funciona sem guardar */ }
       }
       function marcar(ok, mensagem) {
@@ -1334,15 +1346,15 @@ data:
           ambientes: [1040, 940, 200, 'Todos os ambientes']
         },
         arestas: {
-          'LS-JBOSS-001': ['jboss', 'consoles'], 'LS-JBOSS-002': ['jboss', 'rede'], 'LS-JBOSS-005': ['jboss', 'comandos'], 'LS-JBOSS-006': ['jboss', 'falhas'], 'LS-OCP-001': ['jboss', 'mcs'],
+          'LS-JBOSS-001': ['jboss', 'consoles'], 'LS-JBOSS-002': ['jboss', 'rede'], 'LS-JBOSS-005': ['jboss', 'comandos'], 'LS-GER-002': ['jboss', 'falhas'], 'LS-GER-001': ['pod', 'pods'], 'LS-OCP-001': ['jboss', 'mcs'],
           'LS-OCP-002': ['pod', 'pods'], 'LS-OCP-008': ['pod', 'no'], 'LS-OCP-010': ['pod', 'secrets'], 'LS-OCP-004': ['conta', 'plano'],
           'LS-RHEL-001': ['rhel', 'ssh'], 'LS-RHEL-004': ['rhel', 'root'], 'LS-RHEL-006': ['rhel', 'processos'], 'LS-RHEL-008': ['rhel', 'redes'],
           'LS-AAP-001': ['automacao', 'gerenciados'], 'LS-AAP-002': ['automacao', 'aap'], 'LS-AAP-004': ['aap', 'credenciais'], 'LS-AAP-009': ['aap', 'ambientes'],
           'LS-AAP-012': ['automacao', 'aap'], 'LS-AAP-013': ['automacao', 'aap'], 'LS-AAP-014': ['aap', 'credenciais'], 'LS-AAP-015': ['aap', 'credenciais'], 'LS-AAP-016': ['automacao', 'aap']
         },
-        // Também aqui ficam os controles que agem no próprio ponto de entrada, como a correção rápida (LS-OCP-014, LS-JBOSS-008 e LS-RHEL-013).
+        // Também aqui ficam os controles que agem no próprio ponto de entrada, como a correção rápida (LS-OCP-014, LS-JBOSS-008, LS-RHEL-013 e LS-GER-004).
         sensores: { 'LS-JBOSS-003': 'jboss', 'LS-OCP-003': 'pod', 'LS-OCP-006': 'plano', 'LS-RHEL-002': 'rhel', 'LS-RHEL-003': 'rhel', 'LS-AAP-007': 'aap',
-          'LS-OCP-014': 'pod', 'LS-JBOSS-008': 'jboss', 'LS-RHEL-013': 'rhel' }
+          'LS-OCP-014': 'pod', 'LS-JBOSS-008': 'jboss', 'LS-RHEL-013': 'rhel', 'LS-GER-004': 'pod' }
       };
       const ESTADOS = ['mitigado', 'parcial', 'aberto', 'desconhecido', 'fora'];
       const ROT_ESTADO = {
@@ -1834,7 +1846,7 @@ data:
         if (!j || j.formato !== FORMATO || !j.itens || typeof j.itens !== 'object' || Array.isArray(j.itens)) { alert('O arquivo não é uma exportação do Mission Control.'); return; }
         const meta = {};
         Object.keys(j.meta && typeof j.meta === 'object' ? j.meta : {}).forEach(k => { if (typeof j.meta[k] === 'string') meta[k] = j.meta[k]; });
-        const itens = itensValidos(j.itens), n = Object.keys(itens).length, ignorados = Object.keys(j.itens).length - n, atuais = Object.keys(E.itens).length;
+        const itens = itensValidos(migrarIds(j.itens)), n = Object.keys(itens).length, ignorados = Object.keys(j.itens).length - n, atuais = Object.keys(E.itens).length;
         const de = tipo => Object.keys(itens).filter(id => tipoDe(id) === tipo).length;
         const tr = (a, b) => '<tr><th>' + a + '</th><td>' + b + '</td></tr>';
         importacao = { meta: meta, itens: itens };
@@ -2083,6 +2095,9 @@ data:
     // Item acrescentado manualmente ao plano de ação: o identificador é criado pela página.
     const MC_ACAO = '/^ACAO-[A-Z0-9]{6,12}$/';
     const MC_FORMATO = 'lateralshield-mission-control';
+    // Controles que mudaram de identificador: o registro feito com o antigo passa para o novo.
+    // O mesmo par fica em IDS_ANTIGOS, no index.html. Um identificador antigo nunca é reaproveitado.
+    const MC_IDS_ANTIGOS = ['LS-JBOSS-006' => 'LS-GER-002', 'LS-JBOSS-007' => 'LS-GER-003'];
     const MC_META = ['organizacao' => 200, 'ambiente' => 200, 'responsavel' => 200, 'inicio' => 10, 'observacoes' => 2000];
     const MC_SENHA_MINIMA = 10;
 
@@ -2215,7 +2230,32 @@ data:
                 $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
             }
         }
+        migrar_ids($pdo);
         return $pdo;
+    }
+
+    /**
+     * Passa para o identificador novo os registros feitos com um identificador antigo.
+     * Se o novo já tem registro, ele foi feito depois da mudança e prevalece: o antigo sai.
+     */
+    function migrar_ids(PDO $pdo): void
+    {
+        $antigos = array_keys(MC_IDS_ANTIGOS);
+        $consulta = $pdo->prepare('SELECT id FROM mc_item WHERE id IN (' . implode(',', array_fill(0, count($antigos), '?')) . ')');
+        $consulta->execute($antigos);
+        foreach ($consulta->fetchAll(PDO::FETCH_COLUMN) as $antigo) {
+            $existe = $pdo->prepare('SELECT COUNT(*) FROM mc_item WHERE id = ?');
+            $existe->execute([MC_IDS_ANTIGOS[$antigo]]);
+            try {
+                if ((int) $existe->fetchColumn() === 0) {
+                    $pdo->prepare('UPDATE mc_item SET id = ? WHERE id = ?')->execute([MC_IDS_ANTIGOS[$antigo], $antigo]);
+                } else {
+                    $pdo->prepare('DELETE FROM mc_item WHERE id = ?')->execute([$antigo]);
+                }
+            } catch (PDOException $e) {
+                // Outra requisição migrou o mesmo registro ao mesmo tempo: o próximo acesso confere de novo.
+            }
+        }
     }
 
     function agora(): string
@@ -2513,6 +2553,15 @@ data:
             $ignorados = 0;
             foreach ($corpo['itens'] as $id => $entrada) {
                 $id = (string) $id;
+                // Cópia feita antes de um controle mudar de identificador: o registro vai para o novo,
+                // a não ser que a própria cópia já traga o novo.
+                if (isset(MC_IDS_ANTIGOS[$id])) {
+                    if (array_key_exists(MC_IDS_ANTIGOS[$id], $corpo['itens'])) {
+                        $ignorados++;
+                        continue;
+                    }
+                    $id = MC_IDS_ANTIGOS[$id];
+                }
                 if (tipo_de_item($id) === null || !is_array($entrada)) {
                     $ignorados++;
                     continue;
@@ -3394,6 +3443,11 @@ data:
        "id": "aap",
        "nome": "Red Hat Ansible Automation Platform",
        "curto": "AAP"
+      },
+      {
+       "id": "geral",
+       "nome": "Geral",
+       "curto": "Geral"
       }
      ],
      "controles": [
@@ -3942,42 +3996,6 @@ data:
        "avaliacao": "Descubra o usuário, o UID e o diretório do JDK em uso:\n\n```bash\nps -o user=,pid=,cmd= -C java | grep -i jboss\nreadlink -f /proc/$(pgrep -o -u jboss java)/exe\n```\n\nO segundo comando devolve o caminho real da JVM, por exemplo um diretório abaixo de `/usr/lib/jvm/`. Anote o diretório: a regra usa esse prefixo.\n\nVerifique se há bloqueio:\n\n```bash\nsystemctl is-active fapolicyd\nfapolicyd-cli --list | grep -E 'perm=execute.*uid='\n```\n\n- `fapolicyd` inativo, ou nenhuma regra com o UID do JBoss: a JVM executa qualquer programa do host, **exposto**.\n- Regra com `allow_log`: em observação, ainda sem bloqueio.\n- Regra com `deny_log` ou `deny_audit`, com o UID e o diretório corretos: controle ativo.\n\nVeja também o que a JVM executa hoje, pela auditoria do LS-JBOSS-003. Tudo o que aparecer fora da partida do serviço precisa ser entendido antes do bloqueio:\n\n```bash\nausearch -k ls_jboss_exec -i --start this-month | grep -o 'exe=[^ ]*' | sort | uniq -c\n```"
       },
       {
-       "id": "LS-JBOSS-006",
-       "titulo": "Bloquear no Apache httpd as requisições que alcançam falhas de aplicações sem correção",
-       "tecnologia": "jboss-eap",
-       "pilar": "conter",
-       "nota_beneficio": "alto",
-       "impacto": "medio",
-       "esforco": "medio",
-       "custo": "medio",
-       "prioridade": 2,
-       "versoes": "JBoss EAP 5.x, 6.x, 7.x e 8.x atrás de Apache httpd 2.4 (RHEL 8 e 9, ou Red Hat JBoss Core Services)",
-       "status": "rascunho",
-       "arquivo": "catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md",
-       "problema": "Toda instalação antiga de JBoss tem aplicações que ninguém consegue atualizar: o código-fonte se perdeu, o fornecedor deixou de existir, a versão do EAP saiu de suporte ou a homologação leva meses. Quando uma falha é descoberta em uma delas, por um boletim, um teste de invasão ou um incidente, a correção não chega a tempo. Às vezes não chega nunca.",
-       "beneficio": "A requisição que alcança a falha é negada no proxy, antes de chegar à aplicação, e fica registrada. A aplicação continua vulnerável, mas deixa de ser explorável pelo caminho conhecido: é uma correção virtual, que compra o tempo necessário para corrigir, migrar ou aposentar o sistema.",
-       "avaliacao": "No servidor do proxy, veja quais módulos estão carregados e quais regras já existem:\n\n```bash\nhttpd -M 2>/dev/null | grep -E 'proxy_module|rewrite_module|security2_module'\nrpm -q mod_security mod_security_crs\ngrep -rsnE '^\\s*(SecRuleEngine|SecRule |RewriteRule|ProxyPass |<Location)' /etc/httpd/conf /etc/httpd/conf.d /etc/httpd/modsecurity.d\n```\n\n- Nenhuma regra para os caminhos das aplicações do levantamento: a falha conhecida está alcançável, **exposto**.\n- `SecRuleEngine DetectionOnly`: o ModSecurity registra, mas não bloqueia.\n- `security2_module` ausente: só é possível negar por caminho, método e parâmetro simples.\n\nNo JBoss Core Services, o httpd fica em outro diretório: use o `httpd` e o diretório de configuração da instalação do produto.\n\nNo servidor do JBoss, veja se a aplicação é alcançável sem passar pelo proxy:\n\n```bash\nss -tlnp | grep java\n```\n\nPorta de aplicação (8080, 8443 ou a porta AJP 8009) escutando em `0.0.0.0`, `*`, `[::]` ou em um IP de rede só é aceitável se o firewall do host limitar a origem ao proxy. Confirme a partir de outro servidor da rede, que não seja o proxy:\n\n```bash\ncurl -s -o /dev/null -w '%{http_code}\\n' --max-time 5 http://<servidor-do-jboss>:8080/\n```\n\nQualquer resposta HTTP indica que o proxy pode ser contornado: **exposto**, mesmo com as regras no lugar."
-      },
-      {
-       "id": "LS-JBOSS-007",
-       "titulo": "Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell",
-       "tecnologia": "jboss-eap",
-       "pilar": "conter",
-       "nota_beneficio": "alto",
-       "impacto": "alto",
-       "esforco": "medio",
-       "custo": "alto",
-       "prioridade": null,
-       "versoes": "JBoss EAP 5.x, 6.x, 7.x e 8.x atrás de Apache httpd 2.4 com ModSecurity 2.9 (RHEL 8 e 9, ou Red Hat JBoss Core Services)",
-       "status": "rascunho",
-       "arquivo": "catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md",
-       "problema": "Quando uma aplicação no JBoss é explorada para executar comandos no servidor, o comando costuma chegar dentro da própria requisição, em um campo enviado por POST. Enquanto a falha não é localizada, o invasor continua usando o mesmo caminho: para manter o acesso, para trazer ferramentas e para alcançar os servidores vizinhos.",
-       "beneficio": "O proxy passa a negar e a registrar as requisições POST cujos campos têm conteúdo parecido com um comando de shell, antes que cheguem à aplicação. O invasor perde o caminho mais direto para executar comandos enquanto a falha é localizada, e a equipe ganha tempo para escrever a regra específica do LS-JBOSS-006 ou corrigir a aplicação.",
-       "avaliacao": "No servidor do proxy, veja se o ModSecurity está carregado, em que modo e com quais limites e regras:\n\n```bash\nhttpd -M 2>/dev/null | grep -E 'proxy_module|security2_module'\nrpm -q mod_security mod_security_crs\ngrep -rsnE '^\\s*(SecRuleEngine|SecRequestBodyAccess|SecRequestBodyLimit|SecRequestBodyNoFilesLimit|SecRule .*ARGS)' /etc/httpd/conf.d /etc/httpd/modsecurity.d\n```\n\n- `security2_module` ausente: o proxy não inspeciona o conteúdo das requisições.\n- `SecRuleEngine DetectionOnly`: o ModSecurity registra, mas não bloqueia.\n- Nenhuma `SecRule` sobre `ARGS` ou `ARGS_POST`: não há filtro de conteúdo.\n\nVeja também quais caminhos recebem POST, para limitar a regra ao que precisa dela. O comando vale para os formatos `common` e `combined` do log de acesso:\n\n```bash\nawk '$6 == \"\\\"POST\" {print $7}' /var/log/httpd/access_log | cut -d'?' -f1 | sort | uniq -c | sort -rn | head -20\n```\n\nComo interpretar:\n\n- **Sem incidente e sem falha explorada:** a ausência do filtro não é exposição. Registre o controle como \"não se aplica\".\n- **Com incidente ou falha explorada, e sem filtro de conteúdo:** **exposto**.\n\nNo JBoss Core Services, o httpd fica em outro diretório: use o `httpd` e o diretório de configuração da instalação do produto.",
-       "opcional": true,
-       "justificativa": "Opcional. Só com incidente em andamento ou recente, ou com exploração ativa de uma falha para a qual ainda não há regra específica. Fora desses casos o benefício é baixo e o controle não se aplica"
-      },
-      {
        "id": "LS-JBOSS-008",
        "titulo": "Atualizar o JBoss EAP por procedimento automatizado e ensaiado, uma instância por vez",
        "tecnologia": "jboss-eap",
@@ -4265,6 +4283,76 @@ data:
        "problema": "Collections e execution environments são o código que o AAP executa nos servidores gerenciados. Sem assinatura e sem aprovação no private automation hub, qualquer publicação — erro humano, conta de CI comprometida ou registro público espelhado sem curadoria — vira o próximo playbook privilegiado.",
        "beneficio": "Só entra em uso o conteúdo que a organização assinou e aprovou. Collections sem assinatura válida e imagens que não vêm do private hub deixam de ser o caminho silencioso para executar código em massa.",
        "avaliacao": "**1. Inventário de instalação do hub.** Verifique se o serviço de assinatura e a aprovação estão ligados. A documentação de conteúdo usa, entre outras:\n\n```text\nautomationhub_create_default_collection_signing_service=True\nautomationhub_auto_sign_collections=True\nautomationhub_require_content_approval=True\nautomationhub_collection_signing_service_key=/caminho/para/galaxy_signing_service.gpg\nautomationhub_collection_signing_service_script=/caminho/para/collection_signing.sh\n```\n\nNa instalação em contêiner, os nomes equivalentes começam com `hub_` (por exemplo `hub_collection_auto_sign`). Ausência de aprovação obrigatória ou de assinatura automática/manual operacionalizada é **exposição**.\n\n**2. Na interface.** Em **Automation Content > Collection Approvals**, confira se há fluxo de aprovação. Em **Automation Content > Signature Keys**, confira se existem chaves de collections e de containers. Em **Execution Environments**, veja se imagens de produção aparecem como assinadas.\n\n**3. Nos consumidores.** Nos hosts que instalam collections (incluindo builds de EE) e nos nós de execução:\n\n```bash\n# keyring usado pelo ansible-galaxy (exemplo; o caminho é o da organização)\ngpg --no-default-keyring --keyring ~/.ansible/pubring.kbx --list-keys\n```\n\nJob templates que apontam `registry.redhat.io`, `quay.io` ou registries fora do hub para EE de produção, sem política de assinatura no cliente de contêineres, são **exposição**."
+      },
+      {
+       "id": "LS-GER-001",
+       "titulo": "Isolar todos os namespaces de aplicação com uma única NetworkPolicy",
+       "tecnologia": "geral",
+       "pilar": "conter",
+       "nota_beneficio": "alto",
+       "impacto": "medio",
+       "esforco": "baixo",
+       "custo": "medio",
+       "prioridade": 2,
+       "versoes": "OpenShift 4.x com OVN-Kubernetes, para aplicações de qualquer tecnologia (JBoss EAP, Tomcat, PHP, Node.js, Python e outras)",
+       "status": "rascunho",
+       "arquivo": "catalogo/geral/LS-GER-001-isolar-namespaces-com-uma-networkpolicy.md",
+       "problema": "Sem NetworkPolicy, a rede de pods do OpenShift é plana: qualquer pod alcança qualquer outro pod de qualquer namespace. Não importa a tecnologia da aplicação invadida, seja um JBoss EAP, um Tomcat, uma aplicação em PHP, em Node.js ou um produto de terceiros: a partir dela, o invasor fala diretamente com o banco de dados, o cache e as APIs internas de todas as outras aplicações do cluster.",
+       "beneficio": "Com uma política só, igual em todos os namespaces de aplicação, cada namespace passa a aceitar conexões apenas dos próprios pods, do roteador do OpenShift, dos componentes de rede do host e do monitoramento. Um pod invadido deixa de alcançar os bancos, caches e APIs internas dos outros namespaces, mesmo que eles não tenham autenticação.",
+       "avaliacao": "Liste os namespaces de aplicação sem nenhuma NetworkPolicy:\n\n```bash\nfor ns in $(oc get ns -o jsonpath='{.items[*].metadata.name}'); do\n  case \"$ns\" in openshift*|kube-*|default) continue ;; esac\n  [ \"$(oc get networkpolicy -n \"$ns\" --no-headers 2>/dev/null | wc -l)\" -eq 0 ] && echo \"$ns\"\ndone\n```\n\nTodo namespace listado aceita conexões de qualquer pod do cluster: **exposto**.\n\nVeja também quais namespaces já têm a política deste controle:\n\n```bash\noc get networkpolicy -A --field-selector metadata.name=ls-isolar-namespace\n```\n\nE confira que os namespaces da plataforma têm os rótulos que a política usa. Sem eles, a política bloqueia o roteador ou o monitoramento:\n\n```bash\noc get ns -l policy-group.network.openshift.io/ingress\noc get ns -l policy-group.network.openshift.io/host-network\noc get ns openshift-monitoring openshift-user-workload-monitoring\n```"
+      },
+      {
+       "id": "LS-GER-002",
+       "titulo": "Bloquear no Apache httpd as requisições que alcançam falhas de aplicações sem correção",
+       "tecnologia": "geral",
+       "pilar": "conter",
+       "nota_beneficio": "alto",
+       "impacto": "medio",
+       "esforco": "medio",
+       "custo": "medio",
+       "prioridade": 2,
+       "versoes": "Apache httpd 2.4 do RHEL 8 e 9 ou do Red Hat JBoss Core Services, à frente de qualquer aplicação HTTP (exemplos com JBoss EAP 5.x a 8.x)",
+       "status": "rascunho",
+       "arquivo": "catalogo/geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md",
+       "problema": "Todo ambiente antigo tem aplicações que ninguém consegue atualizar: o código-fonte se perdeu, o fornecedor deixou de existir, a versão do servidor de aplicação saiu de suporte ou a homologação leva meses. É comum em JBoss EAP, mas vale para qualquer aplicação web: Tomcat do JBoss Web Server, PHP, Node.js, Python ou um produto de terceiros publicado em servidor RHEL ou no OpenShift. Quando uma falha é descoberta em uma delas, por um boletim, um teste de invasão ou um incidente, a correção não chega a tempo. Às vezes não chega nunca.",
+       "beneficio": "A requisição que alcança a falha é negada no proxy, antes de chegar à aplicação, e fica registrada. A aplicação continua vulnerável, mas deixa de ser explorável pelo caminho conhecido: é uma correção virtual, que compra o tempo necessário para corrigir, migrar ou aposentar o sistema.",
+       "avaliacao": "No servidor do proxy, veja quais módulos estão carregados e quais regras já existem:\n\n```bash\nhttpd -M 2>/dev/null | grep -E 'proxy_module|rewrite_module|security2_module'\nrpm -q mod_security mod_security_crs\ngrep -rsnE '^\\s*(SecRuleEngine|SecRule |RewriteRule|ProxyPass |<Location)' /etc/httpd/conf /etc/httpd/conf.d /etc/httpd/modsecurity.d\n```\n\n- Nenhuma regra para os caminhos das aplicações do levantamento: a falha conhecida está alcançável, **exposto**.\n- `SecRuleEngine DetectionOnly`: o ModSecurity registra, mas não bloqueia.\n- `security2_module` ausente: só é possível negar por caminho, método e parâmetro simples.\n\nNo JBoss Core Services, o httpd fica em outro diretório: use o `httpd` e o diretório de configuração da instalação do produto.\n\nNo servidor da aplicação, veja se ela é alcançável sem passar pelo proxy. Para o JBoss EAP:\n\n```bash\nss -tlnp | grep java\n```\n\nPara outra tecnologia, troque `java` pelo nome do processo da aplicação. Porta de aplicação (no JBoss, 8080, 8443 ou a porta AJP 8009) escutando em `0.0.0.0`, `*`, `[::]` ou em um IP de rede só é aceitável se o firewall do host limitar a origem ao proxy. Confirme a partir de outro servidor da rede, que não seja o proxy:\n\n```bash\ncurl -s -o /dev/null -w '%{http_code}\\n' --max-time 5 http://<servidor-da-aplicacao>:<porta>/\n```\n\nQualquer resposta HTTP indica que o proxy pode ser contornado: **exposto**, mesmo com as regras no lugar."
+      },
+      {
+       "id": "LS-GER-003",
+       "titulo": "Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell",
+       "tecnologia": "geral",
+       "pilar": "conter",
+       "nota_beneficio": "alto",
+       "impacto": "alto",
+       "esforco": "medio",
+       "custo": "alto",
+       "prioridade": null,
+       "versoes": "Apache httpd 2.4 com ModSecurity 2.9 do RHEL 8 e 9 ou do Red Hat JBoss Core Services, à frente de qualquer aplicação HTTP (exemplos com JBoss EAP 5.x a 8.x)",
+       "status": "rascunho",
+       "arquivo": "catalogo/geral/LS-GER-003-filtro-de-conteudo-com-modsecurity.md",
+       "problema": "Quando uma aplicação web, em JBoss EAP ou em qualquer outra tecnologia, é explorada para executar comandos no servidor, o comando costuma chegar dentro da própria requisição, em um campo enviado por POST. Enquanto a falha não é localizada, o invasor continua usando o mesmo caminho: para manter o acesso, para trazer ferramentas e para alcançar os servidores vizinhos.",
+       "beneficio": "O proxy passa a negar e a registrar as requisições POST cujos campos têm conteúdo parecido com um comando de shell, antes que cheguem à aplicação. O invasor perde o caminho mais direto para executar comandos enquanto a falha é localizada, e a equipe ganha tempo para escrever a regra específica do LS-GER-002 ou corrigir a aplicação.",
+       "avaliacao": "No servidor do proxy, veja se o ModSecurity está carregado, em que modo e com quais limites e regras:\n\n```bash\nhttpd -M 2>/dev/null | grep -E 'proxy_module|security2_module'\nrpm -q mod_security mod_security_crs\ngrep -rsnE '^\\s*(SecRuleEngine|SecRequestBodyAccess|SecRequestBodyLimit|SecRequestBodyNoFilesLimit|SecRule .*ARGS)' /etc/httpd/conf.d /etc/httpd/modsecurity.d\n```\n\n- `security2_module` ausente: o proxy não inspeciona o conteúdo das requisições.\n- `SecRuleEngine DetectionOnly`: o ModSecurity registra, mas não bloqueia.\n- Nenhuma `SecRule` sobre `ARGS` ou `ARGS_POST`: não há filtro de conteúdo.\n\nVeja também quais caminhos recebem POST, para limitar a regra ao que precisa dela. O comando vale para os formatos `common` e `combined` do log de acesso:\n\n```bash\nawk '$6 == \"\\\"POST\" {print $7}' /var/log/httpd/access_log | cut -d'?' -f1 | sort | uniq -c | sort -rn | head -20\n```\n\nComo interpretar:\n\n- **Sem incidente e sem falha explorada:** a ausência do filtro não é exposição. Registre o controle como \"não se aplica\".\n- **Com incidente ou falha explorada, e sem filtro de conteúdo:** **exposto**.\n\nNo JBoss Core Services, o httpd fica em outro diretório: use o `httpd` e o diretório de configuração da instalação do produto.",
+       "opcional": true,
+       "justificativa": "Opcional. Só com incidente em andamento ou recente, ou com exploração ativa de uma falha para a qual ainda não há regra específica. Fora desses casos o benefício é baixo e o controle não se aplica"
+      },
+      {
+       "id": "LS-GER-004",
+       "titulo": "Revisar o pipeline de entrega para que uma correção de segurança chegue à produção em horas",
+       "tecnologia": "geral",
+       "pilar": "prevenir",
+       "nota_beneficio": "alto",
+       "impacto": "medio",
+       "esforco": "medio",
+       "custo": "medio",
+       "prioridade": 2,
+       "versoes": "Qualquer pipeline de CI/CD que entregue aplicações em RHEL, JBoss EAP ou OpenShift (a revisão não depende da ferramenta)",
+       "status": "rascunho",
+       "arquivo": "catalogo/geral/LS-GER-004-pipeline-revisado-para-correcao-rapida.md",
+       "problema": "Quando a Red Hat publica a correção de uma falha, na imagem base, no JBoss EAP ou em um pacote do RHEL, ou quando sai a versão corrigida de uma biblioteca, o tempo até a correção chegar à produção raramente depende da correção. Depende do caminho de entrega da empresa:",
+       "beneficio": "O tempo entre a correção publicada e a aplicação corrigida em produção cai de semanas para horas, e passa a ser conhecido e medido. Para o invasor, a janela em que uma falha já corrigida continua explorável fica curta, e fecha ao mesmo tempo em todas as aplicações que compartilham a base ou a biblioteca.",
+       "avaliacao": "**1. Meça o tempo atual.** Para as três últimas correções de segurança relevantes (um boletim da Red Hat, uma imagem base atualizada, uma biblioteca com falha), anote a data de publicação da correção e a data em que ela chegou à produção em cada aplicação crítica. O maior intervalo é a janela real de exposição.\n\n**2. Compare a imagem em produção com a base.** Nas aplicações em contêiner, a data de criação da imagem em produção mais antiga que a da imagem base atual indica que a última correção da base não foi incorporada:\n\n```bash\nskopeo inspect --format '{{.Created}}' docker://registry.access.redhat.com/ubi9/ubi:latest\nskopeo inspect --format '{{.Created}}' docker://<registro>/<aplicacao>:<tag-em-producao>\n```\n\nNo OpenShift, o `oc get pods -n <namespace> -o jsonpath='{..imageID}'` mostra o digest que está de fato rodando. Troque a primeira imagem pela base que a aplicação usa. Para o JBoss EAP e o RHEL fora de contêiner, use a avaliação do [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) e do [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md).\n\n**3. Revise o pipeline** com a equipe, item a item. Nenhum dos itens exige alterar nada:\n\n| # | O que conferir | Exposto quando |\n|---|---|---|\n| 1 | O pipeline pode ser disparado sem mudança de código, para reconstruir a aplicação com a base e as bibliotecas atuais | Só roda com um commit novo |\n| 2 | Existe reconstrução automática quando a imagem base muda, ou ao menos periódica | A aplicação só é reconstruída quando alguém lembra |\n| 3 | A imagem base e as bibliotecas são referenciadas por versão controlada, e há uma rotina que propõe a atualização | Versões fixadas há meses, sem ninguém responsável por atualizar |\n| 4 | Testes automáticos rodam a cada execução e impedem a promoção quando falham | A confiança para entregar depende de teste manual |\n| 5 | A mesma imagem ou o mesmo artefato é promovido entre ambientes, sem reconstruir em cada um | Cada ambiente reconstrói, e o que vai à produção não é o que foi testado |\n| 6 | Existe um caminho expresso para correção de segurança, combinado com a gestão de mudanças (por exemplo, uma mudança padrão pré-aprovada para reconstrução sem mudança de código) | A correção espera o comitê e a janela comuns |\n| 7 | A versão anterior fica guardada e volta em um passo | Voltar atrás exige reconstruir ou intervenção manual |\n| 8 | A verificação de vulnerabilidades do pipeline tem dono e distingue o que já tem correção | Relatório sem dono, ou que bloqueia tudo e por isso é ignorado |\n| 9 | Existe uma meta de tempo por gravidade, e ela é medida | Ninguém sabe quanto tempo uma correção leva |\n\nOs itens 1, 4, 6 e 7 são os que mais pesam: sem eles, não há como entregar em horas com segurança."
       }
      ],
      "logs": [
@@ -4532,7 +4620,7 @@ data:
         "grupo": "Perímetro de rede",
         "titulo": "Proteger a aplicação vulnerável com um proxy reverso",
         "link": "docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso",
-        "corpo": "**Quando usar.** A falha explorada está em uma aplicação que não será corrigida no tempo do incidente: legado que ninguém mais atualiza, versão sem suporte, correção que depende de fornecedor ou que ainda está em teste. E tirar a aplicação do ar não é uma opção.\n\n**O que fazer.** Colocar um proxy reverso entre os clientes e a aplicação e negar nele as requisições que alcançam a falha, registrando o que for negado. É uma correção virtual: a aplicação continua vulnerável, mas a falha deixa de ser alcançável por aquele caminho.\n\n- **Aproveitar o que já existe.** Se já há um Apache httpd à frente da aplicação, como o balanceador do JBoss EAP, a regra entra nele, sem servidor novo. O Apache httpd do RHEL e o do Red Hat JBoss Core Services trazem o `mod_proxy`, o `mod_rewrite` e o ModSecurity (no RHEL, pacotes `mod_security` e `mod_security_crs`).\n- **Fazer do proxy o único caminho.** A aplicação passa a aceitar conexões apenas do proxy, pelo firewall do host ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md)) ou, no OpenShift, por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)). Sem isso, quem conhece o endereço da aplicação contorna o proxy.\n- **Analisar o payload do ataque antes de escrever a regra.** Copie dos logs as requisições do ataque: o log de acesso do proxy ou do roteador do OpenShift ([LS-OCP-003](catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md)), os logs do JBoss ([LS-JBOSS-004](catalogo/jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md)) e, quando a falha está no corpo da requisição, o log de auditoria do ModSecurity, que guarda o corpo. Compare com requisições legítimas ao mesmo caminho e procure o que só o ataque tem: o caminho, o método, o nome de um parâmetro, um cabeçalho, o tipo de conteúdo ou um trecho do corpo. A regra fica melhor quando nega essa característica estável, e não o texto exato do payload, que o invasor troca com facilidade. Procure a mesma característica nos logs antigos: ela mostra desde quando a falha vem sendo explorada e de quais origens. Para conferir a regra, envie uma requisição inofensiva com a mesma característica, e nunca o payload. No OpenShift, com o [proxy de emergência](proxy-de-emergencia/README.md), a regra entra pelo ConfigMap de regras adicionais.\n- **Começar pela regra mais simples.** Negar o caminho, o método ou o parâmetro vulnerável. Se a parte vulnerável não é usada (console esquecido, tela de administração, funcionalidade aposentada), negar por inteiro: uma regra de `mod_rewrite` ou de acesso por caminho resolve.\n- **Inspecionar o conteúdo só quando for preciso.** Se a falha está em uma funcionalidade em uso e depende do conteúdo da requisição (corpo, cabeçalhos, parâmetros), usar o ModSecurity com uma regra específica para a falha. O conjunto de regras genéricas (`mod_security_crs`) é complemento, não substituto. Enquanto não se sabe qual requisição alcança a falha, o [LS-JBOSS-007](catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md), opcional, traz um filtro genérico para POST com conteúdo parecido com comandos de shell.\n- **Observar antes de bloquear, se o tempo permitir.** O ModSecurity tem um modo que só registra (`SecRuleEngine DetectionOnly`), útil para medir os falsos positivos antes de negar.\n- **Mandar os logs para o destino central.** O log de acesso e o log de auditoria do proxy seguem para o syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)). As requisições negadas mostram quem continua tentando; a mesma busca nos logs antigos mostra desde quando a falha vem sendo explorada.\n- **No OpenShift,** o proxy é um `Deployment` posto entre o `Service` da aplicação e os pods dela. O [proxy de emergência](proxy-de-emergencia/README.md) do projeto faz isso com um comando, em um namespace ou em uma lista deles, e desfaz com outro: troca só o seletor do `Service`, sem reiniciar a aplicação. Está em rascunho: foi testado em um único cluster de laboratório.\n\n**Cuidados.**\n\n- **Não corrige a falha.** A aplicação continua vulnerável para quem a alcança por outro caminho: um vizinho já comprometido, a rede interna, uma segunda rota esquecida.\n- **Não remove quem já entrou.** Se a falha já foi explorada, o servidor é tratado como comprometido: [isolar](docs/recomendacoes-para-incidentes.md#isolar-o-componente-suspeito-sem-desligá-lo), [preservar evidências](docs/recomendacoes-para-incidentes.md#preservar-evidências-antes-de-limpar) e [trocar credenciais](docs/recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa) continuam necessários.\n- **Regra que reconhece o ataque pode ser contornada.** Variações de codificação e de formato escapam de padrões de texto. Negar o caminho inteiro é mais confiável do que tentar distinguir a requisição maliciosa da legítima.\n- **Falsos positivos.** Regras genéricas bloqueiam uso legítimo, sobretudo em aplicações antigas. Tenha um canal para o usuário reclamar e registre cada exceção criada.\n- **TLS e endereço de origem mudam.** Para inspecionar, o proxy precisa terminar o TLS, e o certificado e a chave passam a existir nele. A aplicação passa a ver o endereço do proxy, não o do cliente: logs e regras por endereço na aplicação precisam considerar isso.\n- **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.\n- **O payload é evidência, e pode ser código malicioso.** Não abra em navegador, não execute e não cole em ferramentas on-line. Guarde junto com as demais evidências, com acesso restrito: ele pode conter credenciais e dados pessoais enviados pelo invasor ou pelos usuários.\n- **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.\n\n**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra, e siga o controle permanente equivalente, o [LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).",
+        "corpo": "**Quando usar.** A falha explorada está em uma aplicação que não será corrigida no tempo do incidente: legado que ninguém mais atualiza, versão sem suporte, correção que depende de fornecedor ou que ainda está em teste. E tirar a aplicação do ar não é uma opção.\n\n**O que fazer.** Colocar um proxy reverso entre os clientes e a aplicação e negar nele as requisições que alcançam a falha, registrando o que for negado. É uma correção virtual: a aplicação continua vulnerável, mas a falha deixa de ser alcançável por aquele caminho.\n\n- **Aproveitar o que já existe.** Se já há um Apache httpd à frente da aplicação, como o balanceador do JBoss EAP, a regra entra nele, sem servidor novo. O Apache httpd do RHEL e o do Red Hat JBoss Core Services trazem o `mod_proxy`, o `mod_rewrite` e o ModSecurity (no RHEL, pacotes `mod_security` e `mod_security_crs`).\n- **Fazer do proxy o único caminho.** A aplicação passa a aceitar conexões apenas do proxy, pelo firewall do host ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md)) ou, no OpenShift, por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)). Sem isso, quem conhece o endereço da aplicação contorna o proxy.\n- **Analisar o payload do ataque antes de escrever a regra.** Copie dos logs as requisições do ataque: o log de acesso do proxy ou do roteador do OpenShift ([LS-OCP-003](catalogo/openshift/LS-OCP-003-log-de-acesso-do-ingress-em-syslog.md)), os logs do JBoss ([LS-JBOSS-004](catalogo/jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md)) e, quando a falha está no corpo da requisição, o log de auditoria do ModSecurity, que guarda o corpo. Compare com requisições legítimas ao mesmo caminho e procure o que só o ataque tem: o caminho, o método, o nome de um parâmetro, um cabeçalho, o tipo de conteúdo ou um trecho do corpo. A regra fica melhor quando nega essa característica estável, e não o texto exato do payload, que o invasor troca com facilidade. Procure a mesma característica nos logs antigos: ela mostra desde quando a falha vem sendo explorada e de quais origens. Para conferir a regra, envie uma requisição inofensiva com a mesma característica, e nunca o payload. No OpenShift, com o [proxy de emergência](proxy-de-emergencia/README.md), a regra entra pelo ConfigMap de regras adicionais.\n- **Começar pela regra mais simples.** Negar o caminho, o método ou o parâmetro vulnerável. Se a parte vulnerável não é usada (console esquecido, tela de administração, funcionalidade aposentada), negar por inteiro: uma regra de `mod_rewrite` ou de acesso por caminho resolve.\n- **Inspecionar o conteúdo só quando for preciso.** Se a falha está em uma funcionalidade em uso e depende do conteúdo da requisição (corpo, cabeçalhos, parâmetros), usar o ModSecurity com uma regra específica para a falha. O conjunto de regras genéricas (`mod_security_crs`) é complemento, não substituto. Enquanto não se sabe qual requisição alcança a falha, o [LS-GER-003](catalogo/geral/LS-GER-003-filtro-de-conteudo-com-modsecurity.md), opcional, traz um filtro genérico para POST com conteúdo parecido com comandos de shell.\n- **Observar antes de bloquear, se o tempo permitir.** O ModSecurity tem um modo que só registra (`SecRuleEngine DetectionOnly`), útil para medir os falsos positivos antes de negar.\n- **Mandar os logs para o destino central.** O log de acesso e o log de auditoria do proxy seguem para o syslog central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)). As requisições negadas mostram quem continua tentando; a mesma busca nos logs antigos mostra desde quando a falha vem sendo explorada.\n- **No OpenShift,** o proxy é um `Deployment` posto entre o `Service` da aplicação e os pods dela. O [proxy de emergência](proxy-de-emergencia/README.md) do projeto faz isso com um comando, em um namespace ou em uma lista deles, e desfaz com outro: troca só o seletor do `Service`, sem reiniciar a aplicação. Está em rascunho: foi testado em um único cluster de laboratório.\n\n**Cuidados.**\n\n- **Não corrige a falha.** A aplicação continua vulnerável para quem a alcança por outro caminho: um vizinho já comprometido, a rede interna, uma segunda rota esquecida.\n- **Não remove quem já entrou.** Se a falha já foi explorada, o servidor é tratado como comprometido: [isolar](docs/recomendacoes-para-incidentes.md#isolar-o-componente-suspeito-sem-desligá-lo), [preservar evidências](docs/recomendacoes-para-incidentes.md#preservar-evidências-antes-de-limpar) e [trocar credenciais](docs/recomendacoes-para-incidentes.md#trocar-credenciais-na-ordem-certa) continuam necessários.\n- **Regra que reconhece o ataque pode ser contornada.** Variações de codificação e de formato escapam de padrões de texto. Negar o caminho inteiro é mais confiável do que tentar distinguir a requisição maliciosa da legítima.\n- **Falsos positivos.** Regras genéricas bloqueiam uso legítimo, sobretudo em aplicações antigas. Tenha um canal para o usuário reclamar e registre cada exceção criada.\n- **TLS e endereço de origem mudam.** Para inspecionar, o proxy precisa terminar o TLS, e o certificado e a chave passam a existir nele. A aplicação passa a ver o endereço do proxy, não o do cliente: logs e regras por endereço na aplicação precisam considerar isso.\n- **O proxy é mais um componente exposto.** Precisa de atualização, de logs e de capacidade para o tráfego, e a aplicação fica indisponível se ele cair.\n- **O payload é evidência, e pode ser código malicioso.** Não abra em navegador, não execute e não cole em ferramentas on-line. Guarde junto com as demais evidências, com acesso restrito: ele pode conter credenciais e dados pessoais enviados pelo invasor ou pelos usuários.\n- **Correção virtual tende a virar definitiva.** Sem prazo e sem dono, a aplicação fica vulnerável para sempre atrás de uma regra que ninguém lembra por que existe.\n\n**Como desfazer.** Remover a regra, ou devolver o tráfego ao caminho direto, depois que a aplicação for corrigida, migrada ou aposentada, e depois de conferir a correção. Se o proxy for ficar, deixa de ser medida de emergência: registre o motivo, o dono e a data de revisão de cada regra, e siga o controle permanente equivalente, o [LS-GER-002](catalogo/geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md).",
         "curto": "Proxy reverso à frente da aplicação vulnerável",
         "efeito": "A falha conhecida deixa de ser alcançável enquanto a correção não vem",
         "tipo": "Contém"
@@ -4818,7 +4906,7 @@ data:
           "n": 27,
           "verificacao": "O payload do ataque foi analisado, e as requisições que o carregam estão bloqueadas no Apache httpd à frente da aplicação?",
           "registrar": "A requisição de ataque copiada dos logs, o que a distingue do uso legítimo (caminho, método, parâmetro, cabeçalho ou trecho do corpo), a regra criada no proxy e o teste que mostra a negação",
-          "porque": "Enquanto a falha não é corrigida, a mesma requisição continua funcionando, para o invasor e para quem mais a conhecer. Ver [Proteger a aplicação vulnerável com um proxy reverso](docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso) e [LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md)"
+          "porque": "Enquanto a falha não é corrigida, a mesma requisição continua funcionando, para o invasor e para quem mais a conhecer. Ver [Proteger a aplicação vulnerável com um proxy reverso](docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso) e [LS-GER-002](catalogo/geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md)"
          },
          {
           "id": "CRISE-28",
@@ -4961,7 +5049,7 @@ data:
       "janela_dias": 60,
       "nota_minima": 9.5,
       "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nQuanto esse prazo pode ser curto depende do que existe antes da CVE aparecer. Três controles do catálogo tratam disso, para que a correção chegue à produção em horas, e não em dias: [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) reconstrói as imagens das aplicações quando a imagem base é corrigida, [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) atualiza o JBoss EAP em rodízio e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) mantém pronta e ensaiada a correção de emergência dos servidores RHEL.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
-      "sem_correcao": "- **Leia a página da CVE no portal da Red Hat.** Quando existe uma medida de contorno, ela está descrita ali. Não aplique contornos de outras fontes sem conferir com essa página.\n- **Reduza o alcance com o que o catálogo já oferece.** Uma falha em uma aplicação web pode ser filtrada no proxy ([LS-JBOSS-006](catalogo/jboss-eap/LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md)). Um servidor que não pode ser corrigido pode ter a entrada e a saída limitadas ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md), [LS-JBOSS-002](catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md)), e um pod pode ser isolado por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)).\n- **Garanta que a tentativa seja vista.** Os logs do componente afetado precisam chegar ao destino central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)).\n- **Dê prazo à mitigação.** Medida de contorno sem data de revisão vira configuração permanente na frente de um sistema que continua vulnerável.\n\nSe a falha já está sendo explorada no ambiente, o assunto deixa de ser mitigação: siga o [guia de crise](docs/guia-de-crise.md) e as [recomendações gerais para incidentes](docs/recomendacoes-para-incidentes.md).",
+      "sem_correcao": "- **Leia a página da CVE no portal da Red Hat.** Quando existe uma medida de contorno, ela está descrita ali. Não aplique contornos de outras fontes sem conferir com essa página.\n- **Reduza o alcance com o que o catálogo já oferece.** Uma falha em uma aplicação web pode ser filtrada no proxy ([LS-GER-002](catalogo/geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md)). Um servidor que não pode ser corrigido pode ter a entrada e a saída limitadas ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md), [LS-JBOSS-002](catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md)), e um pod pode ser isolado por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)).\n- **Garanta que a tentativa seja vista.** Os logs do componente afetado precisam chegar ao destino central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)).\n- **Dê prazo à mitigação.** Medida de contorno sem data de revisão vira configuração permanente na frente de um sistema que continua vulnerável.\n\nSe a falha já está sendo explorada no ambiente, o assunto deixa de ser mitigação: siga o [guia de crise](docs/guia-de-crise.md) e as [recomendações gerais para incidentes](docs/recomendacoes-para-incidentes.md).",
       "verificar": {
        "rhel": {
         "afetado": "`dnf updateinfo list --cve CVE-AAAA-NNNNN` lista as atualizações pendentes que corrigem a CVE. Saída vazia indica que o pacote não está instalado ou já está corrigido",
@@ -6095,7 +6183,7 @@ data:
        {
         "caminho": "Falha conhecida em aplicação que não pode ser corrigida continua alcançável",
         "controles": [
-         "LS-JBOSS-006"
+         "LS-GER-002"
         ]
        },
        {
@@ -6121,6 +6209,7 @@ data:
         "caminho": "Rede de pods plana",
         "controles": [
          "LS-OCP-002",
+         "LS-GER-001",
          "LS-OCP-012"
         ]
        },
@@ -6261,6 +6350,12 @@ data:
         "caminho": "Servidor RHEL continua com a falha já corrigida pela Red Hat",
         "controles": [
          "LS-RHEL-013"
+        ]
+       },
+       {
+        "caminho": "Correção da aplicação espera o fluxo normal do pipeline de entrega",
+        "controles": [
+         "LS-GER-004"
         ]
        },
        {

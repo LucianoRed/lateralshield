@@ -4,7 +4,7 @@ Instruções para agentes de IA (Claude Code, Codex, Cursor, Copilot e similares
 
 ## O projeto em um parágrafo
 
-O LateralShield é um framework aberto de segurança pragmática, **especializado em tecnologias Red Hat**: OpenShift, RHEL, JBoss EAP e Ansible Automation Platform. Reúne controles de alto benefício e baixa complexidade (princípio 80/20) organizados em três pilares — **prevenir, conter, detectar** — com foco em dificultar a movimentação lateral. Um quarto pilar, **mitigar**, não tem controles: é uma lista viva das CVEs críticas da Red Hat que afetam essas tecnologias. É uma iniciativa comunitária independente, não um produto oficial nem suportado pela Red Hat.
+O LateralShield é um framework aberto de segurança pragmática, **especializado em tecnologias Red Hat**: OpenShift, RHEL, JBoss EAP e Ansible Automation Platform. Reúne controles de alto benefício e baixa complexidade (princípio 80/20) organizados em três pilares — **prevenir, conter, detectar** — com foco em dificultar a movimentação lateral. Além dos quatro produtos, a categoria **geral** reúne os controles que não pertencem a um produto e valem para aplicações de qualquer tecnologia nesses ambientes. Um quarto pilar, **mitigar**, não tem controles: é uma lista viva das CVEs críticas da Red Hat que afetam essas tecnologias. É uma iniciativa comunitária independente, não um produto oficial nem suportado pela Red Hat.
 
 **Nome dentro da Red Hat.** Por enquanto, dentro da Red Hat o projeto se chama **RH Shield** (registrado em 27/11/2026). Use esse nome no material para clientes, como [apresentacao/cliente/](apresentacao/cliente/README.md). No repositório, no catálogo, no Mission Control e nos identificadores dos controles (`LS-…`) o nome continua LateralShield. O nome é provisório: confirme com o colaborador antes de espalhá-lo por outros arquivos.
 
@@ -38,7 +38,7 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
 
 ## Regras que não se negociam
 
-1. **Foco Red Hat.** Só entram problemas de segurança em tecnologias Red Hat. Ferramentas de terceiros apenas quando necessárias para proteger esses ambientes.
+1. **Foco Red Hat.** Só entram problemas de segurança em tecnologias Red Hat. Ferramentas de terceiros apenas quando necessárias para proteger esses ambientes. A categoria `geral` não abre exceção: ela é para controles que protegem aplicações de qualquer tecnologia **rodando nesses ambientes** (no OpenShift, atrás do Apache httpd do RHEL, entregues pelo pipeline da empresa), e não para produtos de fora.
 2. **Português brasileiro** em toda a documentação, comentários e mensagens exibidas ao usuário. Comandos, parâmetros e nomes de produto ficam no original.
 3. **Sem conteúdo comercial.** Nada de vendas, posicionamento de produto ou comparação comercial.
 4. **Sem material ofensivo.** Não escreva exploits, cargas ou passo a passo de ataque. Descreva o risco apenas no nível necessário para justificar e testar a defesa.
@@ -59,10 +59,13 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
    | `rhel` | `catalogo/rhel/` | `LS-RHEL-NNN` |
    | `jboss-eap` | `catalogo/jboss-eap/` | `LS-JBOSS-NNN` |
    | `aap` | `catalogo/aap/` | `LS-AAP-NNN` |
+   | `geral` | `catalogo/geral/` | `LS-GER-NNN` |
+
+   Use `geral` só quando o controle não pertence a um produto: a mesma medida vale para aplicações de várias tecnologias (por exemplo, o filtro no Apache httpd à frente de qualquer aplicação ou o pipeline de entrega). Não escreva sintaxe de ferramenta de terceiros nesses controles: diga o que precisa ser feito e cite o recurso nativo da Red Hat quando houver. A categoria geral não tem CVEs nem linha na tabela de verificação da mitigação imediata.
 
 3. Preencha o cabeçalho. Valores aceitos: `pilar` (`prevenir`, `conter`, `detectar`; `mitigar` não é um valor de controle), `beneficio` (`alto`, `medio`, `baixo`), `impacto` (`baixo`, `medio`, `alto`), `esforco` (`baixo`, `medio`, `alto`), `status` (`rascunho`, `validado`, `em-producao`). Sem acentos nos valores.
 4. As três notas não se misturam: `beneficio` é quanto o controle protege (maior é melhor), `impacto` é o que a implantação pode quebrar ou mudar na rotina, e `esforco` é o trabalho de implantar e manter (nos dois, menor é melhor). Nunca use "impacto" no sentido de ganho de segurança. A nota de impacto resume a seção **Impacto operacional**, e a de benefício, a seção **Benefício**: mantenha as duas coerentes com o texto.
-5. A combinação precisa passar no filtro 80/20 da metodologia: a prioridade sai do benefício e do custo de implantação, que é a pior nota entre impacto e esforço. Benefício baixo com custo médio, por exemplo, é recusado. Benefício alto com custo alto só entra como **controle opcional**: o cabeçalho leva o campo `justificativa`, que diz quando o controle vale a pena, e o controle fica sem prioridade e fora do nível de proteção. Só crie um controle opcional a pedido do colaborador; o [LS-JBOSS-007](catalogo/jboss-eap/LS-JBOSS-007-filtro-de-conteudo-com-modsecurity.md) é a referência.
+5. A combinação precisa passar no filtro 80/20 da metodologia: a prioridade sai do benefício e do custo de implantação, que é a pior nota entre impacto e esforço. Benefício baixo com custo médio, por exemplo, é recusado. Benefício alto com custo alto só entra como **controle opcional**: o cabeçalho leva o campo `justificativa`, que diz quando o controle vale a pena, e o controle fica sem prioridade e fora do nível de proteção. Só crie um controle opcional a pedido do colaborador; o [LS-GER-003](catalogo/geral/LS-GER-003-filtro-de-conteudo-com-modsecurity.md) é a referência.
 6. Mantenha as dez seções do modelo, com os mesmos títulos e na mesma ordem.
 7. Ao escrever, siga o padrão dos controles existentes:
    - **Problema** explica a exposição em termos de movimentação lateral.
@@ -131,6 +134,7 @@ A existência de syslog central é a primeira verificação em qualquer ambiente
 - os caminhos da topologia de ataque vêm da tabela "Como o catálogo responde" de `docs/modelo-de-ameaca.md`. Ao acrescentar uma linha a essa tabela, inclua-a também em `TOPO`, no `mission-control/web/index.html`, ou ela aparece só na tabela de caminhos;
 - a situação registrada no painel é a do ambiente avaliado e não altera o `status` do controle no catálogo;
 - o registro de uma CVE não se perde quando ela sai da lista: a API aceita qualquer identificador no formato `CVE-AAAA-NNNN` e a página mostra esses registros em "Fora da janela";
+- quando um controle muda de identificador (ao passar para outra tecnologia, por exemplo), acrescente o par antigo → novo em `MC_IDS_ANTIGOS`, no `index.php`, e em `IDS_ANTIGOS`, no `index.html`: o registro feito com o identificador antigo é migrado no servidor, no modo local e na importação do JSON. Nunca reaproveite um identificador antigo para outro controle;
 - os itens manuais do plano de ação (`ACAO-…`) são criados e removidos pela equipe na página e não estão em `data.js`: valem pelo formato do identificador, como as CVEs fora da lista. Têm os mesmos campos de um controle, mais o texto do item, não entram no nível de proteção e são o único tipo de item que a API aceita remover;
 - o JSON exportado é a cópia completa das respostas, e importar sobrescreve tudo depois de uma confirmação explícita. Ao criar um tipo novo de item, garanta que ele entra na exportação e volta na importação com data e autor;
 - os arquivos vão para o cluster em ConfigMaps com limite de tamanho, conferido pelo gerador. O de dados já passa de 80% do limite: cada controle novo e cada CVE da lista ocupam espaço;

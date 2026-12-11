@@ -382,6 +382,18 @@
     ['plano', 'Plano de ação'], ['incidentes', 'Sala de crise'], ['dns', 'DNS Intelligence'], ['relatorio', 'Relatório e dados']
   ];
   const CHAVE = 'lateralshield-mission-control-v1';
+  // Controles que mudaram de identificador. O mesmo par fica em MC_IDS_ANTIGOS, no index.php.
+  const IDS_ANTIGOS = { 'LS-JBOSS-006': 'LS-GER-002', 'LS-JBOSS-007': 'LS-GER-003' };
+  // Passa para o identificador novo o registro feito com o antigo, a não ser que o novo já tenha registro.
+  function migrarIds(itens) {
+    const r = {};
+    Object.keys(itens).forEach(id => {
+      const novo = IDS_ANTIGOS[id];
+      if (!novo) r[id] = itens[id];
+      else if (!Object.prototype.hasOwnProperty.call(itens, novo)) r[novo] = itens[id];
+    });
+    return r;
+  }
   const BASE = location.protocol === 'file:' ? '../../' : D.repositorio + '/blob/main/';
   // Endereço absoluto da API, sem usuário e senha, mesmo que a página tenha sido aberta com eles no endereço.
   const API = location.origin + location.pathname.replace(/[^/]*$/, '') + 'api/';
@@ -507,7 +519,7 @@
   function carregarLocal() {
     try {
       const j = JSON.parse(localStorage.getItem(CHAVE) || '{}');
-      E.meta = j.meta || {}; E.itens = j.itens || {};
+      E.meta = j.meta || {}; E.itens = migrarIds(j.itens || {});
     } catch (e) { /* armazenamento indisponível: a página funciona sem guardar */ }
   }
   function marcar(ok, mensagem) {
@@ -983,15 +995,15 @@
       ambientes: [1040, 940, 200, 'Todos os ambientes']
     },
     arestas: {
-      'LS-JBOSS-001': ['jboss', 'consoles'], 'LS-JBOSS-002': ['jboss', 'rede'], 'LS-JBOSS-005': ['jboss', 'comandos'], 'LS-JBOSS-006': ['jboss', 'falhas'], 'LS-OCP-001': ['jboss', 'mcs'],
+      'LS-JBOSS-001': ['jboss', 'consoles'], 'LS-JBOSS-002': ['jboss', 'rede'], 'LS-JBOSS-005': ['jboss', 'comandos'], 'LS-GER-002': ['jboss', 'falhas'], 'LS-GER-001': ['pod', 'pods'], 'LS-OCP-001': ['jboss', 'mcs'],
       'LS-OCP-002': ['pod', 'pods'], 'LS-OCP-008': ['pod', 'no'], 'LS-OCP-010': ['pod', 'secrets'], 'LS-OCP-004': ['conta', 'plano'],
       'LS-RHEL-001': ['rhel', 'ssh'], 'LS-RHEL-004': ['rhel', 'root'], 'LS-RHEL-006': ['rhel', 'processos'], 'LS-RHEL-008': ['rhel', 'redes'],
       'LS-AAP-001': ['automacao', 'gerenciados'], 'LS-AAP-002': ['automacao', 'aap'], 'LS-AAP-004': ['aap', 'credenciais'], 'LS-AAP-009': ['aap', 'ambientes'],
       'LS-AAP-012': ['automacao', 'aap'], 'LS-AAP-013': ['automacao', 'aap'], 'LS-AAP-014': ['aap', 'credenciais'], 'LS-AAP-015': ['aap', 'credenciais'], 'LS-AAP-016': ['automacao', 'aap']
     },
-    // Também aqui ficam os controles que agem no próprio ponto de entrada, como a correção rápida (LS-OCP-014, LS-JBOSS-008 e LS-RHEL-013).
+    // Também aqui ficam os controles que agem no próprio ponto de entrada, como a correção rápida (LS-OCP-014, LS-JBOSS-008, LS-RHEL-013 e LS-GER-004).
     sensores: { 'LS-JBOSS-003': 'jboss', 'LS-OCP-003': 'pod', 'LS-OCP-006': 'plano', 'LS-RHEL-002': 'rhel', 'LS-RHEL-003': 'rhel', 'LS-AAP-007': 'aap',
-      'LS-OCP-014': 'pod', 'LS-JBOSS-008': 'jboss', 'LS-RHEL-013': 'rhel' }
+      'LS-OCP-014': 'pod', 'LS-JBOSS-008': 'jboss', 'LS-RHEL-013': 'rhel', 'LS-GER-004': 'pod' }
   };
   const ESTADOS = ['mitigado', 'parcial', 'aberto', 'desconhecido', 'fora'];
   const ROT_ESTADO = {
@@ -1483,7 +1495,7 @@
     if (!j || j.formato !== FORMATO || !j.itens || typeof j.itens !== 'object' || Array.isArray(j.itens)) { alert('O arquivo não é uma exportação do Mission Control.'); return; }
     const meta = {};
     Object.keys(j.meta && typeof j.meta === 'object' ? j.meta : {}).forEach(k => { if (typeof j.meta[k] === 'string') meta[k] = j.meta[k]; });
-    const itens = itensValidos(j.itens), n = Object.keys(itens).length, ignorados = Object.keys(j.itens).length - n, atuais = Object.keys(E.itens).length;
+    const itens = itensValidos(migrarIds(j.itens)), n = Object.keys(itens).length, ignorados = Object.keys(j.itens).length - n, atuais = Object.keys(E.itens).length;
     const de = tipo => Object.keys(itens).filter(id => tipoDe(id) === tipo).length;
     const tr = (a, b) => '<tr><th>' + a + '</th><td>' + b + '</td></tr>';
     importacao = { meta: meta, itens: itens };

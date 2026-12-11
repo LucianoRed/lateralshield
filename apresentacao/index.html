@@ -811,7 +811,6 @@
     .jump-menu button{white-space:normal}
   }
   /* LateralShield: mapa em 2 colunas */
-  @media (min-width:901px){.lever-grid.two{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -915,13 +914,14 @@
     </div>
     <div class="slide-body">
       <span class="eyebrow">Controles</span>
-      <h2 class="slide-title">51 controles, <em>4 tecnologias</em></h2>
+      <h2 class="slide-title">53 controles, <em>4 tecnologias e geral</em></h2>
       <p class="lead">Clique em um card para abrir.</p>
-      <div class="lever-grid two">
-        <div class="card" data-goto="s-jboss" role="link" tabindex="0"><div class="num">8 CONTROLES</div><h3>JBoss EAP legado</h3><div class="tags3"><i class="tg feat">Prevenir</i><i class="tg custo">Conter</i><i class="tg efic">Detectar</i></div></div>
+      <div class="lever-grid">
+        <div class="card" data-goto="s-jboss" role="link" tabindex="0"><div class="num">6 CONTROLES</div><h3>JBoss EAP legado</h3><div class="tags3"><i class="tg feat">Prevenir</i><i class="tg custo">Conter</i><i class="tg efic">Detectar</i></div></div>
         <div class="card" data-goto="s-rhel" role="link" tabindex="0"><div class="num">13 CONTROLES</div><h3>RHEL</h3><div class="tags3"><i class="tg feat">Prevenir</i><i class="tg custo">Conter</i><i class="tg efic">Detectar</i></div></div>
         <div class="card" data-goto="s-ocp" role="link" tabindex="0"><div class="num">14 CONTROLES</div><h3>OpenShift</h3><div class="tags3"><i class="tg feat">Prevenir</i><i class="tg custo">Conter</i><i class="tg efic">Detectar</i></div></div>
         <div class="card" data-goto="s-aap" role="link" tabindex="0"><div class="num">16 CONTROLES</div><h3>Ansible Automation Platform</h3><div class="tags3"><i class="tg feat">Prevenir</i><i class="tg custo">Conter</i><i class="tg efic">Detectar</i></div></div>
+        <div class="card" data-goto="s-geral" role="link" tabindex="0"><div class="num">4 CONTROLES</div><h3>Geral</h3><div class="tags3"><i class="tg feat">Prevenir</i><i class="tg custo">Conter</i></div></div>
       </div>
     </div>
   </section>
@@ -1041,6 +1041,24 @@
     </div>
   </section>
 
+  <!-- GERAL (controles que valem para aplicações de qualquer tecnologia: LS-GER-001, LS-GER-002 e LS-GER-004) -->
+  <section id="s-geral" class="slide">
+    <div class="slide-header">
+      <div class="brand"><svg class="rh-logo" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><use href="#rh-logo-sym"/></svg></div>
+      <div class="slide-kicker">Controles · <b>Geral</b></div>
+    </div>
+    <div class="slide-body">
+      <span class="eyebrow">Geral</span>
+      <h2 class="slide-title">Vale para <em>qualquer aplicação</em></h2>
+      <p class="lead">JBoss, Tomcat, PHP ou Node.js: a medida é a mesma.</p>
+      <div class="benefits three">
+        <div class="benefit"><span class="pill">Conter</span><h4>Namespaces isolados</h4><p>Uma NetworkPolicy, igual em todos.</p></div>
+        <div class="benefit"><span class="pill">Conter</span><h4>Filtro no Apache httpd</h4><p>A falha sem correção deixa de ser alcançável.</p></div>
+        <div class="benefit"><span class="pill">Prevenir</span><h4>Pipeline revisado</h4><p>A correção chega à produção em horas.</p></div>
+      </div>
+    </div>
+  </section>
+
   <!-- INCIDENTES -->
   <section id="s-incidentes" class="slide">
     <div class="slide-header">
@@ -1075,7 +1093,7 @@
       <h2 class="slide-title">Começando, <em>e aberto</em></h2>
       <p class="lead">O que existe e o que falta.</p>
       <div class="facts">
-        <div class="fact"><b>51</b><span>controles escritos</span></div>
+        <div class="fact"><b>53</b><span>controles escritos</span></div>
         <div class="fact"><b class="red">0</b><span>validados em laboratório</span><span class="pill">próximo passo</span></div>
         <div class="fact"><b>17</b><span>candidatos no roadmap</span></div>
       </div>

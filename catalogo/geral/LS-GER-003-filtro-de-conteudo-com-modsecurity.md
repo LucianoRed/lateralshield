@@ -1,29 +1,31 @@
 ---
-id: LS-JBOSS-007
+id: LS-GER-003
 titulo: Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell
-tecnologia: jboss-eap
+tecnologia: geral
 pilar: conter
 beneficio: alto
 impacto: alto
 esforco: medio
 justificativa: Opcional. Só com incidente em andamento ou recente, ou com exploração ativa de uma falha para a qual ainda não há regra específica. Fora desses casos o benefício é baixo e o controle não se aplica
-versoes: JBoss EAP 5.x, 6.x, 7.x e 8.x atrás de Apache httpd 2.4 com ModSecurity 2.9 (RHEL 8 e 9, ou Red Hat JBoss Core Services)
+versoes: Apache httpd 2.4 com ModSecurity 2.9 do RHEL 8 e 9 ou do Red Hat JBoss Core Services, à frente de qualquer aplicação HTTP (exemplos com JBoss EAP 5.x a 8.x)
 status: rascunho
 ---
 
-# LS-JBOSS-007 — Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell
+# LS-GER-003 — Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell
 
 ## Problema
 
-Quando uma aplicação no JBoss é explorada para executar comandos no servidor, o comando costuma chegar dentro da própria requisição, em um campo enviado por POST. Enquanto a falha não é localizada, o invasor continua usando o mesmo caminho: para manter o acesso, para trazer ferramentas e para alcançar os servidores vizinhos.
+Quando uma aplicação web, em JBoss EAP ou em qualquer outra tecnologia, é explorada para executar comandos no servidor, o comando costuma chegar dentro da própria requisição, em um campo enviado por POST. Enquanto a falha não é localizada, o invasor continua usando o mesmo caminho: para manter o acesso, para trazer ferramentas e para alcançar os servidores vizinhos.
 
-O [LS-JBOSS-006](LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md) fecha esse caminho com uma regra específica, mas exige saber exatamente o que negar: caminho, método ou parâmetro. No começo de um incidente essa informação ainda não existe, e a análise leva horas ou dias.
+O [LS-GER-002](LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md) fecha esse caminho com uma regra específica, mas exige saber exatamente o que negar: caminho, método ou parâmetro. No começo de um incidente essa informação ainda não existe, e a análise leva horas ou dias.
+
+O filtro está no Apache httpd, e não na aplicação: por isso o controle fica na categoria geral e vale para qualquer tecnologia atrás do proxy. Os exemplos usam o JBoss EAP.
 
 Este controle é **opcional**. Ele não faz parte da linha de base do catálogo: entra só quando há um incidente em andamento ou recente, ou a exploração ativa de uma falha para a qual ainda não há regra específica. Sem esse motivo, registre o controle como "não se aplica".
 
 ## Benefício
 
-O proxy passa a negar e a registrar as requisições POST cujos campos têm conteúdo parecido com um comando de shell, antes que cheguem à aplicação. O invasor perde o caminho mais direto para executar comandos enquanto a falha é localizada, e a equipe ganha tempo para escrever a regra específica do LS-JBOSS-006 ou corrigir a aplicação.
+O proxy passa a negar e a registrar as requisições POST cujos campos têm conteúdo parecido com um comando de shell, antes que cheguem à aplicação. O invasor perde o caminho mais direto para executar comandos enquanto a falha é localizada, e a equipe ganha tempo para escrever a regra específica do LS-GER-002 ou corrigir a aplicação.
 
 Para a operação, cada tentativa vira um registro com a origem, o caminho pedido e o nome do campo que carregava o conteúdo. É a informação que faltava para localizar a falha.
 
@@ -32,7 +34,7 @@ O benefício depende da situação do ambiente, e é isso que torna o controle o
 | Situação | Benefício | O que fazer |
 |---|---|---|
 | Incidente em andamento ou recente, com execução de comandos pela aplicação | Alto | Aplicar, restrito à aplicação atacada |
-| Falha explorada ativamente, ainda sem regra específica | Alto | Aplicar até a regra do LS-JBOSS-006 ou a correção ficarem prontas |
+| Falha explorada ativamente, ainda sem regra específica | Alto | Aplicar até a regra do LS-GER-002 ou a correção ficarem prontas |
 | Sem incidente e sem falha conhecida | Baixo | Não aplicar: o risco de barrar uso legítimo supera o ganho |
 
 ```mermaid
@@ -57,7 +59,7 @@ O controle não corrige a falha, e uma regra que reconhece um padrão de texto p
 ## Pré-requisitos
 
 - **Motivo registrado.** O incidente ou a falha que justifica o controle, o responsável pela regra e a data em que ela será revista. É a justificativa exigida pela [metodologia](../../docs/metodologia.md#controles-opcionais) para um controle de impacto alto.
-- **Apache httpd 2.4 à frente do JBoss**, do RHEL (`httpd`) ou do Red Hat JBoss Core Services, e como único caminho até a aplicação: é o passo 1 do [LS-JBOSS-006](LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md). Quem alcança o JBoss sem passar pelo proxy não é filtrado.
+- **Apache httpd 2.4 à frente da aplicação**, do RHEL (`httpd`) ou do Red Hat JBoss Core Services, e como único caminho até ela: é o passo 1 do [LS-GER-002](LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md). Quem alcança a aplicação sem passar pelo proxy não é filtrado.
 - O pacote `mod_security`, disponível no repositório AppStream do RHEL 8 e 9 e incluído no JBoss Core Services.
 - **Saber como a aplicação recebe dados**: formulários, JSON ou XML, o tamanho dos maiores envios e se há campos que recebem texto técnico de forma legítima (scripts, comandos, trechos de configuração).
 - Logs do servidor do proxy chegando ao destino central ([LS-RHEL-002](../rhel/LS-RHEL-002-syslog-central.md)).
@@ -92,7 +94,7 @@ No JBoss Core Services, o httpd fica em outro diretório: use o `httpd` e o dire
 
 ## Implementação
 
-**1. Confirme que o proxy é o único caminho até o JBoss.** É o passo 1 do [LS-JBOSS-006](LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md). Sem ele, a regra protege só quem chega pelo proxy.
+**1. Confirme que o proxy é o único caminho até a aplicação.** É o passo 1 do [LS-GER-002](LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md). Sem ele, a regra protege só quem chega pelo proxy.
 
 **2. Instale apenas o módulo.**
 
@@ -106,16 +108,16 @@ O pacote já vem com `SecRuleEngine On` em `/etc/httpd/conf.d/mod_security.conf`
 SecRuleEngine DetectionOnly
 ```
 
-Se o servidor já usa o ModSecurity com `SecRuleEngine On`, por exemplo com as regras do LS-JBOSS-006, não mude esse valor: a regra abaixo tem a própria forma de observar.
+Se o servidor já usa o ModSecurity com `SecRuleEngine On`, por exemplo com as regras do LS-GER-002, não mude esse valor: a regra abaixo tem a própria forma de observar.
 
-**3. Crie a regra, em observação.** Crie `/etc/httpd/modsecurity.d/local_rules/ls-jboss-007.conf`, trocando `/aplicacao/` pelo caminho da aplicação atacada:
+**3. Crie a regra, em observação.** Crie `/etc/httpd/modsecurity.d/local_rules/ls-ger-003.conf`, trocando `/aplicacao/` pelo caminho da aplicação atacada:
 
 ```apache
-# LS-JBOSS-007: POST com conteúdo parecido com comando de shell em /aplicacao/
+# LS-GER-003: POST com conteúdo parecido com comando de shell em /aplicacao/
 # Motivo: <incidente ou falha>. Dono: <time>. Revisar em: <data>.
 SecRule REQUEST_METHOD "@streq POST" \
     "id:10701,phase:2,t:none,pass,log,auditlog,\
-    msg:'LS-JBOSS-007 conteudo parecido com comando de shell',\
+    msg:'LS-GER-003 conteudo parecido com comando de shell',\
     logdata:'%{MATCHED_VAR_NAME}',tag:'lateralshield',chain"
     SecRule REQUEST_FILENAME "@beginsWith /aplicacao/" "t:none,t:normalizePath,chain"
         SecRule ARGS_POST "@rx (?:(?:[;|&`]|\$\()\s*(?:/(?:usr/)?s?bin/)?(?:(?:ba|da|k|z)?sh|cat|curl|wget|nc(?:at)?|chmod|whoami|uname)\b|/bin/(?:ba|da|k|z)?sh\b|/dev/(?:tcp|udp)/)" \
@@ -147,7 +149,7 @@ SecRule REQUEST_HEADERS:Content-Type "@beginsWith application/json" \
 
 Com `ARGS`, a regra passa a olhar também os parâmetros do endereço das requisições POST.
 
-O pacote `mod_security_crs` traz um conjunto completo de regras genéricas. Ele não faz parte deste controle, pelos motivos descritos no LS-JBOSS-006: este controle é uma regra só, com dono e prazo.
+O pacote `mod_security_crs` traz um conjunto completo de regras genéricas. Ele não faz parte deste controle, pelos motivos descritos no LS-GER-002: este controle é uma regra só, com dono e prazo.
 
 **4. Confira a sintaxe e recarregue.**
 
@@ -158,7 +160,7 @@ apachectl configtest && systemctl reload httpd
 **5. Observe.** Cada requisição que casaria com a regra gera uma linha `ModSecurity: Warning.` no log de erros do httpd, e a requisição passa:
 
 ```bash
-grep 'ModSecurity: Warning' /var/log/httpd/error_log | grep 'LS-JBOSS-007'
+grep 'ModSecurity: Warning' /var/log/httpd/error_log | grep 'LS-GER-003'
 ```
 
 O campo `[data "ARGS_POST:<campo>"]` diz qual campo casou, e `[uri]`, o caminho. O que for uso legítimo corrige a regra: restrinja o caminho ou retire o programa da lista.
@@ -167,7 +169,7 @@ O campo `[data "ARGS_POST:<campo>"]` diz qual campo casou, e `[uri]`, o caminho.
 
 Com um incidente em andamento pode não haver tempo para observar. Pular a observação é uma decisão de quem conduz a resposta e deve ficar registrada. Nesse caso, mantenha a regra restrita ao caminho da aplicação atacada.
 
-O comportamento descrito aqui foi conferido em contêiner de laboratório com o `httpd` 2.4.62 e o `mod_security` 2.9.6 do RHEL 9, sem JBoss atrás do proxy. No RHEL 8 e no JBoss Core Services, confira os caminhos e os limites antes de aplicar.
+O comportamento descrito aqui foi conferido em contêiner de laboratório com o `httpd` 2.4.62 e o `mod_security` 2.9.6 do RHEL 9, sem aplicação atrás do proxy. No RHEL 8 e no JBoss Core Services, confira os caminhos e os limites antes de aplicar.
 
 ## Validação
 
@@ -183,20 +185,20 @@ curl -s -o /dev/null -w '%{http_code}\n' --data-urlencode 'campo=pedido 123; ent
 - Repita a primeira para um caminho fora de `/aplicacao/`: a regra não deve agir.
 - Confirme com os usuários que as funções em uso continuam funcionando, incluindo envio de arquivos, formulários longos, rotinas mensais e integrações.
 
-No log de erros do httpd, o bloqueio aparece como `ModSecurity: Access denied with code 403 (phase 2)`, com `[id "10701"]`, a mensagem `LS-JBOSS-007 conteudo parecido com comando de shell` e a tag `lateralshield`.
+No log de erros do httpd, o bloqueio aparece como `ModSecurity: Access denied with code 403 (phase 2)`, com `[id "10701"]`, a mensagem `LS-GER-003 conteudo parecido com comando de shell` e a tag `lateralshield`.
 
 ## Reversão
 
 Para voltar a regra à observação sem removê-la, troque `deny,status:403` por `pass` e recarregue. Para remover o controle:
 
 ```bash
-rm /etc/httpd/modsecurity.d/local_rules/ls-jboss-007.conf
+rm /etc/httpd/modsecurity.d/local_rules/ls-ger-003.conf
 apachectl configtest && systemctl reload httpd
 ```
 
-Se o ModSecurity foi instalado só para este controle, e nenhuma outra regra depende dele, o `dnf remove mod_security` devolve o proxy ao estado anterior. Nenhuma das reversões exige reiniciar o JBoss.
+Se o ModSecurity foi instalado só para este controle, e nenhuma outra regra depende dele, o `dnf remove mod_security` devolve o proxy ao estado anterior. Nenhuma das reversões exige reiniciar a aplicação.
 
-Este controle é temporário por natureza. Remova a regra quando o incidente estiver encerrado e a falha, corrigida ou coberta por uma regra específica do LS-JBOSS-006.
+Este controle é temporário por natureza. Remova a regra quando o incidente estiver encerrado e a falha, corrigida ou coberta por uma regra específica do LS-GER-002.
 
 ## Impacto operacional
 
@@ -217,15 +219,15 @@ Cada requisição que casa com a regra gera um registro no log de erros do servi
 - em observação: `ModSecurity: Warning. Pattern match`;
 - em bloqueio: `ModSecurity: Access denied with code 403 (phase 2). Pattern match`.
 
-Os dois trazem o endereço do cliente, `[id "10701"]`, a mensagem `LS-JBOSS-007 conteudo parecido com comando de shell`, a tag `lateralshield`, o nome do campo em `[data]` e o caminho em `[uri]`. A requisição completa fica em `/var/log/httpd/modsec_audit.log`.
+Os dois trazem o endereço do cliente, `[id "10701"]`, a mensagem `LS-GER-003 conteudo parecido com comando de shell`, a tag `lateralshield`, o nome do campo em `[data]` e o caminho em `[uri]`. A requisição completa fica em `/var/log/httpd/modsec_audit.log`.
 
-Esses arquivos precisam chegar ao destino central, pelo encaminhamento do [LS-RHEL-002](../rhel/LS-RHEL-002-syslog-central.md). O rsyslog pode lê-los com o módulo `imfile`, da mesma forma que o [LS-JBOSS-004](LS-JBOSS-004-logs-do-jboss-em-syslog.md) faz com o log do JBoss. O log de auditoria do ModSecurity guarda o conteúdo das requisições, que pode incluir dados pessoais e credenciais: restrinja o acesso a ele também no destino.
+Esses arquivos precisam chegar ao destino central, pelo encaminhamento do [LS-RHEL-002](../rhel/LS-RHEL-002-syslog-central.md). O rsyslog pode lê-los com o módulo `imfile`, da mesma forma que o [LS-JBOSS-004](../jboss-eap/LS-JBOSS-004-logs-do-jboss-em-syslog.md) faz com o log do JBoss. O log de auditoria do ModSecurity guarda o conteúdo das requisições, que pode incluir dados pessoais e credenciais: restrinja o acesso a ele também no destino.
 
 Como tratar os alertas:
 
 - **Registro com origem na rede interna:** alta prioridade. Um servidor ou estação de dentro enviando comandos a uma aplicação é, quase sempre, movimentação lateral.
-- **Registros repetidos no mesmo caminho e no mesmo campo:** provável ponto de entrada. Use o caminho e o campo para escrever a regra específica do [LS-JBOSS-006](LS-JBOSS-006-filtro-de-requisicoes-no-proxy-reverso.md).
-- **Execução de programas pelo usuário do JBoss, registrada pelo [LS-JBOSS-003](LS-JBOSS-003-auditoria-de-processos.md), sem registro correspondente no proxy:** o invasor usa um caminho que o filtro não vê.
+- **Registros repetidos no mesmo caminho e no mesmo campo:** provável ponto de entrada. Use o caminho e o campo para escrever a regra específica do [LS-GER-002](LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md).
+- **Execução de programas pelo usuário da aplicação sem registro correspondente no proxy** (no JBoss EAP, registrada pelo [LS-JBOSS-003](../jboss-eap/LS-JBOSS-003-auditoria-de-processos.md)): o invasor usa um caminho que o filtro não vê.
 
 A ausência de registros não comprova que a aplicação deixou de ser explorada. Durante um incidente em andamento, veja a recomendação [Proteger a aplicação vulnerável com um proxy reverso](../../docs/recomendacoes-para-incidentes.md#proteger-a-aplicação-vulnerável-com-um-proxy-reverso).
 

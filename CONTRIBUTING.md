@@ -28,7 +28,7 @@ Um controle entra no catálogo quando:
 
 ## Fluxo
 
-1. Copie `catalogo/_MODELO.md` para a pasta da tecnologia, usando o próximo identificador livre (`LS-OCP-NNN`, `LS-RHEL-NNN`, `LS-JBOSS-NNN`, `LS-AAP-NNN`).
+1. Copie `catalogo/_MODELO.md` para a pasta da tecnologia, usando o próximo identificador livre (`LS-OCP-NNN`, `LS-RHEL-NNN`, `LS-JBOSS-NNN`, `LS-AAP-NNN` ou, na categoria geral, `LS-GER-NNN`).
 2. Preencha o cabeçalho e as seções. Novos controles entram com `status: rascunho`.
 3. Rode `python3 scripts/catalogo.py` para validar e regenerar `catalogo/INDICE.md`.
 4. Se houver automação, rode `ansible-playbook --syntax-check` e `yamllint automacao`.

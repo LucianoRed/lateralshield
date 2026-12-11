@@ -29,7 +29,7 @@ MANIFESTO = MC / "openshift" / "mission-control.yaml"
 # Endereço público do repositório, usado nos links da página quando ela roda em servidor.
 REPOSITORIO = "https://github.com/LucianoRed/lateralshield"
 
-NOMES_CURTOS = {"openshift": "OpenShift", "rhel": "RHEL", "jboss-eap": "JBoss EAP", "aap": "AAP"}
+NOMES_CURTOS = {"openshift": "OpenShift", "rhel": "RHEL", "jboss-eap": "JBoss EAP", "aap": "AAP", "geral": "Geral"}
 
 # Um ConfigMap aplicado com "oc apply" guarda uma cópia de si mesmo em uma anotação
 # limitada a 262144 bytes. Por isso os arquivos são divididos em mais de um ConfigMap.
@@ -327,8 +327,9 @@ def ler_mitigacao():
         if len(linha) != 3 or linha[0] not in nomes:
             falhar(f"{pagina}: linha inesperada na tabela de verificação por tecnologia: {linha}")
         verificar[nomes[linha[0]]] = {"afetado": links_para_raiz(linha[1], pagina), "correcao": links_para_raiz(linha[2], pagina)}
-    if set(verificar) != set(catalogo.TECNOLOGIAS):
-        falhar(f"{pagina}: a tabela de verificação precisa ter uma linha para cada tecnologia")
+    # A categoria "geral" não é um produto: não tem CVEs nem linha na tabela.
+    if set(verificar) != set(catalogo.PRODUTOS):
+        falhar(f"{pagina}: a tabela de verificação precisa ter uma linha para cada produto ({', '.join(catalogo.PRODUTOS)})")
     for titulo in ("Como usar", "Quando não há correção"):
         if not sec.get(titulo):
             falhar(f"{pagina}: seção '{titulo}' ausente")
