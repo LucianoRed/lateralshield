@@ -4,8 +4,8 @@
 
 Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Hat igual ou superior a 9,5, publicadas nos últimos 60 dias, que afetam RHEL, OpenShift Container Platform, JBoss EAP (incluindo o JBoss Core Services) ou Ansible Automation Platform. A fonte é a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index); a página de cada CVE no portal da Red Hat é a referência completa e a que vale em caso de divergência.
 
-- **Gerada em:** 2026-12-11
-- **Janela:** de 2026-10-12 a 2026-12-11
+- **Gerada em:** 2026-12-12
+- **Janela:** de 2026-10-13 a 2026-12-12
 - **CVEs na lista:** 32
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
@@ -26,8 +26,8 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | [CVE-2026-141692](https://access.redhat.com/security/cve/CVE-2026-141692) | 9,6 | 2026-12-08 | chromium-browser: angle: Out of bounds write in ANGLE | RHEL |
 | [CVE-2026-141691](https://access.redhat.com/security/cve/CVE-2026-141691) | 9,6 | 2026-12-08 | chromium-browser: angle: Use after free in ANGLE | RHEL |
 | [CVE-2026-141373](https://access.redhat.com/security/cve/CVE-2026-141373) | 9,9 | 2026-12-08 | operator-framework-olm, k8s.io/client-go: operator-framework-olm: catalog-operator service account token disclosure via crafted owner references | OpenShift |
-| [CVE-2026-137827](https://access.redhat.com/security/cve/CVE-2026-137827) | 9,8 | 2026-12-08 | mod_http2: mod_http2: race condition in host name lookups can lead to heap corruption and possible RCE | RHEL, JBoss EAP |
-| [CVE-2026-133354](https://access.redhat.com/security/cve/CVE-2026-133354) | 9,9 | 2026-12-08 | openshift4/ose-operator-lifecycle-manager-rhel9: OLMv0 role aggregation allows namespace-scoped users to escalate privileges through operator custom resources | OpenShift |
+| [CVE-2026-137827](https://access.redhat.com/security/cve/CVE-2026-137827) | 9,8 | 2026-12-08 | mod_http2: httpd: mod_http2: race condition in host name lookups can lead to heap corruption and possible RCE | RHEL, JBoss EAP |
+| [CVE-2026-133354](https://access.redhat.com/security/cve/CVE-2026-133354) | 9,9 | 2026-12-08 | openshift4/ose-operator-lifecycle-manager: openshift4/ose-operator-lifecycle-manager-rhel9: openshift5/ose-operator-lifecycle-manager-rhel9: OLMv0 role aggrega… | OpenShift |
 | [CVE-2026-126533](https://access.redhat.com/security/cve/CVE-2026-126533) | 9,9 | 2026-12-08 | kubernetes: k8s.io/client-go: kubernetes: kube-controller-manager service account token disclosure via crafted owner references | OpenShift |
 | [CVE-2026-140094](https://access.redhat.com/security/cve/CVE-2026-140094) | 9,9 | 2026-11-30 | openshift-apiserver: OpenShift: unauthorized TemplateInstance spec.requester.groups privilege escalation | OpenShift |
 | [CVE-2026-139120](https://access.redhat.com/security/cve/CVE-2026-139120) | 9,8 | 2026-11-30 | kernel: kernel: arbitrary code execution via race condition in blk-mq queue initialization | RHEL, OpenShift |
@@ -155,8 +155,12 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | Tecnologia | Produto | Situação | Advisory |
 |---|---|---|---|
 | RHEL | Red Hat Enterprise Linux 10 | Correção publicada | [RHSA-2026:112930](https://access.redhat.com/errata/RHSA-2026:112930) |
-| RHEL | Red Hat Enterprise Linux 8 | Afetado, sem correção publicada | — |
-| RHEL | Red Hat Enterprise Linux 9 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 10.2 Extended Update Support | Correção publicada | [RHSA-2026:113684](https://access.redhat.com/errata/RHSA-2026:113684) |
+| RHEL | Red Hat Enterprise Linux 8 | Correção publicada | [RHSA-2026:113680](https://access.redhat.com/errata/RHSA-2026:113680) |
+| RHEL | Red Hat Enterprise Linux 9 | Correção publicada | [RHSA-2026:113232](https://access.redhat.com/errata/RHSA-2026:113232) |
+| RHEL | Red Hat Enterprise Linux 9.2 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:113683](https://access.redhat.com/errata/RHSA-2026:113683) |
+| RHEL | Red Hat Enterprise Linux 9.4 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:113681](https://access.redhat.com/errata/RHSA-2026:113681) |
+| RHEL | Red Hat Enterprise Linux 9.8 Extended Update Support | Correção publicada | [RHSA-2026:113682](https://access.redhat.com/errata/RHSA-2026:113682) |
 | JBoss EAP | Red Hat JBoss Core Services | Afetado, sem correção publicada | — |
 
 ### CVE-2026-133354
