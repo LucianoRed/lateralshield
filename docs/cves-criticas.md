@@ -4,9 +4,9 @@
 
 Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Hat igual ou superior a 9,5, publicadas nos últimos 60 dias, que afetam RHEL, OpenShift Container Platform, JBoss EAP (incluindo o JBoss Core Services) ou Ansible Automation Platform. A fonte é a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index); a página de cada CVE no portal da Red Hat é a referência completa e a que vale em caso de divergência.
 
-- **Gerada em:** 2026-12-13
-- **Janela:** de 2026-10-14 a 2026-12-13
-- **CVEs na lista:** 28
+- **Gerada em:** 2026-12-14
+- **Janela:** de 2026-10-15 a 2026-12-14
+- **CVEs na lista:** 29
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
 
@@ -27,6 +27,7 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | [CVE-2026-137827](https://access.redhat.com/security/cve/CVE-2026-137827) | 9,8 | 2026-12-08 | mod_http2: httpd: mod_http2: race condition in host name lookups can lead to heap corruption and possible RCE | RHEL, JBoss EAP |
 | [CVE-2026-133354](https://access.redhat.com/security/cve/CVE-2026-133354) | 9,9 | 2026-12-08 | openshift4/ose-operator-lifecycle-manager: openshift4/ose-operator-lifecycle-manager-rhel9: openshift5/ose-operator-lifecycle-manager-rhel9: rhoai/odh-rhel9-op… | OpenShift |
 | [CVE-2026-126533](https://access.redhat.com/security/cve/CVE-2026-126533) | 9,9 | 2026-12-08 | kubernetes: k8s.io/client-go: kubernetes: kube-controller-manager service account token disclosure via crafted owner references | OpenShift |
+| [CVE-2026-143576](https://access.redhat.com/security/cve/CVE-2026-143576) | 9,8 | 2026-12-07 | kernel: kernel: Connection state disruption via improper client port lookup in IPVS | RHEL, OpenShift |
 | [CVE-2026-140094](https://access.redhat.com/security/cve/CVE-2026-140094) | 9,9 | 2026-11-30 | openshift-apiserver: OpenShift: unauthorized TemplateInstance spec.requester.groups privilege escalation | OpenShift |
 | [CVE-2026-139120](https://access.redhat.com/security/cve/CVE-2026-139120) | 9,8 | 2026-11-30 | kernel: kernel: arbitrary code execution via race condition in blk-mq queue initialization | RHEL, OpenShift |
 | [CVE-2026-115422](https://access.redhat.com/security/cve/CVE-2026-115422) | 9,8 | 2026-11-30 | 389-ds-base: 389-ds-base: VLV response metadata exposes protected LDAP attribute values | RHEL |
@@ -175,6 +176,18 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | OpenShift | Red Hat OpenShift Container Platform 4.22 | Correção publicada | [RHSA-2026:108659](https://access.redhat.com/errata/RHSA-2026:108659) |
 | OpenShift | Red Hat OpenShift Container Platform 5 | Afetado, sem correção publicada | — |
 | OpenShift | Red Hat OpenShift Container Platform 5.0 | Correção publicada | [RHSA-2026:108005](https://access.redhat.com/errata/RHSA-2026:108005) |
+
+### CVE-2026-143576
+
+| Tecnologia | Produto | Situação | Advisory |
+|---|---|---|---|
+| RHEL | Red Hat Enterprise Linux 10 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 6 | Fora do escopo de suporte | — |
+| RHEL | Red Hat Enterprise Linux 7 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 8 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 9 | Afetado, sem correção publicada | — |
+| OpenShift | Red Hat OpenShift Container Platform 4 | Afetado, sem correção publicada | — |
+| OpenShift | Red Hat OpenShift Container Platform 5 | Afetado, sem correção publicada | — |
 
 ### CVE-2026-140094
 
