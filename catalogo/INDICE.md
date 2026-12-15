@@ -87,3 +87,4 @@ Um controle **opcional** tem benefício alto e custo de implantação alto: não
 | [LS-GER-002](geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md) | Bloquear no Apache httpd as requisições que alcançam falhas de aplicações sem correção | conter | alto | medio | medio | 2 | rascunho |
 | [LS-GER-003](geral/LS-GER-003-filtro-de-conteudo-com-modsecurity.md) | Bloquear com o ModSecurity requisições POST com conteúdo parecido com comandos de shell | conter | alto | alto | medio | opcional | rascunho |
 | [LS-GER-004](geral/LS-GER-004-pipeline-revisado-para-correcao-rapida.md) | Revisar o pipeline de entrega para que uma correção de segurança chegue à produção em horas | prevenir | alto | medio | medio | 2 | rascunho |
+| [LS-GER-005](geral/LS-GER-005-troca-de-chaves-pos-quantica-no-tls-e-no-ssh.md) | Habilitar a troca de chaves pós-quântica no TLS e no SSH | prevenir | medio | medio | medio | 3 | rascunho |
