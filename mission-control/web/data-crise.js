@@ -469,7 +469,7 @@ Object.assign(window.LS_DADOS, {
  "mitigacao": {
   "arquivo": "docs/cves-criticas.md",
   "pagina": "docs/mitigacao-imediata.md",
-  "gerada": "2026-12-14",
+  "gerada": "2026-12-15",
   "janela_dias": 60,
   "nota_minima": 9.5,
   "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nQuanto esse prazo pode ser curto depende do que existe antes da CVE aparecer. Três controles do catálogo tratam disso, para que a correção chegue à produção em horas, e não em dias: [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) reconstrói as imagens das aplicações quando a imagem base é corrigida, [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) atualiza o JBoss EAP em rodízio e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) mantém pronta e ensaiada a correção de emergência dos servidores RHEL.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
@@ -831,9 +831,17 @@ Object.assign(window.LS_DADOS, {
       "tecnologia": "openshift",
       "situacao": "Correção publicada",
       "produtos": [
+       "OpenShift 4.19",
+       "OpenShift 4.20",
+       "OpenShift 4.21",
+       "OpenShift 4.22",
        "OpenShift 5.0"
       ],
       "advisories": [
+       "RHSA-2026:113701",
+       "RHSA-2026:113687",
+       "RHSA-2026:113696",
+       "RHSA-2026:113671",
        "RHSA-2026:108005"
       ]
      }
@@ -926,6 +934,78 @@ Object.assign(window.LS_DADOS, {
     ]
    },
    {
+    "id": "CVE-2026-143289",
+    "nota": 9.8,
+    "publicada": "2026-12-03",
+    "descricao": "kernel: kernel: Denial of Service via improper route query packet handling in multicast routing",
+    "tecnologias": [
+     "rhel",
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 7",
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "openshift",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "OpenShift 4",
+       "OpenShift 5"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-99891",
+    "nota": 9.8,
+    "publicada": "2026-11-30",
+    "descricao": "kernel: kernel: ceph: Denial of Service via integer wrap in ceph_mdsmap_decode()",
+    "tecnologias": [
+     "rhel",
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 7",
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "openshift",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "OpenShift 4",
+       "OpenShift 5"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
     "id": "CVE-2026-140094",
     "nota": 9.9,
     "publicada": "2026-11-30",
@@ -934,6 +1014,102 @@ Object.assign(window.LS_DADOS, {
      "openshift"
     ],
     "grupos": [
+     {
+      "tecnologia": "openshift",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "OpenShift 4",
+       "OpenShift 5"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "openshift",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "OpenShift 4.19",
+       "OpenShift 4.20",
+       "OpenShift 4.21",
+       "OpenShift 4.22",
+       "OpenShift 5.0"
+      ],
+      "advisories": [
+       "RHSA-2026:113701",
+       "RHSA-2026:113687",
+       "RHSA-2026:113696",
+       "RHSA-2026:113671",
+       "RHSA-2026:113676"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-139768",
+    "nota": 9.8,
+    "publicada": "2026-11-30",
+    "descricao": "kernel: kernel: dlm: buffer overflow via negative length in dlm_search_rsb_tree",
+    "tecnologias": [
+     "rhel",
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 7",
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "openshift",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "OpenShift 4",
+       "OpenShift 5"
+      ],
+      "advisories": []
+     }
+    ]
+   },
+   {
+    "id": "CVE-2026-139559",
+    "nota": 9.8,
+    "publicada": "2026-11-30",
+    "descricao": "kernel: kernel: denial of service via crafted extension headers in IPv6 segment routing",
+    "tecnologias": [
+     "rhel",
+     "openshift"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 8",
+       "RHEL 9"
+      ],
+      "advisories": []
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Fora do escopo de suporte",
+      "produtos": [
+       "RHEL 6"
+      ],
+      "advisories": []
+     },
      {
       "tecnologia": "openshift",
       "situacao": "Afetado, sem correção publicada",
@@ -1424,94 +1600,6 @@ Object.assign(window.LS_DADOS, {
        "RHEL 7"
       ],
       "advisories": []
-     }
-    ]
-   },
-   {
-    "id": "CVE-2026-98432",
-    "nota": 9.8,
-    "publicada": "2026-10-15",
-    "descricao": "kernel: ipv4: free inet_opt and ireq_opt after an RCU grace period",
-    "tecnologias": [
-     "rhel",
-     "openshift"
-    ],
-    "grupos": [
-     {
-      "tecnologia": "rhel",
-      "situacao": "Correção publicada",
-      "produtos": [
-       "RHEL 10",
-       "RHEL 10.0 Extended Update Support",
-       "RHEL 10.2 Extended Update Support",
-       "RHEL 8",
-       "RHEL 8.4 Advanced Mission Critical Update Support",
-       "RHEL 8.4 Extended Update Support Long-Life Add-On",
-       "RHEL 8.6 Advanced Mission Critical Update Support",
-       "RHEL 8.6 Extended Update Support Long-Life Add-On",
-       "RHEL 8.8 Telecommunications Update Service",
-       "RHEL 8.8 Update Services for SAP Solutions",
-       "RHEL 9",
-       "RHEL 9.2 Update Services for SAP Solutions",
-       "RHEL 9.4 Update Services for SAP Solutions",
-       "RHEL 9.6 Extended Update Support",
-       "RHEL 9.8 Extended Update Support"
-      ],
-      "advisories": [
-       "RHSA-2026:93413",
-       "RHSA-2026:98608",
-       "RHSA-2026:94508",
-       "RHSA-2026:100694",
-       "RHSA-2026:100525",
-       "RHSA-2026:93414",
-       "RHSA-2026:93415",
-       "RHSA-2026:94623",
-       "RHSA-2026:94996",
-       "RHSA-2026:94303",
-       "RHSA-2026:100524",
-       "RHSA-2026:93412",
-       "RHSA-2026:97873",
-       "RHSA-2026:100521",
-       "RHSA-2026:94477",
-       "RHSA-2026:94558",
-       "RHSA-2026:100523",
-       "RHSA-2026:94109",
-       "RHSA-2026:100693",
-       "RHSA-2026:94438",
-       "RHSA-2026:100522"
-      ]
-     },
-     {
-      "tecnologia": "openshift",
-      "situacao": "Correção publicada",
-      "produtos": [
-       "OpenShift 4.12",
-       "OpenShift 4.13",
-       "OpenShift 4.14",
-       "OpenShift 4.15",
-       "OpenShift 4.16",
-       "OpenShift 4.17",
-       "OpenShift 4.18",
-       "OpenShift 4.19",
-       "OpenShift 4.20",
-       "OpenShift 4.21",
-       "OpenShift 4.22",
-       "OpenShift 5.0"
-      ],
-      "advisories": [
-       "RHSA-2026:95416",
-       "RHSA-2026:95745",
-       "RHSA-2026:95508",
-       "RHSA-2026:95755",
-       "RHSA-2026:95229",
-       "RHSA-2026:96282",
-       "RHSA-2026:95104",
-       "RHSA-2026:95523",
-       "RHSA-2026:95377",
-       "RHSA-2026:95408",
-       "RHSA-2026:95346",
-       "RHSA-2026:94537"
-      ]
      }
     ]
    }
