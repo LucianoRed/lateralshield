@@ -6,7 +6,7 @@ Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Ha
 
 - **Gerada em:** 2026-12-16
 - **Janela:** de 2026-10-17 a 2026-12-16
-- **CVEs na lista:** 33
+- **CVEs na lista:** 34
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
 
@@ -14,6 +14,7 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 
 | CVE | Nota | Publicada | Componente e descrição | Tecnologias |
 |---|---|---|---|---|
+| [CVE-2026-137554](https://access.redhat.com/security/cve/CVE-2026-137554) | 9,8 | 2026-12-16 | 389-ds-base: 389-ds-base: dynamic-certificate backend allows unauthenticated modification of the NSS certificate trust store | RHEL |
 | [CVE-2026-151681](https://access.redhat.com/security/cve/CVE-2026-151681) | 9,9 | 2026-12-09 | ansible-automation-platform/automation-portal-rhel9-operator: potential privilege escalation due to OLMv0 RBAC role aggregation | AAP |
 | [CVE-2026-147933](https://access.redhat.com/security/cve/CVE-2026-147933) | 9,6 | 2026-12-09 | chromium-browser: angle: Buffer overflow in ANGLE | RHEL |
 | [CVE-2026-147913](https://access.redhat.com/security/cve/CVE-2026-147913) | 9,6 | 2026-12-09 | chromium-browser: angle: Use after free in ANGLE | RHEL |
@@ -49,6 +50,13 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | [CVE-2026-113341](https://access.redhat.com/security/cve/CVE-2026-113341) | 9,6 | 2026-10-20 | chromium-browser: skia: Memory corruption in Skia | RHEL |
 
 ## Produtos afetados
+
+### CVE-2026-137554
+
+| Tecnologia | Produto | Situação | Advisory |
+|---|---|---|---|
+| RHEL | Red Hat Enterprise Linux 10 | Correção publicada | [RHSA-2026:116552](https://access.redhat.com/errata/RHSA-2026:116552) |
+| RHEL | Red Hat Enterprise Linux 10.2 Extended Update Support | Correção publicada | [RHSA-2026:116551](https://access.redhat.com/errata/RHSA-2026:116551) |
 
 ### CVE-2026-151681
 

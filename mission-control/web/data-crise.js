@@ -494,6 +494,29 @@ Object.assign(window.LS_DADOS, {
   },
   "cves": [
    {
+    "id": "CVE-2026-137554",
+    "nota": 9.8,
+    "publicada": "2026-12-16",
+    "descricao": "389-ds-base: 389-ds-base: dynamic-certificate backend allows unauthenticated modification of the NSS certificate trust store",
+    "tecnologias": [
+     "rhel"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "rhel",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "RHEL 10",
+       "RHEL 10.2 Extended Update Support"
+      ],
+      "advisories": [
+       "RHSA-2026:116552",
+       "RHSA-2026:116551"
+      ]
+     }
+    ]
+   },
+   {
     "id": "CVE-2026-151681",
     "nota": 9.9,
     "publicada": "2026-12-09",
