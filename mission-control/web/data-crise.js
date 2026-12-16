@@ -469,7 +469,7 @@ Object.assign(window.LS_DADOS, {
  "mitigacao": {
   "arquivo": "docs/cves-criticas.md",
   "pagina": "docs/mitigacao-imediata.md",
-  "gerada": "2026-12-15",
+  "gerada": "2026-12-16",
   "janela_dias": 60,
   "nota_minima": 9.5,
   "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nQuanto esse prazo pode ser curto depende do que existe antes da CVE aparecer. Três controles do catálogo tratam disso, para que a correção chegue à produção em horas, e não em dias: [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) reconstrói as imagens das aplicações quando a imagem base é corrigida, [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) atualiza o JBoss EAP em rodízio e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) mantém pronta e ensaiada a correção de emergência dos servidores RHEL.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
@@ -493,6 +493,25 @@ Object.assign(window.LS_DADOS, {
    }
   },
   "cves": [
+   {
+    "id": "CVE-2026-151681",
+    "nota": 9.9,
+    "publicada": "2026-12-09",
+    "descricao": "ansible-automation-platform/automation-portal-rhel9-operator: potential privilege escalation due to OLMv0 RBAC role aggregation",
+    "tecnologias": [
+     "aap"
+    ],
+    "grupos": [
+     {
+      "tecnologia": "aap",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "AAP 2"
+      ],
+      "advisories": []
+     }
+    ]
+   },
    {
     "id": "CVE-2026-147933",
     "nota": 9.6,
@@ -533,12 +552,15 @@ Object.assign(window.LS_DADOS, {
      },
      {
       "tecnologia": "rhel",
-      "situacao": "Afetado, sem correção publicada",
+      "situacao": "Correção publicada",
       "produtos": [
        "RHEL 8",
        "RHEL 9"
       ],
-      "advisories": []
+      "advisories": [
+       "RHSA-2026:115057",
+       "RHSA-2026:115008"
+      ]
      }
     ]
    },
@@ -582,12 +604,15 @@ Object.assign(window.LS_DADOS, {
      },
      {
       "tecnologia": "rhel",
-      "situacao": "Afetado, sem correção publicada",
+      "situacao": "Correção publicada",
       "produtos": [
        "RHEL 8",
        "RHEL 9"
       ],
-      "advisories": []
+      "advisories": [
+       "RHSA-2026:115057",
+       "RHSA-2026:115008"
+      ]
      }
     ]
    },
@@ -611,12 +636,15 @@ Object.assign(window.LS_DADOS, {
      },
      {
       "tecnologia": "rhel",
-      "situacao": "Afetado, sem correção publicada",
+      "situacao": "Correção publicada",
       "produtos": [
        "RHEL 8",
        "RHEL 9"
       ],
-      "advisories": []
+      "advisories": [
+       "RHSA-2026:115057",
+       "RHSA-2026:115008"
+      ]
      }
     ]
    },
@@ -640,12 +668,15 @@ Object.assign(window.LS_DADOS, {
      },
      {
       "tecnologia": "rhel",
-      "situacao": "Afetado, sem correção publicada",
+      "situacao": "Correção publicada",
       "produtos": [
        "RHEL 8",
        "RHEL 9"
       ],
-      "advisories": []
+      "advisories": [
+       "RHSA-2026:115057",
+       "RHSA-2026:115008"
+      ]
      }
     ]
    },
@@ -689,12 +720,15 @@ Object.assign(window.LS_DADOS, {
      },
      {
       "tecnologia": "rhel",
-      "situacao": "Afetado, sem correção publicada",
+      "situacao": "Correção publicada",
       "produtos": [
        "RHEL 8",
        "RHEL 9"
       ],
-      "advisories": []
+      "advisories": [
+       "RHSA-2026:115057",
+       "RHSA-2026:115008"
+      ]
      }
     ]
    },
@@ -1133,18 +1167,10 @@ Object.assign(window.LS_DADOS, {
     "grupos": [
      {
       "tecnologia": "rhel",
-      "situacao": "Afetado, sem correção publicada",
-      "produtos": [
-       "RHEL 10",
-       "RHEL 7",
-       "RHEL 8"
-      ],
-      "advisories": []
-     },
-     {
-      "tecnologia": "rhel",
       "situacao": "Correção publicada",
       "produtos": [
+       "RHEL 10.0 Extended Update Support",
+       "RHEL 10.2 Extended Update Support",
        "RHEL 8.4 Advanced Mission Critical Update Support",
        "RHEL 8.4 Extended Update Support Long-Life Add-On",
        "RHEL 9.2 Update Services for SAP Solutions",
@@ -1153,6 +1179,8 @@ Object.assign(window.LS_DADOS, {
        "RHEL 9.8 Extended Update Support"
       ],
       "advisories": [
+       "RHSA-2026:115933",
+       "RHSA-2026:115014",
        "RHSA-2026:112703",
        "RHSA-2026:113779",
        "RHSA-2026:113827",
@@ -1160,6 +1188,15 @@ Object.assign(window.LS_DADOS, {
        "RHSA-2026:113830",
        "RHSA-2026:113828"
       ]
+     },
+     {
+      "tecnologia": "rhel",
+      "situacao": "Afetado, sem correção publicada",
+      "produtos": [
+       "RHEL 7",
+       "RHEL 8"
+      ],
+      "advisories": []
      },
      {
       "tecnologia": "openshift",
@@ -1312,7 +1349,8 @@ Object.assign(window.LS_DADOS, {
     "publicada": "2026-11-19",
     "descricao": "ruby: ruby: Heap-based buffer overflow via string case conversion",
     "tecnologias": [
-     "rhel"
+     "rhel",
+     "openshift"
     ],
     "grupos": [
      {
@@ -1366,6 +1404,24 @@ Object.assign(window.LS_DADOS, {
        "RHEL 6"
       ],
       "advisories": []
+     },
+     {
+      "tecnologia": "openshift",
+      "situacao": "Correção publicada",
+      "produtos": [
+       "OpenShift 4.19",
+       "OpenShift 4.20",
+       "OpenShift 4.21",
+       "OpenShift 4.22",
+       "OpenShift 5.0"
+      ],
+      "advisories": [
+       "RHSA-2026:113700",
+       "RHSA-2026:113686",
+       "RHSA-2026:113695",
+       "RHSA-2026:113670",
+       "RHSA-2026:113675"
+      ]
      }
     ]
    },
