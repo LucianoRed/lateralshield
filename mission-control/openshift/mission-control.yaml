@@ -5272,7 +5272,7 @@ data:
      "mitigacao": {
       "arquivo": "docs/cves-criticas.md",
       "pagina": "docs/mitigacao-imediata.md",
-      "gerada": "2026-12-18",
+      "gerada": "2026-12-19",
       "janela_dias": 60,
       "nota_minima": 9.5,
       "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nQuanto esse prazo pode ser curto depende do que existe antes da CVE aparecer. Três controles do catálogo tratam disso, para que a correção chegue à produção em horas, e não em dias: [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) reconstrói as imagens das aplicações quando a imagem base é corrigida, [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) atualiza o JBoss EAP em rodízio e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) mantém pronta e ensaiada a correção de emergência dos servidores RHEL.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
@@ -5321,6 +5321,34 @@ data:
           "situacao": "Afetado, sem correção publicada",
           "produtos": [
            "OpenShift 4",
+           "OpenShift 5"
+          ],
+          "advisories": []
+         }
+        ]
+       },
+       {
+        "id": "CVE-2026-146028",
+        "nota": 9.8,
+        "publicada": "2026-12-16",
+        "descricao": "kernel: kernel: Security policy bypass via IPv6 fragment processing flaw",
+        "tecnologias": [
+         "rhel",
+         "openshift"
+        ],
+        "grupos": [
+         {
+          "tecnologia": "rhel",
+          "situacao": "Afetado, sem correção publicada",
+          "produtos": [
+           "RHEL 10"
+          ],
+          "advisories": []
+         },
+         {
+          "tecnologia": "openshift",
+          "situacao": "Afetado, sem correção publicada",
+          "produtos": [
            "OpenShift 5"
           ],
           "advisories": []
@@ -5392,11 +5420,19 @@ data:
           "situacao": "Correção publicada",
           "produtos": [
            "AAP 2.2",
-           "AAP 2.3"
+           "AAP 2.3",
+           "AAP 2.4",
+           "AAP 2.5",
+           "AAP 2.6",
+           "AAP 2.7"
           ],
           "advisories": [
            "RHSA-2026:118105",
-           "RHSA-2026:118088"
+           "RHSA-2026:118088",
+           "RHSA-2026:118704",
+           "RHSA-2026:118706",
+           "RHSA-2026:118847",
+           "RHSA-2026:118860"
           ]
          }
         ]
@@ -5657,6 +5693,7 @@ data:
            "OpenShift 4.12",
            "OpenShift 4.14",
            "OpenShift 4.16",
+           "OpenShift 4.17",
            "OpenShift 4.18",
            "OpenShift 4.19",
            "OpenShift 4.20",
@@ -5668,6 +5705,7 @@ data:
            "RHSA-2026:110674",
            "RHSA-2026:110672",
            "RHSA-2026:110673",
+           "RHSA-2026:116567",
            "RHSA-2026:110671",
            "RHSA-2026:108662",
            "RHSA-2026:108661",
@@ -5752,6 +5790,8 @@ data:
           "produtos": [
            "OpenShift 4.12",
            "OpenShift 4.14",
+           "OpenShift 4.16",
+           "OpenShift 4.17",
            "OpenShift 4.18",
            "OpenShift 4.19",
            "OpenShift 4.20",
@@ -5762,6 +5802,8 @@ data:
           "advisories": [
            "RHSA-2026:113735",
            "RHSA-2026:113727",
+           "RHSA-2026:115936",
+           "RHSA-2026:116567",
            "RHSA-2026:115817",
            "RHSA-2026:113701",
            "RHSA-2026:113687",
@@ -5797,6 +5839,7 @@ data:
            "OpenShift 4.12",
            "OpenShift 4.14",
            "OpenShift 4.16",
+           "OpenShift 4.17",
            "OpenShift 4.18",
            "OpenShift 4.19",
            "OpenShift 4.20",
@@ -5808,6 +5851,7 @@ data:
            "RHSA-2026:110674",
            "RHSA-2026:110672",
            "RHSA-2026:110673",
+           "RHSA-2026:116567",
            "RHSA-2026:110671",
            "RHSA-2026:108662",
            "RHSA-2026:108661",
@@ -5992,6 +6036,8 @@ data:
           "produtos": [
            "OpenShift 4.12",
            "OpenShift 4.14",
+           "OpenShift 4.16",
+           "OpenShift 4.17",
            "OpenShift 4.18",
            "OpenShift 4.19",
            "OpenShift 4.20",
@@ -6002,6 +6048,8 @@ data:
           "advisories": [
            "RHSA-2026:113735",
            "RHSA-2026:113727",
+           "RHSA-2026:115936",
+           "RHSA-2026:116567",
            "RHSA-2026:115817",
            "RHSA-2026:113701",
            "RHSA-2026:113687",
@@ -6147,6 +6195,9 @@ data:
           "situacao": "Correção publicada",
           "produtos": [
            "OpenShift 4.14",
+           "OpenShift 4.16",
+           "OpenShift 4.17",
+           "OpenShift 4.18",
            "OpenShift 4.19",
            "OpenShift 4.20",
            "OpenShift 4.21",
@@ -6155,6 +6206,9 @@ data:
           ],
           "advisories": [
            "RHSA-2026:113726",
+           "RHSA-2026:115935",
+           "RHSA-2026:116565",
+           "RHSA-2026:115812",
            "RHSA-2026:115060",
            "RHSA-2026:115054",
            "RHSA-2026:115044",
@@ -6255,6 +6309,34 @@ data:
           "situacao": "Afetado, sem correção publicada",
           "produtos": [
            "RHEL 8"
+          ],
+          "advisories": []
+         }
+        ]
+       },
+       {
+        "id": "CVE-2026-100017",
+        "nota": 9.8,
+        "publicada": "2026-11-30",
+        "descricao": "kernel: kernel: Denial of Service via improper packet aggregation in Generic Receive Offload",
+        "tecnologias": [
+         "rhel",
+         "openshift"
+        ],
+        "grupos": [
+         {
+          "tecnologia": "rhel",
+          "situacao": "Afetado, sem correção publicada",
+          "produtos": [
+           "RHEL 10"
+          ],
+          "advisories": []
+         },
+         {
+          "tecnologia": "openshift",
+          "situacao": "Afetado, sem correção publicada",
+          "produtos": [
+           "OpenShift 5"
           ],
           "advisories": []
          }
