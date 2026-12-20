@@ -4,9 +4,9 @@
 
 Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Hat igual ou superior a 9,5, publicadas nos últimos 60 dias, que afetam RHEL, OpenShift Container Platform, JBoss EAP (incluindo o JBoss Core Services) ou Ansible Automation Platform. A fonte é a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index); a página de cada CVE no portal da Red Hat é a referência completa e a que vale em caso de divergência.
 
-- **Gerada em:** 2026-12-19
-- **Janela:** de 2026-10-20 a 2026-12-19
-- **CVEs na lista:** 40
+- **Gerada em:** 2026-12-20
+- **Janela:** de 2026-10-21 a 2026-12-20
+- **CVEs na lista:** 39
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
 
@@ -53,7 +53,6 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | [CVE-2026-119618](https://access.redhat.com/security/cve/CVE-2026-119618) | 9,8 | 2026-11-11 | httpd:2.4/mod_http2: mod_http2: httpd: Remote code execution in mod_http2 | RHEL, JBoss EAP |
 | [CVE-2026-121229](https://access.redhat.com/security/cve/CVE-2026-121229) | 9,6 | 2026-11-03 | chromium-browser: angle: Memory corruption in ANGLE | RHEL |
 | [CVE-2026-118348](https://access.redhat.com/security/cve/CVE-2026-118348) | 9,6 | 2026-10-27 | chromium-browser: skia: Improper input validation in Skia | RHEL |
-| [CVE-2026-113341](https://access.redhat.com/security/cve/CVE-2026-113341) | 9,6 | 2026-10-20 | chromium-browser: skia: Memory corruption in Skia | RHEL |
 
 ## Produtos afetados
 
@@ -509,10 +508,3 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | RHEL | Red Hat Enterprise Linux 9.2 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:107652](https://access.redhat.com/errata/RHSA-2026:107652) |
 | RHEL | Red Hat Enterprise Linux 9.4 Update Services for SAP Solutions | Correção publicada | [RHSA-2026:107654](https://access.redhat.com/errata/RHSA-2026:107654) |
 | RHEL | Red Hat Enterprise Linux 9.6 Extended Update Support | Correção publicada | [RHSA-2026:107653](https://access.redhat.com/errata/RHSA-2026:107653) |
-
-### CVE-2026-113341
-
-| Tecnologia | Produto | Situação | Advisory |
-|---|---|---|---|
-| RHEL | Red Hat Enterprise Linux 6 | Fora do escopo de suporte | — |
-| RHEL | Red Hat Enterprise Linux 7 | Fora do escopo de suporte | — |
