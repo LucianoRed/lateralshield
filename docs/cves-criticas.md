@@ -4,8 +4,8 @@
 
 Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Hat igual ou superior a 9,5, publicadas nos últimos 60 dias, que afetam RHEL, OpenShift Container Platform, JBoss EAP (incluindo o JBoss Core Services) ou Ansible Automation Platform. A fonte é a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index); a página de cada CVE no portal da Red Hat é a referência completa e a que vale em caso de divergência.
 
-- **Gerada em:** 2026-12-20
-- **Janela:** de 2026-10-21 a 2026-12-20
+- **Gerada em:** 2026-12-21
+- **Janela:** de 2026-10-22 a 2026-12-21
 - **CVEs na lista:** 39
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
@@ -84,7 +84,9 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 
 | Tecnologia | Produto | Situação | Advisory |
 |---|---|---|---|
-| OpenShift | Red Hat OpenShift Container Platform 4 | Afetado, sem correção publicada | — |
+| OpenShift | Red Hat OpenShift Container Platform 4.12 | Correção publicada | [RHSA-2026:119603](https://access.redhat.com/errata/RHSA-2026:119603) |
+| OpenShift | Red Hat OpenShift Container Platform 4.14 | Correção publicada | [RHSA-2026:119604](https://access.redhat.com/errata/RHSA-2026:119604) |
+| OpenShift | Red Hat OpenShift Container Platform 4.16 | Correção publicada | [RHSA-2026:119742](https://access.redhat.com/errata/RHSA-2026:119742) |
 | OpenShift | Red Hat OpenShift Container Platform 5 | Afetado, sem correção publicada | — |
 
 ### CVE-2026-151681
