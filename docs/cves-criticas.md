@@ -4,8 +4,8 @@
 
 Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Hat igual ou superior a 9,5, publicadas nos últimos 60 dias, que afetam RHEL, OpenShift Container Platform, JBoss EAP (incluindo o JBoss Core Services) ou Ansible Automation Platform. A fonte é a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index); a página de cada CVE no portal da Red Hat é a referência completa e a que vale em caso de divergência.
 
-- **Gerada em:** 2026-12-22
-- **Janela:** de 2026-10-23 a 2026-12-22
+- **Gerada em:** 2026-12-23
+- **Janela:** de 2026-10-24 a 2026-12-23
 - **CVEs na lista:** 40
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
@@ -381,7 +381,7 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | RHEL | Red Hat Enterprise Linux 10 | Correção publicada | [RHSA-2026:105345](https://access.redhat.com/errata/RHSA-2026:105345) |
 | RHEL | Red Hat Enterprise Linux 10.0 Extended Update Support | Correção publicada | [RHSA-2026:105336](https://access.redhat.com/errata/RHSA-2026:105336) |
 | RHEL | Red Hat Enterprise Linux 10.2 Extended Update Support | Correção publicada | [RHSA-2026:105343](https://access.redhat.com/errata/RHSA-2026:105343) |
-| RHEL | Red Hat Enterprise Linux 6 | Afetado, sem correção publicada | — |
+| RHEL | Red Hat Enterprise Linux 6 | Fora do escopo de suporte | — |
 | RHEL | Red Hat Enterprise Linux 7 Extended Lifecycle Support | Correção publicada | [RHSA-2026:105342](https://access.redhat.com/errata/RHSA-2026:105342) |
 | RHEL | Red Hat Enterprise Linux 8 | Correção publicada | [RHSA-2026:105341](https://access.redhat.com/errata/RHSA-2026:105341) |
 | RHEL | Red Hat Enterprise Linux 8.4 Advanced Mission Critical Update Support | Correção publicada | [RHSA-2026:105337](https://access.redhat.com/errata/RHSA-2026:105337) |
