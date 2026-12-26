@@ -9148,7 +9148,8 @@ data:
           + '.mform small{display:block;font-size:11.5px;font-weight:400;letter-spacing:0;text-transform:none;color:#8A8A8A;margin-top:3px}.mform .larga{grid-column:1/-1}'
           + '.mcampo{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.mcampo>label{flex:1;min-width:170px}'
           + '.mtoken{background:#E6F4F3;border:1px solid #BFE3E1;border-radius:10px;padding:12px 14px;margin:0 0 16px;font-size:13px}'
-          + '.mtoken .btn.feito{background:#118A6E;border-color:#118A6E;color:#fff}.mtoken .btn.falhou{background:#A30000;border-color:#A30000;color:#fff}.mtoken .btn:active{transform:translateY(1px)}'
+          + '.mcanto{display:flex;gap:8px;align-items:center;flex:none;align-self:flex-start}.mcanto .btn{padding:4px 10px;font-size:11.5px;white-space:nowrap}'
+          + '.mcard .btn.feito,.mtoken .btn.feito{background:#118A6E;border-color:#118A6E;color:#fff}.mcard .btn.falhou,.mtoken .btn.falhou{background:#A30000;border-color:#A30000;color:#fff}.mtoken .btn:active{transform:translateY(1px)}'
           + '.mcard .macoes{margin-top:auto;padding-top:8px;gap:8px}.mcard .macoes .btn{padding:5px 12px;font-size:12px}.mcab{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between}.mcab .btns{flex:none}'
           + '.mbar input{font:inherit;font-size:12.5px;border:1.5px solid #D2D2D2;border-radius:999px;padding:4px 10px;background:#fff;color:#4A4A4A}'
           + 'table.t td.r,table.t th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}table.t td.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}'
@@ -9317,7 +9318,7 @@ data:
         if (l.metricas.length) {
           h += '<div class="grid g3">' + l.metricas.map(m => {
             const v = m.anterior && m.anterior.n && m.resumo.n ? variacao(m.anterior.media, m.resumo.media, m.melhor) : null;
-            return '<div class="card mcard" data-mabrir="' + esc(m.id) + '" tabindex="0" role="button" aria-label="Abrir a métrica ' + esc(m.nome) + '"><h3><span>' + esc(m.nome) + '</span>' + selo(v) + '</h3>'
+            return '<div class="card mcard" data-mabrir="' + esc(m.id) + '" tabindex="0" role="button" aria-label="Abrir a métrica ' + esc(m.nome) + '"><h3><span>' + esc(m.nome) + '</span><span class="mcanto">' + selo(v) + '<button type="button" class="btn" data-macao="copiar-envio" data-id="' + esc(m.id) + '" title="Copia o curl que envia um valor de exemplo para esta métrica. Troque <token> pelo token dela." aria-label="Copiar o comando de envio da métrica ' + esc(m.nome) + '">Copiar comando</button></span></h3>'
               + '<div class="mid">' + esc(m.id) + '</div>'
               + '<div class="mv">' + (m.ultimo ? num(m.ultimo.valor) + (m.unidade ? ' <small>' + esc(m.unidade) + '</small>' : '') : '–') + '</div>'
               + miniatura(m.serie.pontos, l.periodo)
@@ -9431,7 +9432,7 @@ data:
         botao.textContent = copiado ? 'Copiado ✓' : 'Não foi possível copiar';
         botao.classList.toggle('feito', copiado);
         botao.classList.toggle('falhou', !copiado);
-        const aviso = raiz.querySelector('#m-copiado');
+        const aviso = botao.closest('.mtoken') && raiz.querySelector('#m-copiado');
         if (aviso) aviso.textContent = copiado ? original.replace('Copiar', 'Copiado:') + '.' : 'O navegador não deixou copiar: selecione o texto acima e copie à mão.';
         clearTimeout(botao.volta);
         botao.volta = setTimeout(() => { botao.textContent = original; botao.classList.remove('feito', 'falhou'); }, 2500);
@@ -9440,6 +9441,12 @@ data:
         try {
           if (a === 'copiar-token') { await copiar(S.token.token, el); return; }
           if (a === 'copiar-comando') { await copiar(comoEnviar(S.token.id, S.token.token), el); return; }
+          if (a === 'copiar-envio') {
+            // O banco só tem o hash: o token de verdade entra no comando apenas enquanto está na tela.
+            const id = el.dataset.id;
+            await copiar(comoEnviar(id, S.token && S.token.id === id ? S.token.token : '<token>'), el);
+            return;
+          }
           if (a === 'fechar-token') { S.token = null; pintar(); return; }
           if (a === 'voltar') { ir(''); return; }
           if (a === 'periodo') {
