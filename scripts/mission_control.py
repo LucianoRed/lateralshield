@@ -47,6 +47,8 @@ CONFIGMAPS = {
     "mission-control-dados-crise": ["data-crise.js"],
     # DNS Intelligence, componente opcional: API de ingestão e painel.
     "mission-control-dns": ["dns.php", "dns.js"],
+    # Métricas de sucesso, componente opcional: API de ingestão e painel.
+    "mission-control-metricas": ["metricas.php", "metricas.js"],
 }
 LIMITE_CONFIGMAP = 200_000
 

@@ -33,6 +33,7 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
 | `dns-intelligence/` | Componente opcional: sensor de consultas DNS, imagem, manifestos, instalação Linux e testes | Segue `dns-intelligence/README.md`. Veja a seção própria |
 | `dns-intelligence/sensor/sufixos-publicos.txt` | Regras da Public Suffix List usadas pelo sensor | **Gerado por `scripts/dns_sufixos.py`. Nunca edite à mão** |
 | `mission-control/web/dns.php`, `mission-control/web/dns.js` | API de ingestão e painel do DNS Intelligence | Escritos à mão; entram no manifesto pelo ConfigMap `mission-control-dns` |
+| `mission-control/web/metricas.php`, `mission-control/web/metricas.js` | API de ingestão e painel das métricas de sucesso | Escritos à mão; entram no manifesto pelo ConfigMap `mission-control-metricas`. Veja a seção própria |
 | `proxy-de-emergencia/` | Medida de emergência: imagem do Apache httpd, script de implantação e testes do proxy entre o Service e o JBoss | Segue `proxy-de-emergencia/README.md`. Veja a seção própria |
 | `apresentacao/` | Decks HTML: o do projeto, em `cliente/` a proposta de trabalho para clientes e, em `repasse/`, o repasse para TAMs e Consultores | Atualize os números quando o catálogo ou o roadmap mudarem |
 | `app-vulneravel-demo/` | Aplicação deliberadamente vulnerável, alvo de teste | Fora do catálogo. Veja a seção própria e `app-vulneravel-demo/README.md` |
@@ -162,6 +163,20 @@ A existência de syslog central é a primeira verificação em qualquer ambiente
 - as fixtures de `dns-intelligence/testes/fixtures/` são a saída real do tcpdump, gerada em contêiner entre endereços das faixas de documentação por `gerar_fixtures.sh`. Nunca versione uma captura de ambiente real;
 - não invente o comportamento do OpenShift: o que não foi testado em cluster fica listado em "Estado", no README do componente.
 
+## Métricas de sucesso
+
+A seção "Métricas de sucesso" do [Mission Control](mission-control/README.md#métricas-de-sucesso) é um componente **opcional**: recebe números que a própria equipe define e mostra a evolução deles. Não é um controle do catálogo: não tem identificador, status nem validador. Ao mexer nela:
+
+- o que se exige para criar uma métrica é o **nome**; o que se exige de um envio é `id_metrica` e `valor`. Campo novo no envio entra como opcional. Não acrescente campo obrigatório nem mude o significado dos existentes: há coletores escritos por terceiros;
+- cada métrica tem o seu token, que **só envia valores dela**. Não acrescente leitura, listagem nem administração ao que o token alcança, e não crie um token que valha para todas as métricas. No banco fica só o hash;
+- nome, descrição, unidade e título de marcador são **texto livre e não confiável**: valide o tamanho na entrada, use consultas parametrizadas e escape na página;
+- o painel não chama uma variação de melhora sem que a métrica diga o que é melhor, e a comparação de antes e depois de um marcador é apresentada como coincidência no tempo, nunca como prova de que o controle causou a mudança;
+- o LateralShield não diz quais métricas usar nem traz métricas prontas: quem escolhe é a equipe do ambiente. Exemplos na documentação são exemplos;
+- as tabelas mudam por migração numerada em `met_migracoes()`. Não altere uma migração já publicada;
+- os dados ficam fora da cópia de segurança em JSON e dos relatórios, e a importação não os apaga. A saída é o CSV por métrica. Mantenha assim;
+- o componente continua opcional: o Mission Control precisa funcionar sem `metricas.php` e `metricas.js`, e com `MC_METRICAS=off`. Um teste confere;
+- uma mudança na API vem com o teste correspondente em `mission-control/testes/test_metricas.py`.
+
 ## Proxy de emergência
 
 [proxy-de-emergencia/](proxy-de-emergencia/README.md) é a forma pronta, para o OpenShift, da recomendação "Proteger a aplicação vulnerável com um proxy reverso": uma imagem do Apache httpd da Red Hat e um script que a colocam entre um Service e o JBoss. Não é um controle do catálogo: não tem identificador, status nem validador. Ao mexer nele:
@@ -212,6 +227,7 @@ python3 scripts/mission_control.py --check
 python3 scripts/app_vulneravel.py --check   # confirma o manifesto do app vulnerável de demonstração
 python3 scripts/dns_sufixos.py --check      # valida o formato da lista de sufixos do sensor DNS, sem usar a rede
 python3 -m unittest discover -s dns-intelligence/testes   # testes do sensor DNS e da API (a API exige php com SQLite)
+python3 -m unittest discover -s mission-control/testes   # testes das métricas de sucesso (exigem php com SQLite)
 python3 -m unittest discover -s proxy-de-emergencia/testes   # testes do proxy de emergência (os da imagem exigem docker ou podman)
 yamllint .
 ( cd automacao && ansible-playbook --syntax-check playbooks/*.yml && ansible-lint )

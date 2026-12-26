@@ -259,6 +259,8 @@ spec:
                   name: mission-control-dados-crise
               - configMap:
                   name: mission-control-dns
+              - configMap:
+                  name: mission-control-metricas
 ---
 apiVersion: v1
 kind: Service

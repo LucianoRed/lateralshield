@@ -14,6 +14,7 @@ Painel de avaliação do LateralShield: uma página única, com menu fixo à esq
 | **Sala de crise** | O [guia de crise](../docs/guia-de-crise.md) como checklist marcável, com situação, responsável e registro por item, e o texto completo das [recomendações gerais para incidentes](../docs/recomendacoes-para-incidentes.md), sem sair da página |
 | **Emergency Shield** | O que é o [Emergency Shield](../docs/emergency-shield.md), o resultado em teste e como pedir acesso. Nada é registrado nesta seção |
 | **DNS Intelligence** | Opcional: o que os sensores DNS observaram nos ambientes, com rankings, navegação de cluster a hostname, domínios com sinais de comportamento suspeito e comparação de antes e depois de um controle. Ver [DNS Intelligence](../dns-intelligence/README.md) |
+| **Métricas de sucesso** | Opcional: números que a própria equipe define e envia por uma API, com um token por métrica, para acompanhar em gráficos se os controles estão dando resultado. Ver [Métricas de sucesso](#métricas-de-sucesso) |
 | **Relatório e dados** | Relatório em PDF e Excel, cópia de segurança em JSON (exportar e importar) e troca de senha |
 
 A situação registrada aqui é a do **ambiente avaliado**. Ela não muda o status do controle no catálogo, que continua `rascunho` até a validação em laboratório.
@@ -75,6 +76,52 @@ A seção só existe na instalação com servidor e só mostra dados depois que 
 - O volume padrão do MySQL, de 1 Gi, serve para poucos nós. Antes de instalar o sensor em um cluster inteiro, veja o dimensionamento em [limitações e overhead](../dns-intelligence/docs/limitacoes.md#no-mission-control).
 - Os nomes consultados são informação sensível: podem revelar fornecedores, serviços internos e até o dado levado para fora em um tunelamento. O acesso é o do usuário único do painel.
 - Para desligar o componente, defina `MC_DNS=off` no Deployment. As demais variáveis estão no [README do componente](../dns-intelligence/README.md#configuração-do-mission-control).
+
+## Métricas de sucesso
+
+Medir se um controle deu resultado depende do ambiente: para uma equipe, o sinal é ter menos pods com um certo nome; para outra, menos contas com privilégio, menos alertas por dia ou menos horas até aplicar uma correção. A seção recebe **qualquer número** que a equipe escolher e mostra a evolução dele no tempo. Ela só existe na instalação com servidor.
+
+Uma métrica precisa só de um **nome**. Ao criá-la, a página gera o identificador (a partir do nome, ou o que for informado) e um **token**, mostrado uma única vez. A partir daí, cada valor é um `POST`:
+
+```bash
+curl -sS -X POST 'https://<endereço do Mission Control>/api/metricas/coleta' \
+  -H 'Authorization: Bearer <token da métrica>' \
+  -H 'Content-Type: application/json' \
+  -d '{"id_metrica": "pods-xyz", "valor": 12}'
+```
+
+| Campo | Obrigatório | Conteúdo |
+|---|---|---|
+| `id_metrica` | sim | O identificador da métrica. Precisa ser o da métrica dona do token |
+| `valor` | sim | Um número JSON, inteiro ou decimal, sem aspas |
+| `data_hora` | não | O instante da medição, como `2026-01-31T12:00:00Z` (UTC) ou com o deslocamento, como `2026-01-31T09:00:00-03:00`. Sem o campo, vale o instante em que o servidor recebeu o valor |
+
+| Resposta | Quando |
+|---|---|
+| `200` | Valor gravado. O corpo devolve o identificador, o instante em UTC e o valor |
+| `400` | O corpo não é um objeto JSON |
+| `401` | Token ausente ou inválido |
+| `403` | O token é de outra métrica |
+| `413` | Corpo vazio ou maior que 4096 bytes |
+| `422` | Falta um campo, o valor não é um número ou a data é inválida, está no futuro ou é anterior à retenção |
+| `429` | Mais valores por minuto do que o limite da métrica. Tente de novo depois do tempo indicado em `Retry-After` |
+
+- O token **só envia valores da própria métrica**: não lê dados, não altera nada e não serve para outra métrica. A senha do painel não serve para enviar. No banco fica apenas o hash do token; se ele for perdido, "Trocar o token" gera outro e invalida o anterior.
+- Há um valor por métrica e por instante: reenviar o mesmo `data_hora` **corrige** o valor, e não conta duas vezes. Isso também permite carregar um histórico, dentro da retenção.
+- O painel mostra, por métrica, o último valor, a média, o mínimo e o máximo do período, e a comparação com o **período anterior de mesma duração**. Os períodos prontos vão de 24 horas a 1 ano, e há o período escolhido à mão. A série aparece como chegou enquanto couber no gráfico; acima disso é agrupada por minuto, hora, dia ou mês, com a faixa entre o mínimo e o máximo. Os agrupamentos por dia e por mês seguem o UTC.
+- "O que é melhor" (`menor`, `maior` ou indiferente) define quando a variação é chamada de melhora. Sem isso, o painel diz só que o número subiu ou desceu.
+- Um **marcador** registra quando algo mudou, como a aplicação de um controle do catálogo, e aparece no gráfico. A tabela "Antes e depois" compara a média dos dois lados de cada marcador. A diferença mostra que o número mudou junto com a mudança, **e não que ela foi a causa**.
+- Os dados ficam em tabelas próprias (`mc_met_*`), no mesmo banco. Eles **não entram** na cópia de segurança em JSON nem nos relatórios, e importar uma cópia não os apaga. Cada métrica tem o botão "Baixar todos os valores (CSV)".
+- Para desligar o componente, defina `MC_METRICAS=off` no Deployment. Sem `metricas.php` e `metricas.js`, o restante do Mission Control funciona como antes.
+
+| Variável | Padrão | Efeito |
+|---|---|---|
+| `MC_METRICAS` | `on` | `off` desliga a seção e a API |
+| `MC_METRICAS_POR_MINUTO` | `60` | Valores aceitos por minuto, por métrica |
+| `MC_METRICAS_RETENCAO_DIAS` | `730` | Dias que os valores ficam guardados. Valores com `data_hora` anterior a isso são recusados |
+| `MC_METRICAS_MAX_CARGA` | `4096` | Tamanho máximo do corpo de um envio, em bytes |
+
+O envio pode partir de onde for mais fácil: um `curl` em um CronJob, uma tarefa de playbook, um passo de pipeline. Guarde o token em um Secret ou no cofre da ferramenta, e não no texto do script. O valor é o que quem envia informar: o Mission Control não confere de onde ele veio nem se está certo.
 
 ## Três formas de usar
 
@@ -195,7 +242,7 @@ Dois arquivos são **gerados** e não devem ser editados à mão:
 |---|---|
 | `web/data.js` | `catalogo/`, `docs/avaliacao-de-processos.md`, a tabela de logs de `docs/metodologia.md` e a tabela de caminhos de `docs/modelo-de-ameaca.md` |
 | `web/data-crise.js` | `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, `docs/cves-criticas.md`, `docs/mitigacao-imediata.md` e `docs/emergency-shield.md`. Fica separado de `data.js` só para caber nos ConfigMaps; a página carrega os dois |
-| `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/`, em três ConfigMaps: página e código, dados e DNS Intelligence |
+| `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/`, em cinco ConfigMaps: página e código, dados, dados da sala de crise, DNS Intelligence e métricas de sucesso |
 
 ```bash
 python3 scripts/mission_control.py           # regenera os dois
@@ -211,6 +258,9 @@ Rode o script sempre que um controle, uma pergunta, a lista de CVEs críticas ou
 | `web/relatorio.php` | Geração do PDF e da planilha, sem bibliotecas externas |
 | `web/dns.php` | DNS Intelligence: ingestão das amostras, migrações das tabelas `mc_dns_*`, heurísticas e consultas do painel. Opcional: sem ele, o `index.php` segue funcionando |
 | `web/dns.js` | DNS Intelligence: a seção da página. Carregado pelo `index.html` quando existe |
+| `web/metricas.php` | Métricas de sucesso: criação das métricas e dos tokens, ingestão dos valores, migrações das tabelas `mc_met_*` e consultas do painel. Opcional: sem ele, o `index.php` segue funcionando |
+| `web/metricas.js` | Métricas de sucesso: a seção da página. Carregado pelo `index.html` quando existe |
+| `testes/test_metricas.py` | Testes de integração da API das métricas, com o servidor PHP local e SQLite |
 | `web/.htaccess` | Encaminha tudo para o `index.php` |
 | `openshift/base.yaml` | Secrets, MySQL, Deployment, Service, Route e NetworkPolicies |
 | `Containerfile` | Imagem única, para uso fora do OpenShift |
@@ -232,5 +282,9 @@ A seção de mitigação imediata, o plano de ação e os relatórios com CVEs, 
 A seção DNS Intelligence foi conferida no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, com amostras enviadas pelo sensor de verdade (em contêiner e sob o systemd) e com amostras derivadas das fixtures. Os testes automatizados da API rodam com o servidor PHP local e SQLite. Não foi conferida com dezenas de sensores nem com meses de histórico.
 
 Os itens manuais do plano de ação (criar, editar, concluir, remover, relatórios e cópia de segurança) foram conferidos no Chrome e pela API, em modo local, com o servidor PHP local e SQLite e contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais. Nos dois bancos, a coluna nova foi acrescentada a tabelas no formato da versão anterior, com os registros preservados; no MySQL, o banco tinha sido criado pela própria versão anterior. Não foram conferidos em um cluster OpenShift nem com o `rhel9/mysql-80` do manifesto.
+
+As métricas de sucesso (criar, enviar, validação, tokens, séries agrupadas, comparação com o período anterior, marcadores, CSV, remoção e componente desligado) têm testes automatizados, que rodam com o servidor PHP local e SQLite. A seção foi conferida no Chromium e pela API contra a imagem `ubi9/php-82` e um MariaDB 11 em contêineres locais, com cerca de 1.200 valores enviados pela API. Não foi conferida em Firefox nem em Safari, com centenas de métricas ou com anos de histórico.
+
+Em um cluster de laboratório (ROSA, OpenShift 4.22), a atualização de uma instalação existente criou as tabelas `mc_met_*` no `rhel9/mysql-80` sem afetar as respostas guardadas, e o envio pela rota HTTPS foi conferido com uma métrica temporária: valor aceito com e sem `data_hora`, e recusado com o token de outra métrica, com valor em texto e sem token. A seção da página não foi conferida no navegador contra esse cluster.
 
 O manifesto foi aplicado em um cluster de laboratório (ROSA, OpenShift 4.22) para **atualizar** uma instalação existente: os três ConfigMaps foram lidos pelo pod, a rota HTTPS respondeu, a aplicação continuou falando com o `rhel9/mysql-80` sob as NetworkPolicies e as respostas guardadas no volume não foram afetadas. Uma instalação do zero com esta versão do manifesto, e outras versões do OpenShift, não foram conferidas.
