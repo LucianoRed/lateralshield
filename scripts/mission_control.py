@@ -6,7 +6,8 @@ A partir do catálogo, dos documentos e da lista de CVEs críticas, gera:
     mission-control/web/data.js                     dados exibidos pela página (catálogo,
                                                     processos e ameaças)
     mission-control/web/data-crise.js               dados da sala de crise (incidentes,
-                                                    guia de crise e mitigação imediata)
+                                                    guia de crise, mitigação imediata e
+                                                    Emergency Shield)
     mission-control/openshift/mission-control.yaml  manifesto pronto para "oc apply"
 
 Uso:
@@ -29,7 +30,7 @@ DADOS = WEB / "data.js"
 DADOS_CRISE = WEB / "data-crise.js"
 # Chaves de LS_DADOS que vão para data-crise.js. A divisão existe só para caber
 # nos ConfigMaps: a página e a API juntam os dois arquivos em um objeto só.
-CHAVES_CRISE = ("incidentes", "crise", "mitigacao")
+CHAVES_CRISE = ("incidentes", "crise", "mitigacao", "shield")
 BASE = MC / "openshift" / "base.yaml"
 MANIFESTO = MC / "openshift" / "mission-control.yaml"
 
@@ -266,6 +267,24 @@ def ler_crise():
     return {"arquivo": arquivo, "como_usar": links_para_raiz(sec.get("Como usar", ""), arquivo), "secoes": blocos}
 
 
+def ler_shield():
+    """Emergency Shield: apresentação e seções, na ordem do documento."""
+    arquivo = "docs/emergency-shield.md"
+    texto = (RAIZ / arquivo).read_text(encoding="utf-8")
+    sec = secoes(texto)
+    for titulo in ("Resultado em teste", "Como obter"):
+        if not sec.get(titulo):
+            falhar(f"{arquivo}: seção '{titulo}' ausente")
+    # A página converte só Markdown simples: um subtítulo apareceria como texto.
+    if re.search(r"^###", texto, re.M):
+        falhar(f"{arquivo}: use só seções de segundo nível")
+    return {
+        "arquivo": arquivo,
+        "resumo": primeiro_paragrafo(re.sub(r"\A# .+\n+", "", texto)),
+        "secoes": [{"titulo": t, "corpo": links_para_raiz(c, arquivo)} for t, c in sec.items()],
+    }
+
+
 def ler_ameacas(controles):
     """Caminhos de movimentação lateral e os controles que respondem a cada um, do modelo de ameaça."""
     arquivo = "docs/modelo-de-ameaca.md"
@@ -365,6 +384,7 @@ def gerar_dados():
         "incidentes": ler_incidentes(),
         "crise": ler_crise(),
         "mitigacao": ler_mitigacao(),
+        "shield": ler_shield(),
         "ameacas": ler_ameacas(controles),
     }
     crise = {"aviso": dados["aviso"], **{k: dados.pop(k) for k in CHAVES_CRISE}}
