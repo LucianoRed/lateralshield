@@ -328,6 +328,7 @@
   <section class="sec" id="s-processos"></section>
   <section class="sec" id="s-plano"></section>
   <section class="sec" id="s-incidentes"></section>
+  <section class="sec" id="s-shield"></section>
   <section class="sec" id="s-dns"></section>
   <section class="sec" id="s-relatorio"></section>
 </main>
@@ -380,7 +381,7 @@
   const LACUNA = ['exposto', 'em-implantacao', 'mitigado', 'nao', 'parcial', 'no-plano'];
   const SECOES = [
     ['visao', 'Visão geral'], ['topologia', 'Topologia de ataque'], ['controles', 'Controles'], ['prioridades', 'Matriz 80/20'], ['mitigacao', 'Mitigação imediata'], ['processos', 'Processos'],
-    ['plano', 'Plano de ação'], ['incidentes', 'Sala de crise'], ['dns', 'DNS Intelligence'], ['relatorio', 'Relatório e dados']
+    ['plano', 'Plano de ação'], ['incidentes', 'Sala de crise'], ['shield', 'Emergency Shield'], ['dns', 'DNS Intelligence'], ['relatorio', 'Relatório e dados']
   ];
   const CHAVE = 'lateralshield-mission-control-v1';
   // Controles que mudaram de identificador. O mesmo par fica em MC_IDS_ANTIGOS, no index.php.
@@ -456,6 +457,7 @@
     if (rec) { const r = rec[1] && REC_ANCORA[rec[1]]; return { href: '#incidentes' + (r ? '/' + r.id : '') }; }
     if (/^docs\/guia-de-crise\.md/.test(url)) return { href: '#incidentes' };
     if (/^docs\/(cves-criticas|mitigacao-imediata)\.md/.test(url)) return { href: '#mitigacao' };
+    if (url === 'docs/emergency-shield.md') return { href: '#shield' };
     if (url === 'catalogo/INDICE.md') return { href: '#controles' };
     if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return null;
     return { href: BASE + url, externo: true };
@@ -1387,11 +1389,16 @@
     $('#s-relatorio').innerHTML = h;
   }
 
+  // Emergency Shield: só apresentação, sem situação a registrar. O texto vem de docs/emergency-shield.md.
+  function shield() {
+    $('#s-shield').innerHTML = cabecalho('Em crise', 'Emergency <em>Shield</em>', emLinha(D.shield.resumo))
+      + D.shield.secoes.map(s => '<div class="card" style="margin-bottom:16px"><h3>' + esc(s.titulo) + '</h3><div class="prosa">' + md(s.corpo) + '</div></div>').join('');
+  }
   function dns() {
     if (!temDns()) { location.hash = '#visao'; return; }
     window.LS_DNS.desenhar({ el: $('#s-dns'), api: api, esc: esc, cabecalho: cabecalho, link: link, modo: () => modo, controles: D.controles });
   }
-  const DESENHAR = { visao: visao, topologia: topologia, controles: controles, prioridades: prioridades, mitigacao: mitigacao, processos: processos, plano: plano, incidentes: incidentes, dns: dns, relatorio: relatorio };
+  const DESENHAR = { visao: visao, topologia: topologia, controles: controles, prioridades: prioridades, mitigacao: mitigacao, processos: processos, plano: plano, incidentes: incidentes, shield: shield, dns: dns, relatorio: relatorio };
 
   function navegar() {
     const partes = location.hash.slice(1).split('/');

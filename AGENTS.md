@@ -19,6 +19,7 @@ Antes de escrever qualquer coisa, leia [README.md](README.md), [docs/metodologia
 | `docs/mitigacao-imediata.md` | O pilar Mitigar: critério, como tratar cada CVE e o que fazer sem correção | Não são controles: sem identificador, status ou validador |
 | `docs/cves-criticas.md` | Lista das CVEs críticas da Red Hat, com a data em que foi gerada | **Gerado por `scripts/cves_criticas.py`. Nunca edite à mão** |
 | `docs/recomendacoes-para-incidentes.md` | Medidas de emergência para incidentes em andamento | Não são controles: sem identificador, status ou validador |
+| `docs/emergency-shield.md` | Apresentação do Emergency Shield, que tem acesso restrito | Não é controle. Não descreva como a solução funciona nem como se instala. Alimenta a seção do Mission Control; use só seções de segundo nível |
 | `docs/guia-de-crise.md` | Checklist da sala de crise, por seção | Diz o que conferir e em que ordem; o "como" fica nas recomendações |
 | `catalogo/<tecnologia>/` | Um arquivo Markdown por controle | Segue `catalogo/_MODELO.md` |
 | `catalogo/INDICE.md` | Índice do catálogo | **Gerado. Nunca edite à mão** |
@@ -137,7 +138,7 @@ A existência de syslog central é a primeira verificação em qualquer ambiente
 - quando um controle muda de identificador (ao passar para outra tecnologia, por exemplo), acrescente o par antigo → novo em `MC_IDS_ANTIGOS`, no `index.php`, e em `IDS_ANTIGOS`, no `index.html`: o registro feito com o identificador antigo é migrado no servidor, no modo local e na importação do JSON. Nunca reaproveite um identificador antigo para outro controle;
 - os itens manuais do plano de ação (`ACAO-…`) são criados e removidos pela equipe na página e não estão nos dados gerados: valem pelo formato do identificador, como as CVEs fora da lista. Têm os mesmos campos de um controle, mais o texto do item, não entram no nível de proteção e são o único tipo de item que a API aceita remover;
 - o JSON exportado é a cópia completa das respostas, e importar sobrescreve tudo depois de uma confirmação explícita. Ao criar um tipo novo de item, garanta que ele entra na exportação e volta na importação com data e autor;
-- os arquivos vão para o cluster em ConfigMaps com limite de tamanho, conferido pelo gerador. Os dados são divididos em dois: `data.js` (catálogo, processos e ameaças) e `data-crise.js` (incidentes, guia de crise e mitigação imediata), que a página e a API juntam em um objeto só. Cada controle novo e cada CVE da lista ocupam espaço: se um dos dois passar do limite, mude a divisão em `CHAVES_CRISE`, no gerador;
+- os arquivos vão para o cluster em ConfigMaps com limite de tamanho, conferido pelo gerador. Os dados são divididos em dois: `data.js` (catálogo, processos e ameaças) e `data-crise.js` (incidentes, guia de crise, mitigação imediata e Emergency Shield), que a página e a API juntam em um objeto só. Cada controle novo e cada CVE da lista ocupam espaço: se um dos dois passar do limite, mude a divisão em `CHAVES_CRISE`, no gerador;
 - a seção "Sala de crise" mostra o guia de crise e o texto completo das recomendações dentro da página, sem depender de links para o repositório. Mantenha assim: durante um incidente a equipe pode estar sem acesso à internet;
 - nunca versione respostas, relatórios, registros de crise ou exportações de um ambiente real.
 

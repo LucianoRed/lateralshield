@@ -12,6 +12,7 @@ Painel de avaliação do LateralShield: uma página única, com menu fixo à esq
 | **Processos** | As perguntas de pessoas e processos, com resposta `sim`, `parcial` ou `não`. Sem nota e sem nível de maturidade |
 | **Plano de ação** | Itens do guia de crise marcados como `no plano de ação`, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, perguntas com resposta `não` ou `parcial` e [itens acrescentados manualmente](#itens-manuais-do-plano-de-ação), com responsável, prazo e destaque para o que venceu |
 | **Sala de crise** | O [guia de crise](../docs/guia-de-crise.md) como checklist marcável, com situação, responsável e registro por item, e o texto completo das [recomendações gerais para incidentes](../docs/recomendacoes-para-incidentes.md), sem sair da página |
+| **Emergency Shield** | O que é o [Emergency Shield](../docs/emergency-shield.md), o resultado em teste e como pedir acesso. Nada é registrado nesta seção |
 | **DNS Intelligence** | Opcional: o que os sensores DNS observaram nos ambientes, com rankings, navegação de cluster a hostname, domínios com sinais de comportamento suspeito e comparação de antes e depois de um controle. Ver [DNS Intelligence](../dns-intelligence/README.md) |
 | **Relatório e dados** | Relatório em PDF e Excel, cópia de segurança em JSON (exportar e importar) e troca de senha |
 
@@ -193,7 +194,7 @@ Dois arquivos são **gerados** e não devem ser editados à mão:
 | Arquivo | Gerado a partir de |
 |---|---|
 | `web/data.js` | `catalogo/`, `docs/avaliacao-de-processos.md`, a tabela de logs de `docs/metodologia.md` e a tabela de caminhos de `docs/modelo-de-ameaca.md` |
-| `web/data-crise.js` | `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, `docs/cves-criticas.md` e `docs/mitigacao-imediata.md`. Fica separado de `data.js` só para caber nos ConfigMaps; a página carrega os dois |
+| `web/data-crise.js` | `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, `docs/cves-criticas.md`, `docs/mitigacao-imediata.md` e `docs/emergency-shield.md`. Fica separado de `data.js` só para caber nos ConfigMaps; a página carrega os dois |
 | `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/`, em três ConfigMaps: página e código, dados e DNS Intelligence |
 
 ```bash
