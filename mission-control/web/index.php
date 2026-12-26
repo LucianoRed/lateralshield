@@ -13,6 +13,10 @@ require __DIR__ . '/relatorio.php';
 if (is_file(__DIR__ . '/dns.php')) {
     require __DIR__ . '/dns.php';
 }
+// Métricas de sucesso: componente opcional, como o DNS Intelligence.
+if (is_file(__DIR__ . '/metricas.php')) {
+    require __DIR__ . '/metricas.php';
+}
 
 const MC_STATUS = [
     'controle' => ['nao-avaliado', 'exposto', 'em-implantacao', 'aplicado', 'nao-se-aplica'],
@@ -407,6 +411,11 @@ try {
     if ($dns && $rota === '/api/dns/metrics') {
         dns_ingerir($pdo, $metodo);
     }
+    $metricas = function_exists('met_ativo') && met_ativo();
+    // Quem envia métricas também não usa a senha do painel: cada métrica tem um token, que só serve para enviar valores dela.
+    if ($metricas && $rota === '/api/metricas/coleta') {
+        met_ingerir($pdo, $metodo);
+    }
 
     $sessao = autenticar($pdo);
 
@@ -424,6 +433,9 @@ try {
     }
     if ($metodo === 'GET' && $rota === '/dns.js' && is_file(__DIR__ . '/dns.js')) {
         entregar_arquivo('dns.js', 'application/javascript; charset=utf-8');
+    }
+    if ($metodo === 'GET' && $rota === '/metricas.js' && is_file(__DIR__ . '/metricas.js')) {
+        entregar_arquivo('metricas.js', 'application/javascript; charset=utf-8');
     }
 
     if ($metodo === 'POST' && $rota === '/api/senha') {
@@ -453,9 +465,12 @@ try {
     if ($dns && str_starts_with($rota, '/api/dns/')) {
         dns_api($pdo, $sessao, $metodo, $rota);
     }
+    if ($metricas && ($rota === '/api/metricas' || str_starts_with($rota, '/api/metricas/'))) {
+        met_api($pdo, $sessao, $metodo, $rota);
+    }
 
     if ($metodo === 'GET' && $rota === '/api/estado') {
-        responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns]);
+        responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas]);
     }
 
     if ($metodo === 'PUT' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {

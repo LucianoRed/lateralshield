@@ -266,6 +266,8 @@ spec:
                   name: mission-control-dados-crise
               - configMap:
                   name: mission-control-dns
+              - configMap:
+                  name: mission-control-metricas
 ---
 apiVersion: v1
 kind: Service
@@ -683,6 +685,7 @@ data:
       <section class="sec" id="s-incidentes"></section>
       <section class="sec" id="s-shield"></section>
       <section class="sec" id="s-dns"></section>
+      <section class="sec" id="s-metricas"></section>
       <section class="sec" id="s-relatorio"></section>
     </main>
 
@@ -711,6 +714,7 @@ data:
     <script src="data.js"></script>
     <script src="data-crise.js"></script>
     <script src="dns.js"></script>
+    <script src="metricas.js"></script>
     <script>
     (function () {
       'use strict';
@@ -734,7 +738,7 @@ data:
       const LACUNA = ['exposto', 'em-implantacao', 'mitigado', 'nao', 'parcial', 'no-plano'];
       const SECOES = [
         ['visao', 'Visão geral'], ['topologia', 'Topologia de ataque'], ['controles', 'Controles'], ['prioridades', 'Matriz 80/20'], ['mitigacao', 'Mitigação imediata'], ['processos', 'Processos'],
-        ['plano', 'Plano de ação'], ['incidentes', 'Sala de crise'], ['shield', 'Emergency Shield'], ['dns', 'DNS Intelligence'], ['relatorio', 'Relatório e dados']
+        ['plano', 'Plano de ação'], ['incidentes', 'Sala de crise'], ['shield', 'Emergency Shield'], ['dns', 'DNS Intelligence'], ['metricas', 'Métricas de sucesso'], ['relatorio', 'Relatório e dados']
       ];
       const CHAVE = 'lateralshield-mission-control-v1';
       // Controles que mudaram de identificador. O mesmo par fica em MC_IDS_ANTIGOS, no index.php.
@@ -754,9 +758,11 @@ data:
       const API = location.origin + location.pathname.replace(/[^/]*$/, '') + 'api/';
 
       const E = { meta: {}, itens: {} };
-      let modo = 'local', usuario = '', armazenamento = '', senhaMinima = 10, salvo = null, trocaObrigatoria = false, dnsNoServidor = false;
+      let modo = 'local', usuario = '', armazenamento = '', senhaMinima = 10, salvo = null, trocaObrigatoria = false, dnsNoServidor = false, metricasNoServidor = false;
       // DNS Intelligence é opcional: a seção só existe se dns.js foi carregado e, no servidor, se o componente está ligado.
       const temDns = () => !!window.LS_DNS && (modo === 'local' || dnsNoServidor);
+      // As métricas de sucesso seguem a mesma regra: opcionais, e só aparecem quando metricas.js foi carregado.
+      const temMetricas = () => !!window.LS_METRICAS && (modo === 'local' || metricasNoServidor);
       const F = { tec: '', pilar: '', pri: '', st: '', q: '' };
       const abertos = new Set();
 
@@ -1000,7 +1006,7 @@ data:
         const lacunasProcesso = (c.processo.nao || 0) + (c.processo.parcial || 0);
         const numeros = { controles: [c.controle.exposto || 0, true], mitigacao: [contarCrise(cvesDaJanela()).exposto || 0, true], processos: [lacunasProcesso, true], plano: [n, false] };
         const atual = (location.hash.slice(1).split('/')[0]) || 'visao';
-        $('#nav').innerHTML = SECOES.filter(s => s[0] !== 'dns' || temDns()).map(([id, nome]) => {
+        $('#nav').innerHTML = SECOES.filter(s => (s[0] !== 'dns' || temDns()) && (s[0] !== 'metricas' || temMetricas())).map(([id, nome]) => {
           const num = numeros[id];
           const cnt = num && num[0] ? '<span class="cnt' + (num[1] ? ' hot' : '') + '">' + num[0] + '</span>' : '';
           return '<a href="#' + id + '"' + (id === atual ? ' class="on"' : '') + '>' + nome + cnt + '</a>';
@@ -1751,7 +1757,11 @@ data:
         if (!temDns()) { location.hash = '#visao'; return; }
         window.LS_DNS.desenhar({ el: $('#s-dns'), api: api, esc: esc, cabecalho: cabecalho, link: link, modo: () => modo, controles: D.controles });
       }
-      const DESENHAR = { visao: visao, topologia: topologia, controles: controles, prioridades: prioridades, mitigacao: mitigacao, processos: processos, plano: plano, incidentes: incidentes, shield: shield, dns: dns, relatorio: relatorio };
+      function metricas() {
+        if (!temMetricas()) { location.hash = '#visao'; return; }
+        window.LS_METRICAS.desenhar({ el: $('#s-metricas'), api: api, esc: esc, cabecalho: cabecalho, link: link, modo: () => modo, controles: D.controles });
+      }
+      const DESENHAR = { visao: visao, topologia: topologia, controles: controles, prioridades: prioridades, mitigacao: mitigacao, processos: processos, plano: plano, incidentes: incidentes, shield: shield, dns: dns, metricas: metricas, relatorio: relatorio };
 
       function navegar() {
         const partes = location.hash.slice(1).split('/');
@@ -2056,7 +2066,7 @@ data:
             if ((r.headers.get('content-type') || '').includes('json')) {
               const j = await r.json();
               if (!r.ok) { indisponivel(j.mensagem || ('Erro ' + r.status)); return; }
-              modo = 'servidor'; usuario = j.usuario; armazenamento = j.armazenamento || ''; senhaMinima = j.senha_minima || senhaMinima; dnsNoServidor = !!j.dns;
+              modo = 'servidor'; usuario = j.usuario; armazenamento = j.armazenamento || ''; senhaMinima = j.senha_minima || senhaMinima; dnsNoServidor = !!j.dns; metricasNoServidor = !!j.metricas;
               if (j.deve_trocar) { menu(); rodape(); abrirSenha(true); return; }
               E.meta = j.meta || {}; E.itens = j.itens || {};
             } else if (r.status !== 404) {
@@ -2092,6 +2102,10 @@ data:
     // DNS Intelligence: componente opcional. Sem o arquivo, o restante funciona como antes.
     if (is_file(__DIR__ . '/dns.php')) {
         require __DIR__ . '/dns.php';
+    }
+    // Métricas de sucesso: componente opcional, como o DNS Intelligence.
+    if (is_file(__DIR__ . '/metricas.php')) {
+        require __DIR__ . '/metricas.php';
     }
 
     const MC_STATUS = [
@@ -2487,6 +2501,11 @@ data:
         if ($dns && $rota === '/api/dns/metrics') {
             dns_ingerir($pdo, $metodo);
         }
+        $metricas = function_exists('met_ativo') && met_ativo();
+        // Quem envia métricas também não usa a senha do painel: cada métrica tem um token, que só serve para enviar valores dela.
+        if ($metricas && $rota === '/api/metricas/coleta') {
+            met_ingerir($pdo, $metodo);
+        }
 
         $sessao = autenticar($pdo);
 
@@ -2504,6 +2523,9 @@ data:
         }
         if ($metodo === 'GET' && $rota === '/dns.js' && is_file(__DIR__ . '/dns.js')) {
             entregar_arquivo('dns.js', 'application/javascript; charset=utf-8');
+        }
+        if ($metodo === 'GET' && $rota === '/metricas.js' && is_file(__DIR__ . '/metricas.js')) {
+            entregar_arquivo('metricas.js', 'application/javascript; charset=utf-8');
         }
 
         if ($metodo === 'POST' && $rota === '/api/senha') {
@@ -2533,9 +2555,12 @@ data:
         if ($dns && str_starts_with($rota, '/api/dns/')) {
             dns_api($pdo, $sessao, $metodo, $rota);
         }
+        if ($metricas && ($rota === '/api/metricas' || str_starts_with($rota, '/api/metricas/'))) {
+            met_api($pdo, $sessao, $metodo, $rota);
+        }
 
         if ($metodo === 'GET' && $rota === '/api/estado') {
-            responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns]);
+            responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas]);
         }
 
         if ($metodo === 'PUT' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {
@@ -8524,6 +8549,989 @@ data:
           C = ctx;
           estilo();
           if (raiz !== ctx.el) { raiz = ctx.el; ligar(); }
+          pintar();
+          if (ctx.modo() === 'servidor') { carregar(); agendar(); }
+        }
+      };
+    })();
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mission-control-metricas
+  labels:
+    app.kubernetes.io/part-of: lateralshield-mission-control
+data:
+  metricas.php: |
+    <?php
+    // Métricas de sucesso do Mission Control: recebe valores de métricas definidas
+    // pela própria equipe, guarda no mesmo banco das respostas e responde às
+    // consultas do painel.
+    //
+    // Componente opcional: sem este arquivo, ou com MC_METRICAS=off, o restante do
+    // Mission Control funciona como antes. É incluído pelo index.php, de onde vêm
+    // env(), responder(), erro(), texto(), agora() e corpo_json().
+    //
+    // Cada métrica tem um token próprio, que só serve para enviar valores daquela
+    // métrica: não lê dados nem executa operações administrativas. O que chega é
+    //
+    //     {"id_metrica": "pods-xyz", "valor": 12}
+    //
+    // com "data_hora" opcional (UTC, AAAA-MM-DDTHH:MM:SSZ). Sem ela, vale o
+    // instante em que o servidor recebeu o valor.
+    declare(strict_types=1);
+
+    const MET_RE_ID = '/^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/';
+    // Identificadores que são caminhos da API e não podem ser nomes de métrica.
+    const MET_RESERVADOS = ['coleta', 'marcos'];
+    const MET_MELHOR = ['', 'menor', 'maior'];
+    // Maior valor aceito, em módulo: acima disso um DOUBLE já não guarda inteiros exatos.
+    const MET_VALOR_MAXIMO = 9.0e15;
+    // Períodos do painel, em segundos. "tudo" vai do primeiro valor recebido até agora.
+    const MET_JANELAS = ['24h' => 86400, '7d' => 604800, '30d' => 2592000, '90d' => 7776000, '1a' => 31536000];
+    // Agrupamentos: [caracteres do instante que formam o balde, complemento até AAAA-MM-DD HH:MM:SS, segundos aproximados].
+    const MET_RESOLUCOES = [
+        'minuto' => [16, ':00', 60], 'hora' => [13, ':00:00', 3600],
+        'dia' => [10, ' 00:00:00', 86400], 'mes' => [7, '-01 00:00:00', 2592000],
+    ];
+    // Pontos por gráfico: acima disso a série é agrupada, para a página não desenhar o que a tela não mostra.
+    const MET_MAX_PONTOS = 1500;
+
+    function met_ativo(): bool
+    {
+        return strtolower(env('MC_METRICAS', 'on')) !== 'off';
+    }
+
+    function met_mysql(PDO $pdo): bool
+    {
+        return $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+    }
+
+    function met_retencao(): int
+    {
+        return max(1, min(3650, (int) env('MC_METRICAS_RETENCAO_DIAS', '730')));
+    }
+
+    function met_por_minuto(): int
+    {
+        return max(1, (int) env('MC_METRICAS_POR_MINUTO', '60'));
+    }
+
+    // ---------------------------------------------------------------- migrações
+
+    /** Migrações numeradas. Para evoluir o esquema, acrescente uma entrada: as anteriores nunca mudam. */
+    function met_migracoes(PDO $pdo): array
+    {
+        $mysql = met_mysql($pdo);
+        $fim = $mysql ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+        $auto = $mysql ? 'INTEGER NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+        return [
+            1 => [
+                'CREATE TABLE IF NOT EXISTS mc_met_metrica (id VARCHAR(64) NOT NULL PRIMARY KEY, nome VARCHAR(200) NOT NULL, descricao VARCHAR(500) NOT NULL, unidade VARCHAR(20) NOT NULL, melhor VARCHAR(10) NOT NULL, token_hash VARCHAR(64) NOT NULL, criado_em VARCHAR(19) NOT NULL, criado_por VARCHAR(64) NOT NULL)' . $fim,
+                'CREATE INDEX mc_met_metrica_token ON mc_met_metrica (token_hash)',
+                // Um valor por métrica e por instante: reenviar o mesmo instante corrige o valor, e não conta duas vezes.
+                'CREATE TABLE IF NOT EXISTS mc_met_ponto (metrica VARCHAR(64) NOT NULL, ts VARCHAR(19) NOT NULL, valor DOUBLE NOT NULL, recebido_em VARCHAR(19) NOT NULL, PRIMARY KEY (metrica, ts))' . $fim,
+                'CREATE INDEX mc_met_ponto_recebido ON mc_met_ponto (metrica, recebido_em)',
+                // "metrica" vazia: o marcador vale para todas as métricas.
+                "CREATE TABLE IF NOT EXISTS mc_met_marco (id $auto, metrica VARCHAR(64) NOT NULL, ts VARCHAR(19) NOT NULL, titulo VARCHAR(200) NOT NULL, controle VARCHAR(40) NOT NULL, criado_em VARCHAR(19) NOT NULL, criado_por VARCHAR(64) NOT NULL)" . $fim,
+            ],
+        ];
+    }
+
+    /** Aplica as migrações que faltam. A versão aplicada fica em mc_met_config. */
+    function met_migrar(PDO $pdo): void
+    {
+        static $feito = false;
+        if ($feito) {
+            return;
+        }
+        $versao = 0;
+        try {
+            $versao = (int) $pdo->query("SELECT valor FROM mc_met_config WHERE chave = 'esquema'")->fetchColumn();
+        } catch (PDOException $e) {
+            $pdo->exec('CREATE TABLE IF NOT EXISTS mc_met_config (chave VARCHAR(40) NOT NULL PRIMARY KEY, valor TEXT NOT NULL)' . (met_mysql($pdo) ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+        }
+        foreach (met_migracoes($pdo) as $numero => $comandos) {
+            if ($numero <= $versao) {
+                continue;
+            }
+            foreach ($comandos as $sql) {
+                try {
+                    $pdo->exec($sql);
+                } catch (PDOException $e) {
+                    // Duas requisições podem migrar ao mesmo tempo: um índice ou uma coluna que já existe não é erro.
+                    if (!str_starts_with($sql, 'CREATE INDEX') && stripos($e->getMessage(), 'duplicate column') === false) {
+                        throw $e;
+                    }
+                }
+            }
+            $pdo->prepare('REPLACE INTO mc_met_config (chave, valor) VALUES (?, ?)')->execute(['esquema', (string) $numero]);
+        }
+        $feito = true;
+    }
+
+    // ---------------------------------------------------------------- apoio
+
+    /** Números decimais saem no JSON e no CSV como foram enviados (92.8), e não com os dígitos do binário (92.799999999999997). */
+    function met_precisao(): void
+    {
+        ini_set('serialize_precision', '-1');
+    }
+
+    function met_linhas(PDO $pdo, string $sql, array $valores = []): array
+    {
+        $consulta = $pdo->prepare($sql);
+        $consulta->execute($valores);
+        return $consulta->fetchAll();
+    }
+
+    function met_data(int $epoca): string
+    {
+        return gmdate('Y-m-d H:i:s', $epoca);
+    }
+
+    /** Lê "AAAA-MM-DD HH:MM:SS" (UTC) e devolve a época, ou null. */
+    function met_epoca(mixed $texto): ?int
+    {
+        if (!is_string($texto)) {
+            return null;
+        }
+        $data = DateTime::createFromFormat('!Y-m-d H:i:s', $texto, new DateTimeZone('UTC'));
+        return $data && $data->format('Y-m-d H:i:s') === $texto ? $data->getTimestamp() : null;
+    }
+
+    function met_metrica(PDO $pdo, string $id): ?array
+    {
+        $linhas = met_linhas($pdo, 'SELECT id, nome, descricao, unidade, melhor, criado_em, criado_por FROM mc_met_metrica WHERE id = ?', [$id]);
+        return $linhas[0] ?? null;
+    }
+
+    function met_novo_token(): string
+    {
+        return 'lsmet_' . bin2hex(random_bytes(24));
+    }
+
+    /** Identificador a partir do nome: minúsculas, sem acentos, com hífens. */
+    function met_id_do_nome(string $nome): string
+    {
+        $sem_acento = strtr(mb_strtolower($nome), [
+            'á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+            'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i', 'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o',
+            'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', 'ñ' => 'n',
+        ]);
+        $id = trim(substr(trim((string) preg_replace('/[^a-z0-9]+/', '-', $sem_acento), '-'), 0, 48), '-');
+        return $id !== '' && !in_array($id, MET_RESERVADOS, true) ? $id : 'metrica-' . bin2hex(random_bytes(3));
+    }
+
+    /** Campos descritivos de uma métrica, validados. O nome é uma linha só e nunca vazio. */
+    function met_campos(array $entrada, ?array $atual = null): array
+    {
+        $campos = $atual ?? ['nome' => '', 'descricao' => '', 'unidade' => '', 'melhor' => ''];
+        if (array_key_exists('nome', $entrada)) {
+            $campos['nome'] = texto(preg_replace('/\s+/u', ' ', texto($entrada['nome'], 1000)), 200);
+        }
+        if (array_key_exists('descricao', $entrada)) {
+            $campos['descricao'] = texto($entrada['descricao'], 500);
+        }
+        if (array_key_exists('unidade', $entrada)) {
+            $campos['unidade'] = texto(preg_replace('/\s+/u', ' ', texto($entrada['unidade'], 100)), 20);
+        }
+        if (array_key_exists('melhor', $entrada)) {
+            if (!in_array($entrada['melhor'], MET_MELHOR, true)) {
+                erro(400, 'O campo "melhor" aceita "menor", "maior" ou vazio.');
+            }
+            $campos['melhor'] = $entrada['melhor'];
+        }
+        if ($campos['nome'] === '') {
+            erro(400, 'Informe o nome da métrica.');
+        }
+        return ['nome' => $campos['nome'], 'descricao' => $campos['descricao'], 'unidade' => $campos['unidade'], 'melhor' => $campos['melhor']];
+    }
+
+    // ---------------------------------------------------------------- ingestão
+
+    function met_recusar(string $mensagem): never
+    {
+        erro(422, 'Valor recusado: ' . $mensagem, 'invalido');
+    }
+
+    /** Identifica a métrica pelo token. Só o hash do token fica no banco. */
+    function met_autenticar_coletor(PDO $pdo): string
+    {
+        $cabecalho = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+        if (preg_match('/^Bearer\s+([A-Za-z0-9._~+\/=-]{20,200})$/', $cabecalho, $m)) {
+            $consulta = $pdo->prepare('SELECT id FROM mc_met_metrica WHERE token_hash = ?');
+            $consulta->execute([hash('sha256', $m[1])]);
+            $metrica = $consulta->fetchColumn();
+            if (is_string($metrica)) {
+                return $metrica;
+            }
+        }
+        usleep(400000); // atrasa tentativas de adivinhação
+        responder(401, ['erro' => 'nao_autenticado', 'mensagem' => 'Token de métrica ausente ou inválido.'], ['WWW-Authenticate: Bearer realm="LateralShield Metricas"']);
+    }
+
+    /** Instante informado pelo coletor, em UTC, ou o do recebimento. */
+    function met_instante(array $corpo): int
+    {
+        if (!array_key_exists('data_hora', $corpo) || $corpo['data_hora'] === null) {
+            return time();
+        }
+        $texto = $corpo['data_hora'];
+        $data = is_string($texto) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/', $texto)
+            ? DateTime::createFromFormat('!Y-m-d\TH:i:sP', $texto)
+            : false;
+        $avisos = DateTime::getLastErrors();
+        if (!$data || ($avisos && ($avisos['warning_count'] || $avisos['error_count']))) {
+            met_recusar('data_hora precisa estar no formato AAAA-MM-DDTHH:MM:SSZ (UTC) ou com o deslocamento, como -03:00.');
+        }
+        $epoca = $data->getTimestamp();
+        if ($epoca > time() + 600 || $epoca < time() - 86400 * met_retencao()) {
+            met_recusar('data_hora no futuro ou anterior à retenção de ' . met_retencao() . ' dias. Confira o relógio de quem envia.');
+        }
+        return $epoca;
+    }
+
+    function met_ingerir(PDO $pdo, string $metodo): never
+    {
+        met_precisao();
+        if ($metodo !== 'POST') {
+            erro(405, 'Use POST para enviar valores.');
+        }
+        if (!met_mysql($pdo)) {
+            $pdo->setAttribute(PDO::ATTR_TIMEOUT, 5); // coletores gravam ao mesmo tempo: espera a vez em vez de falhar
+        }
+        met_migrar($pdo);
+        $metrica = met_autenticar_coletor($pdo);
+
+        $maximo = (int) env('MC_METRICAS_MAX_CARGA', '4096');
+        $bruto = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $maximo ? '' : (string) file_get_contents('php://input', false, null, 0, $maximo + 1);
+        if ($bruto === '' || strlen($bruto) > $maximo) {
+            erro(413, "O corpo precisa ter entre 1 e $maximo bytes.", 'tamanho');
+        }
+        $corpo = json_decode($bruto, true, 4);
+        if (!is_array($corpo) || array_is_list($corpo)) {
+            erro(400, 'O corpo da requisição precisa ser um objeto JSON: {"id_metrica": "...", "valor": 0}.');
+        }
+        $informada = $corpo['id_metrica'] ?? null;
+        if (!is_string($informada) || $informada === '') {
+            met_recusar('falta o campo id_metrica.');
+        }
+        if ($informada !== $metrica) {
+            erro(403, 'O token não pertence à métrica informada em id_metrica.', 'metrica');
+        }
+        $valor = $corpo['valor'] ?? null;
+        if ((!is_int($valor) && !is_float($valor)) || !is_finite((float) $valor) || abs($valor) > MET_VALOR_MAXIMO) {
+            met_recusar('valor precisa ser um número (sem aspas), como 12 ou 3.5.');
+        }
+        $ts = met_data(met_instante($corpo));
+
+        $por_minuto = met_por_minuto();
+        $recentes = $pdo->prepare('SELECT COUNT(*) FROM mc_met_ponto WHERE metrica = ? AND recebido_em >= ?');
+        $recentes->execute([$metrica, met_data(time() - 60)]);
+        if ((int) $recentes->fetchColumn() >= $por_minuto) {
+            responder(429, ['erro' => 'limite', 'mensagem' => "Mais de $por_minuto valores por minuto para a mesma métrica."], ['Retry-After: 60']);
+        }
+
+        $pdo->prepare('REPLACE INTO mc_met_ponto (metrica, ts, valor, recebido_em) VALUES (?, ?, ?, ?)')
+            ->execute([$metrica, $ts, (float) $valor, agora()]);
+        // A limpeza do que passou da retenção não precisa rodar a cada valor.
+        if (random_int(1, 200) === 1) {
+            $pdo->prepare('DELETE FROM mc_met_ponto WHERE ts < ?')->execute([met_data(time() - 86400 * met_retencao())]);
+        }
+        responder(200, ['ok' => true, 'id_metrica' => $metrica, 'data_hora' => str_replace(' ', 'T', $ts) . 'Z', 'valor' => $valor]);
+    }
+
+    // ---------------------------------------------------------------- consultas
+
+    /** Período pedido pela página: [início, fim, nome da janela], em época. */
+    function met_periodo(PDO $pdo, ?string $metrica): array
+    {
+        $de = met_epoca($_GET['de'] ?? null);
+        $ate = met_epoca($_GET['ate'] ?? null);
+        if ($de !== null || $ate !== null) {
+            $ate ??= time();
+            if ($de === null || $de >= $ate) {
+                erro(400, 'Período inválido: informe "de" e "ate" em UTC, no formato AAAA-MM-DD HH:MM:SS, com "de" anterior a "ate".');
+            }
+            return [$de, $ate, 'periodo'];
+        }
+        $janela = is_string($_GET['janela'] ?? null) ? $_GET['janela'] : '30d';
+        if ($janela === 'tudo') {
+            $primeiro = $metrica === null
+                ? $pdo->query('SELECT MIN(ts) FROM mc_met_ponto')->fetchColumn()
+                : met_linhas($pdo, 'SELECT MIN(ts) m FROM mc_met_ponto WHERE metrica = ?', [$metrica])[0]['m'];
+            $inicio = met_epoca($primeiro) ?? time() - 86400;
+            // O gráfico precisa de alguma largura, mesmo com um valor só.
+            return [min($inicio, time() - 3600), time(), 'tudo'];
+        }
+        if (!isset(MET_JANELAS[$janela])) {
+            $janela = '30d';
+        }
+        return [time() - MET_JANELAS[$janela], time(), $janela];
+    }
+
+    /** Contagem, média, mínimo, máximo e os valores das pontas de uma métrica em um período. */
+    function met_resumo(PDO $pdo, string $id, int $de, int $ate): array
+    {
+        $faixa = [$id, met_data($de), met_data($ate)];
+        $r = met_linhas($pdo, 'SELECT COUNT(*) n, AVG(valor) media, MIN(valor) minimo, MAX(valor) maximo FROM mc_met_ponto WHERE metrica = ? AND ts >= ? AND ts <= ?', $faixa)[0];
+        $n = (int) $r['n'];
+        $resumo = ['n' => $n, 'media' => null, 'minimo' => null, 'maximo' => null, 'primeiro' => null, 'ultimo' => null];
+        if ($n > 0) {
+            $primeiro = met_linhas($pdo, 'SELECT ts, valor FROM mc_met_ponto WHERE metrica = ? AND ts >= ? AND ts <= ? ORDER BY ts LIMIT 1', $faixa)[0];
+            $ultimo = met_linhas($pdo, 'SELECT ts, valor FROM mc_met_ponto WHERE metrica = ? AND ts >= ? AND ts <= ? ORDER BY ts DESC LIMIT 1', $faixa)[0];
+            $resumo = [
+                'n' => $n, 'media' => (float) $r['media'], 'minimo' => (float) $r['minimo'], 'maximo' => (float) $r['maximo'],
+                'primeiro' => ['ts' => $primeiro['ts'], 'valor' => (float) $primeiro['valor']],
+                'ultimo' => ['ts' => $ultimo['ts'], 'valor' => (float) $ultimo['valor']],
+            ];
+        }
+        return $resumo;
+    }
+
+    /**
+     * Série de uma métrica. Com "auto", os valores vêm como chegaram enquanto couberem no gráfico;
+     * acima disso são agrupados no menor balde que caiba. Cada ponto: [instante, média, mínimo, máximo, valores].
+     */
+    function met_serie(PDO $pdo, string $id, int $de, int $ate, string $agrupar, int $maximo = MET_MAX_PONTOS): array
+    {
+        $faixa = [$id, met_data($de), met_data($ate)];
+        $resolucao = $agrupar;
+        if (!isset(MET_RESOLUCOES[$resolucao])) {
+            $n = (int) met_linhas($pdo, 'SELECT COUNT(*) n FROM mc_met_ponto WHERE metrica = ? AND ts >= ? AND ts <= ?', $faixa)[0]['n'];
+            // "bruto" pedido para um período com valores demais: agrupa, e a página avisa.
+            $resolucao = $n <= ($agrupar === 'bruto' ? 2 * $maximo : $maximo) ? 'bruto' : 'minuto';
+        }
+        if ($resolucao !== 'bruto') {
+            $nomes = array_keys(MET_RESOLUCOES);
+            for ($i = array_search($resolucao, $nomes, true); $i < count($nomes) - 1 && ($ate - $de) / MET_RESOLUCOES[$nomes[$i]][2] > 2 * $maximo; $i++);
+            if ($agrupar === 'auto' || $agrupar === 'bruto') {
+                for (; $i < count($nomes) - 1 && ($ate - $de) / MET_RESOLUCOES[$nomes[$i]][2] > $maximo; $i++);
+            }
+            $resolucao = $nomes[$i];
+        }
+        $pontos = [];
+        if ($resolucao === 'bruto') {
+            foreach (met_linhas($pdo, 'SELECT ts, valor FROM mc_met_ponto WHERE metrica = ? AND ts >= ? AND ts <= ? ORDER BY ts', $faixa) as $l) {
+                $v = (float) $l['valor'];
+                $pontos[] = [$l['ts'], $v, $v, $v, 1];
+            }
+        } else {
+            [$caracteres, $complemento] = MET_RESOLUCOES[$resolucao];
+            $sql = "SELECT SUBSTR(ts, 1, $caracteres) balde, AVG(valor) media, MIN(valor) minimo, MAX(valor) maximo, COUNT(*) n FROM mc_met_ponto WHERE metrica = ? AND ts >= ? AND ts <= ? GROUP BY SUBSTR(ts, 1, $caracteres) ORDER BY balde";
+            foreach (met_linhas($pdo, $sql, $faixa) as $l) {
+                $pontos[] = [$l['balde'] . $complemento, (float) $l['media'], (float) $l['minimo'], (float) $l['maximo'], (int) $l['n']];
+            }
+        }
+        return ['resolucao' => $resolucao, 'pontos' => $pontos];
+    }
+
+    function met_marcos(PDO $pdo): array
+    {
+        return met_linhas($pdo, 'SELECT id, metrica, ts, titulo, controle FROM mc_met_marco ORDER BY ts');
+    }
+
+    /** Resumo do período e do período anterior, de mesma duração: é a comparação que a página mostra. */
+    function met_comparacao(PDO $pdo, string $id, int $de, int $ate, string $janela): array
+    {
+        $atual = met_resumo($pdo, $id, $de, $ate);
+        // Em "tudo" não há período anterior: ele começa no primeiro valor recebido.
+        $anterior = $janela === 'tudo' ? null : met_resumo($pdo, $id, $de - ($ate - $de), $de - 1);
+        return ['resumo' => $atual, 'anterior' => $anterior === null ? null : ['n' => $anterior['n'], 'media' => $anterior['media']]];
+    }
+
+    function met_lista(PDO $pdo): array
+    {
+        [$de, $ate, $janela] = met_periodo($pdo, null);
+        $metricas = [];
+        foreach (met_linhas($pdo, 'SELECT id, nome, descricao, unidade, melhor, criado_em, criado_por FROM mc_met_metrica ORDER BY nome, id') as $m) {
+            $ultimo = met_linhas($pdo, 'SELECT ts, valor FROM mc_met_ponto WHERE metrica = ? ORDER BY ts DESC LIMIT 1', [$m['id']])[0] ?? null;
+            $m['ultimo'] = $ultimo === null ? null : ['ts' => $ultimo['ts'], 'valor' => (float) $ultimo['valor']];
+            $m += met_comparacao($pdo, $m['id'], $de, $ate, $janela);
+            // Miniatura: poucos pontos bastam.
+            $m['serie'] = met_serie($pdo, $m['id'], $de, $ate, 'auto', 120);
+            $metricas[] = $m;
+        }
+        return [
+            'metricas' => $metricas, 'marcos' => met_marcos($pdo),
+            'periodo' => ['de' => met_data($de), 'ate' => met_data($ate), 'janela' => $janela],
+            'retencao_dias' => met_retencao(), 'por_minuto' => met_por_minuto(),
+        ];
+    }
+
+    function met_detalhe(PDO $pdo, array $metrica): array
+    {
+        [$de, $ate, $janela] = met_periodo($pdo, $metrica['id']);
+        $agrupar = is_string($_GET['agrupar'] ?? null) && ($_GET['agrupar'] === 'bruto' || isset(MET_RESOLUCOES[$_GET['agrupar']])) ? $_GET['agrupar'] : 'auto';
+        $recentes = [];
+        foreach (met_linhas($pdo, 'SELECT ts, valor, recebido_em FROM mc_met_ponto WHERE metrica = ? ORDER BY ts DESC LIMIT 20', [$metrica['id']]) as $l) {
+            $recentes[] = ['ts' => $l['ts'], 'valor' => (float) $l['valor'], 'recebido_em' => $l['recebido_em']];
+        }
+        return [
+            'metrica' => $metrica, 'periodo' => ['de' => met_data($de), 'ate' => met_data($ate), 'janela' => $janela],
+            'agrupar' => $agrupar, 'serie' => met_serie($pdo, $metrica['id'], $de, $ate, $agrupar),
+            'recentes' => $recentes,
+            'marcos' => array_values(array_filter(met_marcos($pdo), static fn (array $m): bool => $m['metrica'] === '' || $m['metrica'] === $metrica['id'])),
+        ] + met_comparacao($pdo, $metrica['id'], $de, $ate, $janela);
+    }
+
+    /** Todos os valores de uma métrica, ou os de um período, em CSV. Escrito aos poucos: podem ser muitos. */
+    function met_csv(PDO $pdo, array $metrica): never
+    {
+        $de = met_epoca($_GET['de'] ?? null);
+        $ate = met_epoca($_GET['ate'] ?? null);
+        $sql = 'SELECT ts, valor FROM mc_met_ponto WHERE metrica = ?';
+        $valores = [$metrica['id']];
+        if ($de !== null) {
+            $sql .= ' AND ts >= ?';
+            $valores[] = met_data($de);
+        }
+        if ($ate !== null) {
+            $sql .= ' AND ts <= ?';
+            $valores[] = met_data($ate);
+        }
+        $consulta = $pdo->prepare($sql . ' ORDER BY ts');
+        $consulta->execute($valores);
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="metrica-' . $metrica['id'] . '-' . gmdate('Y-m-d') . '.csv"');
+        header('Cache-Control: no-store');
+        echo "id_metrica,data_hora,valor\n";
+        while ($l = $consulta->fetch()) {
+            echo $metrica['id'], ',', str_replace(' ', 'T', $l['ts']), 'Z,', json_encode((float) $l['valor']), "\n";
+        }
+        exit;
+    }
+
+    // ---------------------------------------------------------------- administração
+
+    function met_api(PDO $pdo, array $sessao, string $metodo, string $rota): never
+    {
+        met_precisao();
+        met_migrar($pdo);
+        $caminho = trim(substr($rota, strlen('/api/metricas')), '/');
+
+        if ($metodo === 'GET' && $caminho === '') {
+            responder(200, met_lista($pdo));
+        }
+        if ($metodo === 'POST' && $caminho === '') {
+            $corpo = corpo_json();
+            $campos = met_campos($corpo);
+            $informado = is_string($corpo['id'] ?? null) ? trim($corpo['id']) : '';
+            if ($informado !== '') {
+                if (!preg_match(MET_RE_ID, $informado) || in_array($informado, MET_RESERVADOS, true)) {
+                    erro(400, 'O identificador aceita até 64 letras minúsculas, números, ponto, hífen e sublinhado, e começa e termina com letra ou número.');
+                }
+                if (met_metrica($pdo, $informado) !== null) {
+                    erro(409, 'Já existe uma métrica com este identificador.');
+                }
+                $id = $informado;
+            } else {
+                // Sem identificador, ele sai do nome; se já existe, ganha um número.
+                $base = met_id_do_nome($campos['nome']);
+                $id = $base;
+                for ($n = 2; met_metrica($pdo, $id) !== null; $n++) {
+                    $id = $base . '-' . $n;
+                }
+            }
+            $token = met_novo_token();
+            $pdo->prepare('INSERT INTO mc_met_metrica (id, nome, descricao, unidade, melhor, token_hash, criado_em, criado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$id, $campos['nome'], $campos['descricao'], $campos['unidade'], $campos['melhor'], hash('sha256', $token), agora(), $sessao['usuario']]);
+            // O token aparece só nesta resposta: no banco fica apenas o hash.
+            responder(201, ['id' => $id, 'token' => $token, 'metrica' => met_metrica($pdo, $id)]);
+        }
+        if ($metodo === 'POST' && $caminho === 'marcos') {
+            $corpo = corpo_json();
+            $quando = met_epoca($corpo['ts'] ?? null);
+            $titulo = texto($corpo['titulo'] ?? '', 200);
+            $controle = is_string($corpo['controle'] ?? null) && preg_match('/^LS-[A-Z]+-\d{3}$/', $corpo['controle']) ? $corpo['controle'] : '';
+            $metrica = is_string($corpo['metrica'] ?? null) ? $corpo['metrica'] : '';
+            if ($quando === null || ($titulo === '' && $controle === '')) {
+                erro(400, 'Informe a data e a hora (UTC) e um título ou um controle.');
+            }
+            if ($metrica !== '' && met_metrica($pdo, $metrica) === null) {
+                erro(404, 'Métrica não encontrada.');
+            }
+            $pdo->prepare('INSERT INTO mc_met_marco (metrica, ts, titulo, controle, criado_em, criado_por) VALUES (?, ?, ?, ?, ?, ?)')
+                ->execute([$metrica, met_data($quando), $titulo !== '' ? $titulo : $controle . ' aplicado', $controle, agora(), $sessao['usuario']]);
+            responder(201, ['id' => (int) $pdo->lastInsertId()]);
+        }
+        if ($metodo === 'DELETE' && preg_match('#^marcos/(\d{1,9})$#', $caminho, $m)) {
+            $pdo->prepare('DELETE FROM mc_met_marco WHERE id = ?')->execute([(int) $m[1]]);
+            responder(200, ['ok' => true]);
+        }
+        if (preg_match('#^([a-z0-9][a-z0-9._-]{0,63})(?:/(serie|token|pontos|exportar\.csv))?$#', $caminho, $m)) {
+            $metrica = met_metrica($pdo, $m[1]);
+            if ($metrica === null) {
+                erro(404, 'Métrica não encontrada.');
+            }
+            $parte = $m[2] ?? '';
+            if ($metodo === 'GET' && $parte === 'serie') {
+                responder(200, met_detalhe($pdo, $metrica));
+            }
+            if ($metodo === 'GET' && $parte === 'exportar.csv') {
+                met_csv($pdo, $metrica);
+            }
+            if ($metodo === 'PUT' && $parte === '') {
+                $campos = met_campos(corpo_json(), $metrica);
+                $pdo->prepare('UPDATE mc_met_metrica SET nome = ?, descricao = ?, unidade = ?, melhor = ? WHERE id = ?')
+                    ->execute([$campos['nome'], $campos['descricao'], $campos['unidade'], $campos['melhor'], $metrica['id']]);
+                responder(200, ['metrica' => met_metrica($pdo, $metrica['id'])]);
+            }
+            if ($metodo === 'POST' && $parte === 'token') {
+                $token = met_novo_token();
+                $pdo->prepare('UPDATE mc_met_metrica SET token_hash = ? WHERE id = ?')->execute([hash('sha256', $token), $metrica['id']]);
+                responder(200, ['id' => $metrica['id'], 'token' => $token]);
+            }
+            if ($metodo === 'DELETE' && $parte === 'pontos') {
+                // Remove um valor enviado por engano. O instante vem como a página o recebeu.
+                $ts = met_epoca($_GET['ts'] ?? null);
+                if ($ts === null) {
+                    erro(400, 'Informe o instante do valor em "ts", em UTC, no formato AAAA-MM-DD HH:MM:SS.');
+                }
+                $apagar = $pdo->prepare('DELETE FROM mc_met_ponto WHERE metrica = ? AND ts = ?');
+                $apagar->execute([$metrica['id'], met_data($ts)]);
+                responder(200, ['ok' => true, 'removidos' => $apagar->rowCount()]);
+            }
+            if ($metodo === 'DELETE' && $parte === '') {
+                $pdo->beginTransaction();
+                $pdo->prepare('DELETE FROM mc_met_ponto WHERE metrica = ?')->execute([$metrica['id']]);
+                $pdo->prepare('DELETE FROM mc_met_marco WHERE metrica = ?')->execute([$metrica['id']]);
+                $pdo->prepare('DELETE FROM mc_met_metrica WHERE id = ?')->execute([$metrica['id']]);
+                $pdo->commit();
+                responder(200, ['ok' => true]);
+            }
+        }
+        erro(404, 'Caminho não encontrado.');
+    }
+  metricas.js: |
+    // Métricas de sucesso do Mission Control: a seção que mostra, ao longo do tempo, os valores que a equipe envia.
+    //
+    // Componente opcional. A página (index.html) chama LS_METRICAS.desenhar(ctx) quando a seção é aberta;
+    // sem este arquivo, a seção não aparece no menu. Os dados vêm de /api/metricas, em metricas.php.
+    //
+    // Nome, descrição e unidade de uma métrica são texto livre: tudo passa por esc() antes de ir para a página.
+    (function () {
+      'use strict';
+      let C = null;                      // contexto recebido da página: api, esc, cabecalho, link, controles
+      let raiz = null, relogio = null, pedido = 0;
+      const S = { janela: '30d', de: '', ate: '', agrupar: 'auto', sel: '', lista: null, detalhe: null, erro: '', token: null, sujo: false, editar: '', focar: false };
+      const AZUL = '#3B6FE0';
+      const JANELAS = [['24h', '24 horas'], ['7d', '7 dias'], ['30d', '30 dias'], ['90d', '90 dias'], ['1a', '1 ano'], ['tudo', 'Tudo']];
+      const AGRUPAR = [['auto', 'Automático'], ['bruto', 'Como chegou'], ['minuto', 'Por minuto'], ['hora', 'Por hora'], ['dia', 'Por dia'], ['mes', 'Por mês']];
+      const RESOLUCAO = { bruto: 'cada valor como chegou', minuto: 'média por minuto', hora: 'média por hora', dia: 'média por dia (UTC)', mes: 'média por mês (UTC)' };
+      const MELHOR = [['', 'Indiferente'], ['menor', 'Quanto menor, melhor'], ['maior', 'Quanto maior, melhor']];
+      const BASE_API = location.origin + location.pathname.replace(/[^/]*$/, '') + 'api/';
+
+      const esc = s => C.esc(s);
+      const num = (n, casas) => n == null ? '–' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas == null ? (Math.abs(n) >= 1000 ? 0 : Math.abs(n) >= 100 ? 1 : 2) : casas });
+      const data = t => new Date(t.replace(' ', 'T') + 'Z');
+      const dataHora = t => data(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const utc = d => d.toISOString().slice(0, 19).replace('T', ' ');
+      const pill = (classe, texto) => '<span class="pill ' + classe + '">' + esc(texto) + '</span>';
+      const comUnidade = (v, m) => num(v) + (m.unidade ? ' ' + esc(m.unidade) : '');
+      const kpi = (rotulo, valor, sub, cor) => '<div class="kpi"><div class="l">' + rotulo + '</div><div class="v' + (cor ? ' ' + cor : '') + '">' + valor + '</div><div class="s">' + sub + '</div></div>';
+
+      function estilo() {
+        if (document.getElementById('met-css')) return;
+        const el = document.createElement('style');
+        el.id = 'met-css';
+        el.textContent = '.mg svg{display:block;width:100%;height:auto}.mg .gr{stroke:#ECECEC}.mg .ax{font-size:10.5px;fill:#8A8A8A}'
+          + '.mg .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.mg .mk{stroke:#151515;stroke-width:1;stroke-dasharray:3 3}'
+          + '.mg .mkt{font-size:10px;font-weight:700;fill:#fff}.mg .mz .cx{stroke:#8A8A8A;stroke-width:1;opacity:0}.mg .mz .pt{opacity:0}.mg .mz:hover .cx,.mg .mz:hover .pt{opacity:1}'
+          + '.mg .mz rect{fill:transparent}.mvazio{padding:26px 0;text-align:center;color:#8A8A8A;font-size:13px}'
+          + '.mcard{cursor:pointer;display:flex;flex-direction:column;gap:6px}.mcard:hover{border-color:#8A8A8A}.mcard h3{margin:0;display:flex;gap:8px;align-items:center;justify-content:space-between}'
+          + '.mcard .mv{font-family:"Red Hat Display",sans-serif;font-size:30px;font-weight:900;line-height:1.1}.mcard .mv small{font-size:15px;color:#8A8A8A;font-weight:700}'
+          + '.mcard .mid{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#8A8A8A}'
+          + '.mform{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.mform label,.mcampo label{display:block;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#8A8A8A}'
+          + '.mform input,.mform select,.mcampo input,.mcampo select{display:block;width:100%;margin-top:5px;font:inherit;font-size:13.5px;border:1.5px solid #D2D2D2;border-radius:8px;padding:7px 10px;background:#fff;color:#151515;letter-spacing:0;text-transform:none;font-weight:400}'
+          + '.mform small{display:block;font-size:11.5px;font-weight:400;letter-spacing:0;text-transform:none;color:#8A8A8A;margin-top:3px}.mform .larga{grid-column:1/-1}'
+          + '.mcampo{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.mcampo>label{flex:1;min-width:170px}'
+          + '.mtoken{background:#E6F4F3;border:1px solid #BFE3E1;border-radius:10px;padding:12px 14px;margin:0 0 16px;font-size:13px}'
+          + '.mtoken .btn.feito{background:#118A6E;border-color:#118A6E;color:#fff}.mtoken .btn.falhou{background:#A30000;border-color:#A30000;color:#fff}.mtoken .btn:active{transform:translateY(1px)}'
+          + '.mcard .macoes{margin-top:auto;padding-top:8px;gap:8px}.mcard .macoes .btn{padding:5px 12px;font-size:12px}.mcab{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between}.mcab .btns{flex:none}'
+          + '.mbar input{font:inherit;font-size:12.5px;border:1.5px solid #D2D2D2;border-radius:999px;padding:4px 10px;background:#fff;color:#4A4A4A}'
+          + 'table.t td.r,table.t th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}table.t td.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}'
+          + '@media (max-width:1000px){.mform{grid-template-columns:1fr 1fr}}';
+        document.head.appendChild(el);
+      }
+
+      // ---------------------------------------------------------------- gráficos
+      // Eixo vertical em números redondos. Começa no zero quando os valores ficam perto dele; se não, acompanha os valores.
+      function eixo(lo, hi) {
+        if (lo === hi) {
+          if (lo >= 0) { hi = lo * 2 || 1; lo = 0; } else { hi = 0; lo = lo * 2; }
+        }
+        if (lo >= 0 && lo < 0.6 * hi) lo = 0;
+        if (hi <= 0 && hi > 0.6 * lo) hi = 0;
+        const bruto = (hi - lo) / 4, potencia = Math.pow(10, Math.floor(Math.log10(bruto))), f = bruto / potencia;
+        const passo = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * potencia;
+        const a = Math.floor(lo / passo + 1e-9) * passo, b = Math.ceil(hi / passo - 1e-9) * passo;
+        const marcas = [];
+        for (let v = a; v <= b + passo / 2; v += passo) marcas.push(Math.abs(v) < passo * 1e-6 ? 0 : v);
+        return { lo: a, hi: b, marcas: marcas, casas: Math.max(0, -Math.floor(Math.log10(passo))) };
+      }
+      // pontos: [[instante UTC, média, mínimo, máximo, valores]]. O eixo horizontal é o tempo, e não a ordem de chegada.
+      function grafico(pontos, periodo, o) {
+        o = o || {};
+        const L = 920, A = 260, me = 58, md = 16, mt = 16, mb = 26;
+        const t0 = data(periodo.de).getTime(), t1 = data(periodo.ate).getTime();
+        if (!pontos.length) return '<div class="mvazio">Nenhum valor recebido neste período.</div>';
+        let lo = Infinity, hi = -Infinity;
+        pontos.forEach(p => { lo = Math.min(lo, p[2]); hi = Math.max(hi, p[3]); });
+        const e = eixo(lo, hi);
+        const x = t => me + (L - me - md) * Math.max(0, Math.min(1, (t - t0) / (t1 - t0 || 1)));
+        const y = v => mt + (A - mt - mb) * (1 - (v - e.lo) / (e.hi - e.lo));
+        const xs = pontos.map(p => x(data(p[0]).getTime()));
+        let h = '<svg viewBox="0 0 ' + L + ' ' + A + '" role="img" aria-label="' + esc(o.titulo || 'Gráfico') + '">';
+        e.marcas.forEach(v => {
+          h += '<line class="gr" x1="' + me + '" x2="' + (L - md) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text class="ax" x="' + (me - 6) + '" y="' + (y(v) + 3.5).toFixed(1) + '" text-anchor="end">' + num(v, e.casas) + '</text>';
+        });
+        const dias = (t1 - t0) / 86400000;
+        for (let i = 0; i <= 6; i++) {
+          const d = new Date(t0 + (t1 - t0) * i / 6);
+          const texto = dias <= 2 ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+            : dias <= 10 ? d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit' }) + 'h'
+              : dias <= 400 ? d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : d.toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' });
+          h += '<text class="ax" x="' + (me + (L - me - md) * i / 6).toFixed(1) + '" y="' + (A - 6) + '" text-anchor="' + (i === 0 ? 'start' : i === 6 ? 'end' : 'middle') + '">' + texto + '</text>';
+        }
+        // Faixa entre o mínimo e o máximo de cada balde, quando os valores foram agrupados.
+        if (pontos.some(p => p[2] !== p[3])) {
+          h += '<path d="M' + pontos.map((p, i) => xs[i].toFixed(1) + ' ' + y(p[3]).toFixed(1)).join('L') + 'L' + pontos.map((p, i) => xs[i].toFixed(1) + ' ' + y(p[2]).toFixed(1)).reverse().join('L') + 'Z" fill="' + AZUL + '" opacity=".13"/>';
+        }
+        h += '<path class="ln" d="M' + pontos.map((p, i) => xs[i].toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('L') + '" stroke="' + AZUL + '"/>';
+        if (pontos.length <= 60) pontos.forEach((p, i) => { h += '<circle cx="' + xs[i].toFixed(1) + '" cy="' + y(p[1]).toFixed(1) + '" r="2.5" fill="' + AZUL + '"/>'; });
+        (o.marcos || []).forEach((m, k) => {
+          const t = data(m.ts).getTime();
+          if (t < t0 || t > t1) return;
+          h += '<g data-tip="' + esc(dataHora(m.ts) + '\n' + m.titulo) + '"><line class="mk" x1="' + x(t).toFixed(1) + '" x2="' + x(t).toFixed(1) + '" y1="' + mt + '" y2="' + (A - mb) + '"/>'
+            + '<circle cx="' + x(t).toFixed(1) + '" cy="' + mt + '" r="8" fill="#151515"/><text class="mkt" x="' + x(t).toFixed(1) + '" y="' + (mt + 3.5) + '" text-anchor="middle">' + (k + 1) + '</text></g>';
+        });
+        // Camada de passagem do mouse: uma faixa por ponto, com a linha vertical e o valor.
+        pontos.forEach((p, i) => {
+          const esq = i ? (xs[i - 1] + xs[i]) / 2 : me, dir = i < pontos.length - 1 ? (xs[i] + xs[i + 1]) / 2 : L - md;
+          const dica = dataHora(p[0]) + '\n' + num(p[1]) + (o.unidade ? ' ' + o.unidade : '') + (p[4] > 1 ? '\nmédia de ' + p[4] + ' valores · mín. ' + num(p[2]) + ' · máx. ' + num(p[3]) : '');
+          h += '<g class="mz" data-tip="' + esc(dica) + '"><line class="cx" x1="' + xs[i].toFixed(1) + '" x2="' + xs[i].toFixed(1) + '" y1="' + mt + '" y2="' + (A - mb) + '"/>'
+            + '<circle class="pt" cx="' + xs[i].toFixed(1) + '" cy="' + y(p[1]).toFixed(1) + '" r="4" fill="' + AZUL + '" stroke="#fff" stroke-width="2"/>'
+            + '<rect x="' + esq.toFixed(1) + '" y="' + mt + '" width="' + Math.max(1, dir - esq).toFixed(1) + '" height="' + (A - mt - mb) + '"/></g>';
+        });
+        return '<div class="mg">' + h + '</svg></div>';
+      }
+      // Miniatura do cartão: só a linha, sem eixos.
+      function miniatura(pontos, periodo) {
+        if (!pontos.length) return '<div class="mvazio" style="padding:14px 0">Sem valores no período</div>';
+        const L = 300, A = 56, m = 4;
+        const t0 = data(periodo.de).getTime(), t1 = data(periodo.ate).getTime();
+        let lo = Infinity, hi = -Infinity;
+        pontos.forEach(p => { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); });
+        const x = p => m + (L - 2 * m) * Math.max(0, Math.min(1, (data(p[0]).getTime() - t0) / (t1 - t0 || 1)));
+        const y = p => hi === lo ? A / 2 : m + (A - 2 * m) * (1 - (p[1] - lo) / (hi - lo));
+        const fim = pontos[pontos.length - 1];
+        return '<div class="mg"><svg viewBox="0 0 ' + L + ' ' + A + '" aria-hidden="true"><path class="ln" d="M' + pontos.map(p => x(p).toFixed(1) + ' ' + y(p).toFixed(1)).join('L') + '" stroke="' + AZUL + '"/>'
+          + '<circle cx="' + x(fim).toFixed(1) + '" cy="' + y(fim).toFixed(1) + '" r="3" fill="' + AZUL + '"/></svg></div>';
+      }
+
+      // ---------------------------------------------------------------- comparação
+      // Variação da média entre dois períodos. Diz se o número subiu ou desceu; só chama de melhora quando a métrica diz o que é melhor.
+      function variacao(antes, depois, melhor) {
+        if (antes == null || depois == null) return null;
+        const delta = depois - antes;
+        const rel = antes !== 0 ? delta / Math.abs(antes) : (delta === 0 ? 0 : null);
+        const texto = (delta > 0 ? '+' : '') + (rel == null ? num(delta) : num(100 * rel, Math.abs(rel) < 0.1 ? 1 : 0) + '%');
+        if (rel != null && Math.abs(rel) < 0.01) return { classe: '', rotulo: 'Estável', texto: texto };
+        if (!melhor) return { classe: 'em-andamento', rotulo: delta > 0 ? 'Subiu' : 'Desceu', texto: texto };
+        const bom = (melhor === 'menor') === (delta < 0);
+        return { classe: bom ? 'aplicado' : 'exposto', rotulo: bom ? 'Melhorou' : 'Piorou', texto: texto };
+      }
+      const selo = v => v ? pill(v.classe, v.rotulo + ' ' + v.texto) : '';
+      // Média dos valores de uma série entre dois instantes, com o peso de quantos valores cada ponto reúne.
+      function mediaEntre(pontos, de, ate) {
+        let soma = 0, n = 0;
+        pontos.forEach(p => { const t = data(p[0]).getTime(); if (t >= de && t < ate) { soma += p[1] * p[4]; n += p[4]; } });
+        return n ? soma / n : null;
+      }
+
+      // ---------------------------------------------------------------- dados
+      function consulta(extra) {
+        const p = S.janela === 'periodo' ? { de: S.de, ate: S.ate } : { janela: S.janela };
+        Object.assign(p, extra || {});
+        return Object.keys(p).filter(k => p[k] !== '' && p[k] != null).map(k => k + '=' + encodeURIComponent(p[k])).join('&');
+      }
+      async function carregar() {
+        const meu = ++pedido;
+        S.erro = '';
+        try {
+          if (S.sel) S.detalhe = await C.api('GET', 'metricas/' + encodeURIComponent(S.sel) + '/serie?' + consulta({ agrupar: S.agrupar }));
+          else S.lista = await C.api('GET', 'metricas?' + consulta());
+        } catch (e) {
+          // A métrica aberta foi excluída em outra aba: volta para a lista.
+          if (e.status === 404 && S.sel) { ir(''); return; }
+          S.erro = e.message || 'Não foi possível carregar os dados.';
+        }
+        if (meu === pedido) { S.sujo = false; pintar(); }
+      }
+      function agendar() {
+        clearInterval(relogio);
+        // A seção se atualiza sozinha enquanto está aberta, a não ser que alguém esteja preenchendo um campo ou lendo um token.
+        relogio = setInterval(() => {
+          if (raiz && raiz.classList.contains('on') && !document.hidden && !S.sujo && !S.token && !S.editar && !raiz.querySelector('input:focus,textarea:focus,select:focus')) carregar();
+        }, 60000);
+      }
+
+      // ---------------------------------------------------------------- partes comuns
+      function barra() {
+        const local = t => { const d = data(t); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+        return '<div class="bar mbar"><span class="lb">Período</span>' + JANELAS.map(j => '<button type="button" class="chip' + (S.janela === j[0] ? ' on' : '') + '" data-mjanela="' + j[0] + '">' + j[1] + '</button>').join('')
+          + '<input type="datetime-local" id="m-de" aria-label="Início do período" value="' + (S.janela === 'periodo' ? local(S.de) : '') + '"><input type="datetime-local" id="m-ate" aria-label="Fim do período" value="' + (S.janela === 'periodo' ? local(S.ate) : '') + '">'
+          + '<button type="button" class="chip' + (S.janela === 'periodo' ? ' on' : '') + '" data-macao="periodo">Aplicar período</button>'
+          + '<button type="button" class="btn" data-macao="atualizar" style="margin-left:auto">Atualizar</button></div>';
+      }
+      function comoEnviar(id, token) {
+        return 'curl -sS -X POST \'' + BASE_API + 'metricas/coleta\' \\\n  -H \'Authorization: Bearer ' + token + '\' \\\n  -H \'Content-Type: application/json\' \\\n  -d \'{"id_metrica": "' + id + '", "valor": 12}\'';
+      }
+      function caixaDoToken() {
+        if (!S.token) return '';
+        return '<div class="mtoken"><b>Token da métrica ' + esc(S.token.id) + '.</b> Copie agora: ele não será mostrado de novo. No banco fica só o hash.'
+          + '<pre class="code" style="margin:8px 0">' + esc(S.token.token) + '</pre>Para enviar um valor:<pre class="code" style="margin:8px 0">' + esc(comoEnviar(S.token.id, S.token.token)) + '</pre>'
+          + '<div class="btns"><button type="button" class="btn" data-macao="copiar-token">Copiar o token</button><button type="button" class="btn" data-macao="copiar-comando">Copiar o comando</button><button type="button" class="btn" data-macao="fechar-token">Já guardei o token</button></div>'
+          + '<p class="muted" id="m-copiado" role="status" aria-live="polite" style="margin-top:8px;min-height:1.4em"></p></div>';
+      }
+      const opcoesMelhor = atual => MELHOR.map(x => '<option value="' + x[0] + '"' + (x[0] === atual ? ' selected' : '') + '>' + x[1] + '</option>').join('');
+      function formularioDeMarco(metrica) {
+        return '<div class="mcampo" style="margin-top:12px"><label>Data e hora<input type="datetime-local" id="m-mts"></label>'
+          + '<label>Controle (opcional)<select id="m-mcontrole"><option value="">Nenhum</option>' + C.controles.map(x => '<option value="' + esc(x.id) + '">' + esc(x.id + ' · ' + x.titulo) + '</option>').join('') + '</select></label>'
+          + '<label>Descrição<input id="m-mtitulo" maxlength="200" placeholder="O que mudou e onde"></label>'
+          + '<button type="button" class="btn" data-macao="criar-marco" data-metrica="' + esc(metrica) + '">Criar marcador</button></div>';
+      }
+      function tabelaDeMarcos(marcos, nomes) {
+        if (!marcos.length) return '<p class="muted">Nenhum marcador criado.</p>';
+        return '<div class="tw"><table class="t"><tr><th>Quando</th><th>Marcador</th><th>Vale para</th><th></th></tr>' + marcos.map(m => '<tr><td class="nw">' + dataHora(m.ts) + '</td><td>' + esc(m.titulo) + '</td><td>' + (m.metrica ? esc(nomes[m.metrica] || m.metrica) : 'Todas as métricas')
+          + '</td><td class="nw"><button type="button" class="btn" data-macao="apagar-marco" data-id="' + m.id + '">Remover</button></td></tr>').join('') + '</table></div>';
+      }
+
+      // ---------------------------------------------------------------- lista de métricas
+      function lista() {
+        const l = S.lista;
+        if (!l) return '<p class="muted">Carregando…</p>';
+        let h = caixaDoToken();
+        if (l.metricas.length) {
+          h += '<div class="grid g3">' + l.metricas.map(m => {
+            const v = m.anterior && m.anterior.n && m.resumo.n ? variacao(m.anterior.media, m.resumo.media, m.melhor) : null;
+            return '<div class="card mcard" data-mabrir="' + esc(m.id) + '" tabindex="0" role="button" aria-label="Abrir a métrica ' + esc(m.nome) + '"><h3><span>' + esc(m.nome) + '</span>' + selo(v) + '</h3>'
+              + '<div class="mid">' + esc(m.id) + '</div>'
+              + '<div class="mv">' + (m.ultimo ? num(m.ultimo.valor) + (m.unidade ? ' <small>' + esc(m.unidade) + '</small>' : '') : '–') + '</div>'
+              + miniatura(m.serie.pontos, l.periodo)
+              + '<div class="muted">' + (m.ultimo ? 'Último valor em ' + dataHora(m.ultimo.ts) + ' · ' + num(m.resumo.n) + (m.resumo.n === 1 ? ' valor' : ' valores') + ' no período' + (m.resumo.n ? ', média ' + num(m.resumo.media) : '') : 'Nenhum valor recebido ainda') + '</div>'
+              + '<div class="btns macoes"><button type="button" class="btn" data-macao="editar" data-id="' + esc(m.id) + '">Editar</button><button type="button" class="btn" data-macao="excluir" data-id="' + esc(m.id) + '" data-nome="' + esc(m.nome) + '">Excluir</button></div></div>';
+          }).join('') + '</div>';
+        } else {
+          h += '<div class="card mark" style="margin-bottom:16px"><h3>Nenhuma métrica criada ainda</h3><p class="sub">Uma métrica é qualquer número que mostre se um controle está dando resultado no seu ambiente: pods com um certo nome, contas com privilégio, alertas por dia, horas para aplicar uma correção. '
+            + 'Crie a métrica abaixo, guarde o token e envie o valor de onde for mais fácil: um <code>curl</code> em um CronJob, um playbook ou um pipeline.</p></div>';
+        }
+        h += '<div class="card" style="margin-bottom:16px"><h3>Nova métrica</h3><p class="sub">Só o nome é obrigatório. Ao criar, a página mostra o token <b>uma única vez</b>, com o comando pronto para enviar valores.</p><div class="mform">'
+          + '<label>Nome<input id="m-nome" maxlength="200" placeholder="Pods com nome xyz no cluster"><small>o que está sendo medido</small></label>'
+          + '<label>Identificador (opcional)<input id="m-id" maxlength="64" placeholder="pods-xyz" spellcheck="false"><small>vai no campo id_metrica; sem ele, sai do nome</small></label>'
+          + '<label>Unidade (opcional)<input id="m-unidade" maxlength="20" placeholder="pods"><small>aparece ao lado do valor</small></label>'
+          + '<label>O que é melhor<select id="m-melhor">' + opcoesMelhor('') + '</select><small>define quando a variação é chamada de melhora</small></label>'
+          + '<label class="larga">Descrição (opcional)<input id="m-descricao" maxlength="500" placeholder="De onde vem o número e por que ele indica que o controle funciona"></label></div>'
+          + '<div class="btns" style="margin-top:14px"><button type="button" class="btn pri" data-macao="criar">Criar a métrica e gerar o token</button></div></div>';
+        h += '<div class="g2 grid"><div class="card"><h3>Como enviar</h3><p class="sub">Um <code>POST</code> por valor, com o token da métrica. A senha do painel não serve para enviar, e o token não lê nem altera nada.</p>'
+          + '<pre class="code">' + esc(comoEnviar('<id da métrica>', '<token>')) + '</pre>'
+          + '<p class="muted">O campo opcional <code>"data_hora": "2026-01-31T12:00:00Z"</code> informa o instante da medição; sem ele, vale o do recebimento. Reenviar o mesmo instante corrige o valor. Limites: ' + l.por_minuto + ' valores por minuto por métrica e ' + l.retencao_dias + ' dias de retenção.</p></div>'
+          + '<div class="card"><h3>Marcadores</h3><p class="sub">Um marcador registra quando algo mudou — um controle aplicado, por exemplo — e aparece nos gráficos, para comparar o antes e o depois.</p>'
+          + tabelaDeMarcos(l.marcos, l.metricas.reduce((o, m) => { o[m.id] = m.nome; return o; }, {})) + formularioDeMarco('') + '</div></div>';
+        return h;
+      }
+
+      // ---------------------------------------------------------------- uma métrica
+      function detalhe() {
+        const d = S.detalhe;
+        if (!d) return '<p class="muted">Carregando…</p>';
+        const m = d.metrica, r = d.resumo, pontos = d.serie.pontos;
+        const v = d.anterior && d.anterior.n && r.n ? variacao(d.anterior.media, r.media, m.melhor) : null;
+        let h = '<p style="margin-bottom:12px"><a href="#metricas" data-macao="voltar">← Todas as métricas</a></p>' + caixaDoToken();
+        if (S.editar === m.id) {
+          h += '<div class="card mark" style="margin-bottom:16px"><h3>Editar a métrica <span style="font-weight:400;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#8A8A8A">' + esc(m.id) + '</span></h3>'
+            + '<p class="sub">O identificador não muda: é ele que vai em <code>id_metrica</code>, e quem já envia valores continua enviando. Os valores recebidos e o token também ficam como estão.</p><div class="mform">'
+            + '<label>Nome<input id="m-nome" maxlength="200" value="' + esc(m.nome) + '"></label>'
+            + '<label>Unidade<input id="m-unidade" maxlength="20" value="' + esc(m.unidade) + '"></label>'
+            + '<label>O que é melhor<select id="m-melhor">' + opcoesMelhor(m.melhor) + '</select></label>'
+            + '<label class="larga">Descrição<input id="m-descricao" maxlength="500" value="' + esc(m.descricao) + '"></label></div>'
+            + '<div class="btns" style="margin-top:14px"><button type="button" class="btn pri" data-macao="salvar">Salvar</button><button type="button" class="btn" data-macao="cancelar-edicao">Cancelar</button></div></div>';
+        } else {
+          h += '<div class="card mark" style="margin-bottom:16px"><div class="mcab"><div><h3>' + esc(m.nome) + ' <span style="font-weight:400;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#8A8A8A">' + esc(m.id) + '</span></h3>'
+            + (m.descricao ? '<p class="sub">' + esc(m.descricao) + '</p>' : '') + '<p class="muted">' + MELHOR.filter(x => x[0] === m.melhor)[0][1] + (m.unidade ? ' · unidade: ' + esc(m.unidade) : '') + ' · criada em ' + dataHora(m.criado_em) + ' por ' + esc(m.criado_por) + '</p></div>'
+            + '<div class="btns"><button type="button" class="btn" data-macao="editar" data-id="' + esc(m.id) + '">Editar</button><button type="button" class="btn" data-macao="novo-token">Trocar o token</button><button type="button" class="btn" data-macao="excluir" data-id="' + esc(m.id) + '" data-nome="' + esc(m.nome) + '">Excluir a métrica</button></div></div></div>';
+        }
+        h += '<div class="grid g4">'
+          + kpi('Último valor', r.ultimo ? num(r.ultimo.valor) : '–', r.ultimo ? (m.unidade ? esc(m.unidade) + ' · ' : '') + dataHora(r.ultimo.ts) : 'nenhum valor no período')
+          + kpi('Média no período', num(r.media), num(r.n) + (r.n === 1 ? ' valor recebido' : ' valores recebidos'))
+          + kpi('Mínimo e máximo', r.n ? num(r.minimo) + ' <small>a</small> ' + num(r.maximo) : '–', r.primeiro ? 'primeiro valor do período: ' + num(r.primeiro.valor) : '')
+          + kpi('Período anterior', d.anterior && d.anterior.n ? num(d.anterior.media) : '–', d.anterior == null ? 'não há período anterior em "Tudo"' : d.anterior.n ? 'média de ' + num(d.anterior.n) + (d.anterior.n === 1 ? ' valor' : ' valores') + ' ' + selo(v) : 'sem valores no período de mesma duração')
+          + '</div>';
+        h += '<div class="card" style="margin-bottom:16px"><h3>Evolução</h3><div class="bar" style="margin-bottom:8px"><span class="lb">Agrupar</span>' + AGRUPAR.map(a => '<button type="button" class="chip' + (S.agrupar === a[0] ? ' on' : '') + '" data-magrupar="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>'
+          + grafico(pontos, d.periodo, { titulo: m.nome, unidade: m.unidade, marcos: d.marcos })
+          + '<p class="muted" style="margin-top:8px">' + dataHora(d.periodo.de) + ' a ' + dataHora(d.periodo.ate) + ' · ' + RESOLUCAO[d.serie.resolucao]
+          + (d.serie.resolucao !== 'bruto' ? ', com a faixa entre o mínimo e o máximo' : '') + (d.agrupar !== 'auto' && d.agrupar !== d.serie.resolucao ? ' (o agrupamento pedido tinha pontos demais para o período)' : '') + '</p></div>';
+
+        const t0 = data(d.periodo.de).getTime(), t1 = data(d.periodo.ate).getTime();
+        const visiveis = d.marcos.filter(x => data(x.ts).getTime() >= t0 && data(x.ts).getTime() <= t1);
+        h += '<div class="card" style="margin-bottom:16px"><h3>Antes e depois</h3><p class="sub">Média dos valores do período antes e depois de cada marcador. A diferença mostra que o número mudou junto com a mudança, e não que ela foi a causa: confira o que mais mudou no mesmo intervalo.</p>';
+        h += visiveis.length ? '<div class="tw"><table class="t"><tr><th>#</th><th>Quando</th><th>Marcador</th><th class="r">Média antes</th><th class="r">Média depois</th><th>Variação</th><th></th></tr>' + visiveis.map((x, k) => {
+          const t = data(x.ts).getTime(), antes = mediaEntre(pontos, t0, t), depois = mediaEntre(pontos, t, t1 + 1);
+          return '<tr><td class="n">' + (k + 1) + '</td><td class="nw">' + dataHora(x.ts) + '</td><td>' + esc(x.titulo) + (x.metrica ? '' : ' <span class="muted">(todas as métricas)</span>') + '</td><td class="r">' + num(antes) + '</td><td class="r">' + num(depois) + '</td><td>' + (selo(variacao(antes, depois, m.melhor)) || '<span class="muted">faltam valores de um dos lados</span>')
+            + '</td><td class="nw"><button type="button" class="btn" data-macao="apagar-marco" data-id="' + x.id + '">Remover</button></td></tr>';
+        }).join('') + '</table></div>' : '<p class="muted">Nenhum marcador neste período.</p>';
+        h += formularioDeMarco(m.id) + '</div>';
+
+        h += '<div class="grid g2"><div class="card"><h3>Últimos valores recebidos</h3>' + (d.recentes.length ? '<div class="tw"><table class="t"><tr><th>Data e hora</th><th class="r">Valor</th><th>Recebido em</th><th></th></tr>' + d.recentes.map(p => '<tr><td class="nw">' + dataHora(p.ts) + '</td><td class="r">' + comUnidade(p.valor, m) + '</td><td class="nw muted">' + dataHora(p.recebido_em)
+          + '</td><td class="nw"><button type="button" class="btn" data-macao="apagar-ponto" data-ts="' + esc(p.ts) + '">Remover</button></td></tr>').join('') + '</table></div>' : '<p class="muted">Nenhum valor recebido ainda.</p>')
+          + '<div class="btns" style="margin-top:14px"><a class="btn" href="' + BASE_API + 'metricas/' + encodeURIComponent(m.id) + '/exportar.csv">Baixar todos os valores (CSV)</a></div></div>';
+        h += '<div class="card"><h3>Como enviar</h3><p class="sub">O token desta métrica só envia valores dela. Ele foi mostrado quando a métrica foi criada; se foi perdido, troque-o.</p><pre class="code">' + esc(comoEnviar(m.id, '<token>')) + '</pre>'
+          + '<p class="muted">Opcional: <code>"data_hora": "2026-01-31T12:00:00Z"</code>, para informar o instante da medição.</p>'
+          + '</div></div>';
+        return h;
+      }
+
+      // ---------------------------------------------------------------- desenho e eventos
+      function pintar() {
+        if (!raiz) return;
+        let h = C.cabecalho('Resultado', 'Métricas de <em>sucesso</em>', 'Números que a própria equipe escolhe e envia, para ver ao longo do tempo se os controles estão dando resultado. Cada métrica tem um nome e um token; o resto é um valor e a hora em que ele foi medido.');
+        if (C.modo() !== 'servidor') {
+          raiz.innerHTML = h + '<div class="card mark"><h3>Disponível na instalação com servidor</h3><p class="sub">As métricas chegam por uma API e ficam no banco de dados do Mission Control. Aberta como arquivo, a página não tem para onde recebê-las. Veja ' + C.link('mission-control/README.md', 'como instalar') + '.</p></div>';
+          return;
+        }
+        h += barra();
+        if (S.erro) h += '<div class="aviso"><b>Não foi possível carregar.</b> ' + esc(S.erro) + '</div>';
+        raiz.innerHTML = h + (S.sel ? detalhe() : lista());
+        // Ao abrir a edição, o cursor vai para o nome.
+        const nome = S.focar && S.editar && raiz.querySelector('#m-nome');
+        if (nome) { S.focar = false; nome.focus(); nome.select(); }
+      }
+      const campo = id => { const el = raiz.querySelector('#' + id); return el ? el.value.trim() : ''; };
+      // Copia e responde no próprio botão: sem isso, quem clica não sabe se o texto foi para a área de transferência.
+      async function copiar(texto, botao) {
+        let copiado = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(texto); copiado = true; }
+        } catch (e) { /* sem permissão: tenta o caminho antigo, abaixo */ }
+        if (!copiado) {
+          // Navegador sem a API de área de transferência, ou página fora de HTTPS.
+          const area = document.createElement('textarea');
+          area.value = texto;
+          area.setAttribute('readonly', '');
+          area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+          document.body.appendChild(area);
+          area.select();
+          try { copiado = document.execCommand('copy'); } catch (e) { copiado = false; }
+          area.remove();
+        }
+        const original = botao.dataset.rotulo || botao.textContent;
+        botao.dataset.rotulo = original;
+        botao.textContent = copiado ? 'Copiado ✓' : 'Não foi possível copiar';
+        botao.classList.toggle('feito', copiado);
+        botao.classList.toggle('falhou', !copiado);
+        const aviso = raiz.querySelector('#m-copiado');
+        if (aviso) aviso.textContent = copiado ? original.replace('Copiar', 'Copiado:') + '.' : 'O navegador não deixou copiar: selecione o texto acima e copie à mão.';
+        clearTimeout(botao.volta);
+        botao.volta = setTimeout(() => { botao.textContent = original; botao.classList.remove('feito', 'falhou'); }, 2500);
+      }
+      async function acao(a, el) {
+        try {
+          if (a === 'copiar-token') { await copiar(S.token.token, el); return; }
+          if (a === 'copiar-comando') { await copiar(comoEnviar(S.token.id, S.token.token), el); return; }
+          if (a === 'fechar-token') { S.token = null; pintar(); return; }
+          if (a === 'voltar') { ir(''); return; }
+          if (a === 'periodo') {
+            const de = campo('m-de'), ate = campo('m-ate');
+            if (!de || !ate || new Date(de) >= new Date(ate)) { alert('Informe o início e o fim do período, com o início antes do fim.'); return; }
+            S.janela = 'periodo'; S.de = utc(new Date(de)); S.ate = utc(new Date(ate));
+          }
+          if (a === 'criar') {
+            if (!campo('m-nome')) { alert('Informe o nome da métrica.'); return; }
+            S.token = await C.api('POST', 'metricas', { nome: campo('m-nome'), id: campo('m-id'), unidade: campo('m-unidade'), melhor: campo('m-melhor'), descricao: campo('m-descricao') });
+          }
+          if (a === 'editar') {
+            S.editar = el.dataset.id; S.focar = true; S.token = null;
+            if (S.sel === S.editar) { pintar(); window.scrollTo(0, 0); } else ir(S.editar);
+            return;
+          }
+          if (a === 'cancelar-edicao') { S.editar = ''; S.sujo = false; pintar(); return; }
+          if (a === 'salvar') {
+            if (!campo('m-nome')) { alert('Informe o nome da métrica.'); return; }
+            await C.api('PUT', 'metricas/' + encodeURIComponent(S.sel), { nome: campo('m-nome'), unidade: campo('m-unidade'), melhor: campo('m-melhor'), descricao: campo('m-descricao') });
+            S.editar = '';
+          }
+          if (a === 'novo-token') {
+            if (!confirm('Trocar o token da métrica ' + S.sel + '? Quem envia valores deixa de conseguir até receber o novo token.')) return;
+            S.token = await C.api('POST', 'metricas/' + encodeURIComponent(S.sel) + '/token', {});
+          }
+          if (a === 'excluir') {
+            const id = el.dataset.id || S.sel;
+            if (!confirm('Excluir a métrica "' + (el.dataset.nome || id) + '" (' + id + ') e todos os valores recebidos? Não há como desfazer. Baixe o CSV antes, se precisar deles.')) return;
+            await C.api('DELETE', 'metricas/' + encodeURIComponent(id));
+            if (S.token && S.token.id === id) S.token = null;
+            S.editar = '';
+            // Excluída a partir da própria página: volta para a lista. A partir da lista, basta recarregar.
+            if (S.sel) { ir(''); return; }
+          }
+          if (a === 'apagar-ponto') {
+            if (!confirm('Remover o valor de ' + dataHora(el.dataset.ts) + '?')) return;
+            await C.api('DELETE', 'metricas/' + encodeURIComponent(S.sel) + '/pontos?ts=' + encodeURIComponent(el.dataset.ts));
+          }
+          if (a === 'criar-marco') {
+            const quando = campo('m-mts');
+            if (!quando) { alert('Informe a data e a hora do marcador.'); return; }
+            await C.api('POST', 'metricas/marcos', { ts: utc(new Date(quando)), titulo: campo('m-mtitulo'), controle: campo('m-mcontrole'), metrica: el.dataset.metrica });
+          }
+          if (a === 'apagar-marco') {
+            if (!confirm('Remover este marcador?')) return;
+            await C.api('DELETE', 'metricas/marcos/' + el.dataset.id);
+          }
+          await carregar();
+        } catch (e) { alert(e.message || 'A operação falhou.'); }
+      }
+      // A métrica aberta fica no endereço (#metricas/<id>), para o link poder ser guardado e enviado.
+      const doEndereco = () => { const p = location.hash.slice(1).split('/'); return p[0] === 'metricas' && p[1] ? decodeURIComponent(p[1]) : ''; };
+      function sincronizar() {
+        const id = doEndereco();
+        if (id !== S.sel) { S.sel = id; S.detalhe = null; S.agrupar = 'auto'; }
+        // A edição vale para a métrica aberta: ao sair dela, o formulário se fecha.
+        if (S.editar !== id) S.editar = '';
+      }
+      function ir(id) {
+        const destino = '#metricas' + (id ? '/' + encodeURIComponent(id) : '');
+        // Mudar o endereço faz a página chamar desenhar(); se ele já é o destino, o desenho é feito aqui.
+        if (location.hash === destino) { sincronizar(); pintar(); carregar(); } else location.hash = destino;
+      }
+      const abrir = ir;
+      function ligar() {
+        raiz.addEventListener('click', ev => {
+          const t = ev.target;
+          const ac = t.closest('[data-macao]');
+          if (ac) { ev.preventDefault(); acao(ac.dataset.macao, ac); return; }
+          const janela = t.closest('[data-mjanela]');
+          if (janela) { S.janela = janela.dataset.mjanela; pintar(); carregar(); return; }
+          const agrupar = t.closest('[data-magrupar]');
+          if (agrupar) { S.agrupar = agrupar.dataset.magrupar; pintar(); carregar(); return; }
+          const cartao = t.closest('[data-mabrir]');
+          if (cartao) abrir(cartao.dataset.mabrir);
+        });
+        raiz.addEventListener('keydown', ev => {
+          // Só o cartão em si: Enter em um botão dentro dele é o clique do botão.
+          const cartao = ev.target.matches('[data-mabrir]') ? ev.target : null;
+          if (cartao && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); abrir(cartao.dataset.mabrir); }
+        });
+        // Campo preenchido e ainda não enviado: a atualização automática espera, para não apagar o que foi digitado.
+        raiz.addEventListener('input', () => { S.sujo = true; });
+      }
+
+      window.LS_METRICAS = {
+        desenhar: function (ctx) {
+          C = ctx;
+          estilo();
+          if (raiz !== ctx.el) { raiz = ctx.el; ligar(); }
+          sincronizar();
           pintar();
           if (ctx.modo() === 'servidor') { carregar(); agendar(); }
         }
