@@ -4,9 +4,9 @@
 
 Lista do pilar [Mitigar](mitigacao-imediata.md): CVEs com nota CVSS v3 da Red Hat igual ou superior a 9,5, publicadas nos últimos 60 dias, que afetam RHEL, OpenShift Container Platform, JBoss EAP (incluindo o JBoss Core Services) ou Ansible Automation Platform. A fonte é a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index); a página de cada CVE no portal da Red Hat é a referência completa e a que vale em caso de divergência.
 
-- **Gerada em:** 2026-12-27
-- **Janela:** de 2026-10-28 a 2026-12-27
-- **CVEs na lista:** 39
+- **Gerada em:** 2026-12-28
+- **Janela:** de 2026-10-29 a 2026-12-28
+- **CVEs na lista:** 38
 
 A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos os dias. Para atualizar, rode `python3 scripts/cves_criticas.py` e depois `python3 scripts/mission_control.py`.
 
@@ -31,7 +31,6 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | [CVE-2026-141691](https://access.redhat.com/security/cve/CVE-2026-141691) | 9,6 | 2026-12-08 | chromium-browser: angle: Use after free in ANGLE | RHEL |
 | [CVE-2026-141373](https://access.redhat.com/security/cve/CVE-2026-141373) | 9,9 | 2026-12-08 | operator-framework-olm, k8s.io/client-go: operator-framework-olm: catalog-operator service account token disclosure via crafted owner references | OpenShift |
 | [CVE-2026-137827](https://access.redhat.com/security/cve/CVE-2026-137827) | 9,8 | 2026-12-08 | mod_http2: httpd: mod_http2: race condition in host name lookups can lead to heap corruption and possible RCE | RHEL, JBoss EAP |
-| [CVE-2026-133354](https://access.redhat.com/security/cve/CVE-2026-133354) | 9,9 | 2026-12-08 | openshift4/ose-operator-lifecycle-manager: openshift4/ose-operator-lifecycle-manager-rhel9: openshift5/ose-operator-lifecycle-manager-rhel9: rhoai/odh-rhel9-op… | OpenShift |
 | [CVE-2026-126533](https://access.redhat.com/security/cve/CVE-2026-126533) | 9,9 | 2026-12-08 | kubernetes: k8s.io/client-go: kubernetes: kube-controller-manager service account token disclosure via crafted owner references | OpenShift |
 | [CVE-2026-143576](https://access.redhat.com/security/cve/CVE-2026-143576) | 9,8 | 2026-12-07 | kernel: kernel: Connection state disruption via improper client port lookup in IPVS | RHEL, OpenShift |
 | [CVE-2026-147386](https://access.redhat.com/security/cve/CVE-2026-147386) | 9,8 | 2026-12-04 | wasmtime: Cranelift: various jump offsets could overflow at extreme ends of ranges. | RHEL |
@@ -222,21 +221,6 @@ A lista é uma fotografia da data acima: a Red Hat publica e revisa CVEs todos o
 | RHEL | Red Hat Enterprise Linux 9.8 Extended Update Support | Correção publicada | [RHSA-2026:113682](https://access.redhat.com/errata/RHSA-2026:113682) |
 | JBoss EAP | JBoss Core Services for RHEL 8 | Correção publicada | [RHSA-2026:115147](https://access.redhat.com/errata/RHSA-2026:115147) |
 | JBoss EAP | Red Hat JBoss Core Services 2.4.62.SP9 | Correção publicada | [RHSA-2026:115150](https://access.redhat.com/errata/RHSA-2026:115150) |
-
-### CVE-2026-133354
-
-| Tecnologia | Produto | Situação | Advisory |
-|---|---|---|---|
-| OpenShift | Red Hat OpenShift Container Platform 4.12 | Correção publicada | [RHSA-2026:113735](https://access.redhat.com/errata/RHSA-2026:113735) |
-| OpenShift | Red Hat OpenShift Container Platform 4.14 | Correção publicada | [RHSA-2026:113727](https://access.redhat.com/errata/RHSA-2026:113727) |
-| OpenShift | Red Hat OpenShift Container Platform 4.16 | Correção publicada | [RHSA-2026:115936](https://access.redhat.com/errata/RHSA-2026:115936) |
-| OpenShift | Red Hat OpenShift Container Platform 4.17 | Correção publicada | [RHSA-2026:116567](https://access.redhat.com/errata/RHSA-2026:116567) |
-| OpenShift | Red Hat OpenShift Container Platform 4.18 | Correção publicada | [RHSA-2026:115817](https://access.redhat.com/errata/RHSA-2026:115817) |
-| OpenShift | Red Hat OpenShift Container Platform 4.19 | Correção publicada | [RHSA-2026:113701](https://access.redhat.com/errata/RHSA-2026:113701) |
-| OpenShift | Red Hat OpenShift Container Platform 4.20 | Correção publicada | [RHSA-2026:113687](https://access.redhat.com/errata/RHSA-2026:113687) |
-| OpenShift | Red Hat OpenShift Container Platform 4.21 | Correção publicada | [RHSA-2026:113696](https://access.redhat.com/errata/RHSA-2026:113696) |
-| OpenShift | Red Hat OpenShift Container Platform 4.22 | Correção publicada | [RHSA-2026:113671](https://access.redhat.com/errata/RHSA-2026:113671) |
-| OpenShift | Red Hat OpenShift Container Platform 5.0 | Correção publicada | [RHSA-2026:108005](https://access.redhat.com/errata/RHSA-2026:108005) |
 
 ### CVE-2026-126533
 
