@@ -47,7 +47,7 @@ Por ser amostragem, os números são do que foi **observado**, e não o total do
 
 ## Antes de instalar
 
-O DaemonSet descrito abaixo é a forma sugerida, e não a única. [O sensor em detalhe](docs/sensor.md) mostra tudo o que ele executa e o privilégio de cada passo, e as alternativas: sem acesso à API do cluster, só em alguns nós, sob demanda e sem instalar nada, com a captura feita pelo procedimento do próprio cliente, ou com um [script próprio](docs/sensor.md#coleta-por-conta-própria) de `tcpdump` e `curl`. O Mission Control aceita qualquer amostra que siga o [contrato](docs/contrato.md), venha de onde vier.
+O DaemonSet descrito abaixo é a forma sugerida, e não a única. [O sensor em detalhe](docs/sensor.md) mostra tudo o que ele executa e o privilégio de cada passo, e as alternativas: sem acesso à API do cluster, sob demanda e sem instalar nada, com a captura feita pelo procedimento do próprio cliente, ou com um [script próprio](docs/sensor.md#coleta-por-conta-própria) de `tcpdump` e `curl`. O Mission Control aceita qualquer amostra que siga o [contrato](docs/contrato.md), venha de onde vier.
 
 Para o time de segurança, o caminho é [segurança](docs/seguranca.md) e a seção [como conferir no seu ambiente](docs/sensor.md#como-conferir-no-seu-ambiente).
 
@@ -90,9 +90,11 @@ oc -n lateralshield-dns patch configmap dns-sensor-config --type merge \
 # O token vem de um arquivo, para não ficar no histórico do terminal.
 oc -n lateralshield-dns create secret generic dns-sensor-token --from-file=token=./token.txt
 
-# Os pods leem o ConfigMap quando iniciam: reinicie-os para valer a configuração acima.
-oc -n lateralshield-dns rollout restart daemonset/dns-sensor
+# Escolha os nós: o sensor só é instalado nos que têm este rótulo.
+oc label node <nó> lateralshield.dns/sensor=sim
+
 oc -n lateralshield-dns rollout status daemonset/dns-sensor
+oc -n lateralshield-dns get pods -o wide
 oc -n lateralshield-dns logs daemonset/dns-sensor
 ```
 
@@ -104,8 +106,9 @@ Os valores do ConfigMap `dns-sensor-config` que precisam ser trocados:
 | `LS_DNS_AMBIENTE` | O identificador criado no passo 1 |
 | `LS_DNS_CLUSTER` | Um nome para este cluster, que aparece no painel |
 
+- **Sem o rótulo, nenhum nó recebe o sensor.** O DaemonSet fica com zero pods, e o `rollout status` termina com sucesso assim mesmo: confira os pods com o `get pods`. Veja [Nós](#nós).
 - **Os pods aguardam o Secret com o token.** Até ele existir, ficam em criação.
-- **O ConfigMap é lido quando o pod inicia.** Depois de qualquer alteração nele, repita o `rollout restart`.
+- **O ConfigMap é lido quando o pod inicia.** Depois de qualquer alteração nele com o sensor já instalado, execute `oc -n lateralshield-dns rollout restart daemonset/dns-sensor`.
 - **A imagem já vem apontada** para a que o projeto publica, `quay.io/ricardi/dns-sensor`. Para laboratório não é preciso fazer nada. Para produção, veja [Imagem](#imagem), logo abaixo.
 - **Para revisar ou editar os manifestos antes de aplicar**, baixe-os com `curl -LO <endereço>` e aplique o arquivo baixado, ou use os arquivos de `dns-intelligence/openshift/` em uma [cópia do repositório](#de-onde-vêm-os-arquivos). É também o caminho para aplicar uma versão que ainda não está na `main` do GitHub.
 
@@ -131,7 +134,7 @@ O manifesto aponta para a imagem que o projeto publica, para a instalação func
 
 Ela serve para laboratório e avaliação. O que pesar antes de usá-la em produção:
 
-- quem controla a conta do Quay.io ou o workflow do projeto controla o conteúdo de um pod que roda na rede de todos os nós;
+- quem controla a conta do Quay.io ou o workflow do projeto controla o conteúdo de um pod que roda na rede dos nós escolhidos;
 - a imagem **não é assinada**, e as etiquetas podem ser regravadas: `0.1.2` hoje e `0.1.2` amanhã podem ser imagens diferentes;
 - o projeto é comunitário, sem suporte e sem compromisso de atualização da imagem.
 
@@ -212,7 +215,23 @@ Os passos 1 a 3 seguem a documentação da Red Hat e **não foram executados no 
 
 #### Nós
 
-Por padrão o sensor roda nos nós Linux que aceitam pods comuns. Para incluir os nós de controle ou restringir a um grupo, edite `tolerations` e `nodeSelector` no DaemonSet.
+O sensor só roda nos nós Linux com o rótulo `lateralshield.dns/sensor=sim`. O rótulo é o que instala e o que remove o sensor de um nó, sem alterar o DaemonSet:
+
+```bash
+oc label node <nó> lateralshield.dns/sensor=sim                              # instala em um nó
+oc label node -l node-role.kubernetes.io/worker lateralshield.dns/sensor=sim # instala em todos os workers de hoje
+oc label node <nó> lateralshield.dns/sensor-                                 # remove do nó
+
+oc get nodes -L lateralshield.dns/sensor                                     # mostra quais nós têm o rótulo
+```
+
+- **O valor precisa ser `sim`.** Com outro valor, o nó não recebe o sensor.
+- **Um nó novo entra sem sensor**, inclusive o criado por escala automática. Para que ele já nasça com o rótulo, ponha-o nos rótulos de nó do MachineSet (`spec.template.spec.metadata.labels`). O MachineSet só vale para os nós criados depois.
+- **O painel só mostra o que passa pelos nós escolhidos.** As consultas dos pods dos demais nós não aparecem, e o painel não sabe que esses nós existem.
+- **Nós de controle** e outros nós com taint precisam do rótulo e também de uma tolerância, em `tolerations` no DaemonSet. O comentário do manifesto traz a dos nós de controle.
+- **Para não depender do rótulo**, retire a linha `lateralshield.dns/sensor` do `nodeSelector`, em uma cópia do manifesto: o sensor passa a rodar em todos os nós Linux que aceitam pods comuns, inclusive nos novos.
+
+**Atualização de uma instalação anterior ao rótulo.** O manifesto antigo instalava o sensor em todos os nós. Ponha o rótulo nos nós que devem continuar com ele **antes** de aplicar o manifesto novo: ao aplicá-lo, o sensor sai dos nós sem rótulo. Aplicar o manifesto também devolve o ConfigMap aos valores de exemplo: repita o `oc patch` da instalação e o `rollout restart`.
 
 ### 2b. Kubernetes
 
@@ -223,7 +242,7 @@ kubectl apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main
 kubectl -n lateralshield-dns patch configmap dns-sensor-config --type merge -p '{"data":{"LS_DNS_PLATAFORMA":"kubernetes"}}'
 ```
 
-Os demais passos são os do OpenShift, com `kubectl` no lugar de `oc`. O namespace já leva os rótulos de admissão `privileged`, necessários para `hostNetwork` e `NET_RAW`. Esta instalação [não foi testada](#estado) em Kubernetes sem OpenShift.
+Os demais passos são os do OpenShift, inclusive o rótulo nos nós, com `kubectl` no lugar de `oc`. O namespace já leva os rótulos de admissão `privileged`, necessários para `hostNetwork` e `NET_RAW`. Em Kubernetes sem OpenShift, esta instalação só passou por [um teste em k3s](#estado), sem o envio.
 
 ### 2c. Linux convencional
 
@@ -289,13 +308,15 @@ Uma queda depois do controle é compatível com a contenção, mas não a compro
 # A primeira linha, só no OpenShift. A segunda remove o namespace, com o Secret do token.
 oc delete -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/scc.yaml
 oc delete -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/dns-sensor.yaml
+# O rótulo que foi posto nos nós.
+oc label node -l lateralshield.dns/sensor lateralshield.dns/sensor-
 
 # Linux, na raiz da cópia do repositório
 sudo dns-intelligence/linux/desinstalar.sh          # mantém a configuração e o token
 sudo dns-intelligence/linux/desinstalar.sh --tudo   # remove também a configuração, o token e o buffer
 ```
 
-Nenhum dos dois deixa alteração nos nós ou nos servidores. Os dados já enviados continuam no Mission Control até a retenção expirar. Para apagá-los antes, remova o sensor ou o ambiente em **Sensores e ajustes**.
+Fora o rótulo, que a última linha do primeiro bloco retira, nada fica nos nós ou nos servidores. Os dados já enviados continuam no Mission Control até a retenção expirar. Para apagá-los antes, remova o sensor ou o ambiente em **Sensores e ajustes**.
 
 Para desligar o componente no Mission Control, defina `MC_DNS=off` no Deployment: a seção some do menu e o endereço de ingestão deixa de existir. Os dados ficam no banco.
 
@@ -347,6 +368,14 @@ dns-intelligence/testes/gerar_fixtures.sh                    # regrava as fixtur
 
 O teste em cluster foi com as versões 0.1.0 e 0.1.1. **A versão 0.1.2 não foi reaplicada lá**: ela traz a SCC com o usuário fixado, a imagem sem binários setuid, a listagem só de pods em execução e as correções da revisão de segurança, todas testadas só em contêiner.
 
+O cluster de laboratório também não recebeu o manifesto que exige o rótulo nos nós: lá o sensor foi instalado em todos os nós, como era o padrão.
+
+**Testado em um Kubernetes local** (k3s 1.31, dois nós em contêiner, `arm64`), com a imagem publicada pelo projeto:
+
+- sem o rótulo, ou com outro valor, nenhum pod; com `lateralshield.dns/sensor=sim`, um pod no nó escolhido; sem o rótulo de novo, o pod sai;
+- a atualização do manifesto anterior para o que exige o rótulo, e a dispensa do rótulo pelo `nodeSelector`;
+- uma amostra capturada no nó escolhido, com as consultas de um pod de teste. O envio ao Mission Control não fez parte desse teste.
+
 **Testado em contêineres locais:**
 
 - o sensor, com `tcpdump` 4.99 (UBI 9) e 4.9 (reconstrução do RHEL 8), `gawk` 4.2 e 5.1, `mawk` 1.3.4 e o awk do macOS, em Bash 3.2 a 5.2;
@@ -360,9 +389,10 @@ O teste em cluster foi com as versões 0.1.0 e 0.1.1. **A versão 0.1.2 não foi
 **Não testado, e depende de laboratório:**
 
 - outras versões do OpenShift, outro plugin de rede e clusters com muitos nós: o teste foi em um cluster só, pequeno;
-- Kubernetes sem OpenShift;
-- a imagem publicada pelo projeto, em cluster: o teste em cluster usou a imagem construída no próprio cluster;
-- nós de controle (o cluster de teste não os expõe), `tolerations` e `nodeSelector` diferentes do padrão;
+- o rótulo nos nós em um cluster OpenShift, e o rótulo posto pelo MachineSet;
+- Kubernetes sem OpenShift, além do teste em k3s descrito acima;
+- a imagem publicada pelo projeto, em OpenShift: o teste usou a imagem construída no próprio cluster;
+- nós de controle com taint, e `tolerations` diferentes do padrão;
 - a captura contínua, o certificado de uma autoridade interna (`LS_DNS_CA`) e a instalação em ambiente desconectado;
 - a sonda que reinicia um sensor travado;
 - a instalação em Ubuntu, CentOS e RHEL 7 e 8 (só os testes do sensor rodaram em Ubuntu 24.04 e em uma reconstrução do RHEL 8);

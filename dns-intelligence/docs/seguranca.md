@@ -86,11 +86,11 @@ Em ordem de importância. Todos supõem que alguém já conseguiu executar coman
 
 **3. Quem altera o namespace controla o sensor.** Quem pode editar o ConfigMap, o Secret ou o DaemonSet de `lateralshield-dns` pode apontar o envio para outro servidor, trocar a imagem ou criar um pod com a mesma ServiceAccount, que herda a SCC. Trate o namespace como infraestrutura e restrinja a escrita nele. As variáveis de configuração que poderiam virar execução de comando (o awk e as opções extras do tcpdump) só aceitam valores de uma lista fechada.
 
-**4. A imagem.** O manifesto aponta para a imagem que o projeto publica, `quay.io/ricardi/dns-sensor`, construída pelo GitHub Actions a partir do `Containerfile` da `main`. Ela existe para a instalação funcionar em laboratório sem um passo de construção, e traz um risco de cadeia de suprimentos que precisa ser decidido, e não herdado: quem controla a conta do Quay.io ou o workflow do projeto controla o conteúdo de um pod que roda na rede de todos os nós de quem usa o manifesto como veio. A imagem não é assinada, e as etiquetas podem ser regravadas. Em produção, a imagem deve vir do registro do próprio cliente, construída no processo dele; se a publicada for usada, fixe-a pelo resumo (`@sha256:`), depois de conferir o conteúdo. A imagem base é a UBI 9, referenciada por etiqueta no `Containerfile`: fixe o resumo dela no seu processo de build se a sua política exigir.
+**4. A imagem.** O manifesto aponta para a imagem que o projeto publica, `quay.io/ricardi/dns-sensor`, construída pelo GitHub Actions a partir do `Containerfile` da `main`. Ela existe para a instalação funcionar em laboratório sem um passo de construção, e traz um risco de cadeia de suprimentos que precisa ser decidido, e não herdado: quem controla a conta do Quay.io ou o workflow do projeto controla o conteúdo de um pod que roda na rede dos nós escolhidos por quem usa o manifesto como veio. A imagem não é assinada, e as etiquetas podem ser regravadas. Em produção, a imagem deve vir do registro do próprio cliente, construída no processo dele; se a publicada for usada, fixe-a pelo resumo (`@sha256:`), depois de conferir o conteúdo. A imagem base é a UBI 9, referenciada por etiqueta no `Containerfile`: fixe o resumo dela no seu processo de build se a sua política exigir.
 
 **5. Listar pods mostra o cluster inteiro.** A permissão `list pods` não pode ser restrita ao nó pelo RBAC. O token da ServiceAccount, se roubado, revela nomes, namespaces, IPs e a especificação de todos os pods, inclusive variáveis de ambiente escritas diretamente nela. Não dá acesso a Secrets. [Dá para rodar sem essa permissão](sensor.md#2-daemonset-sem-acesso-à-api-do-cluster): o painel passa a mostrar só os IPs.
 
-**6. O token do ambiente está em todos os nós.** Com ele é possível enviar amostras falsas para o ambiente, e nada mais. Troque-o em **Sensores e ajustes** se houver suspeita.
+**6. O token do ambiente está em todos os nós com sensor.** Com ele é possível enviar amostras falsas para o ambiente, e nada mais. Troque-o em **Sensores e ajustes** se houver suspeita.
 
 **7. O admission do namespace.** O namespace leva os rótulos de admissão `privileged`, necessários para `hostNetwork` e `NET_RAW`. No OpenShift, a SCC continua limitando o que cada pod pode pedir. Em Kubernetes sem OpenShift não há SCC: só o RBAC impede que outro pod, nesse namespace, seja criado com privilégio total.
 
@@ -183,8 +183,9 @@ Para quem vai aprovar o sensor em um ambiente:
 5. Instale primeiro em um cluster de teste e rode os comandos de [como conferir no seu ambiente](sensor.md#como-conferir-no-seu-ambiente).
 6. Restrinja quem pode escrever no namespace `lateralshield-dns`.
 7. Em nuvem, confira se os nós restringem o acesso aos metadados da instância.
-8. Defina quem acessa o Mission Control: os dados do DNS Intelligence são visíveis a quem tem a senha.
-9. Combine a retenção dos dados e quem pode pedir a remoção deles.
-10. Registre como desligar: `oc -n lateralshield-dns delete daemonset dns-sensor`.
+8. Escolha os nós que recebem o rótulo `lateralshield.dns/sensor=sim`, e comece por poucos: sem ele, o sensor não é instalado. Quem pode alterar rótulos de nós pode instalar ou remover o sensor de um nó.
+9. Defina quem acessa o Mission Control: os dados do DNS Intelligence são visíveis a quem tem a senha.
+10. Combine a retenção dos dados e quem pode pedir a remoção deles.
+11. Registre como desligar: `oc -n lateralshield-dns delete daemonset dns-sensor`.
 
 Se algum destes pontos não puder ser atendido, considere a coleta [sob demanda](sensor.md#4-sob-demanda-sem-instalar-nada) ou com um [script próprio](sensor.md#coleta-por-conta-própria).

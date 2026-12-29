@@ -542,6 +542,12 @@ class Imagem(unittest.TestCase):
         self.assertIsNotNone(publicada, "o workflow precisa declarar a imagem em IMAGEM")
         self.assertEqual(imagens, ["%s:%s" % (publicada.group(1), versao.strip())])
 
+    def test_sensor_so_vai_para_nos_com_o_rotulo(self):
+        manifesto = (RAIZ / "dns-intelligence" / "openshift" / "dns-sensor.yaml").read_text(encoding="utf-8")
+        seletor = re.search(r"^      nodeSelector:\n((?:        \S.*\n)+)", manifesto, re.M)
+        self.assertIsNotNone(seletor, "o DaemonSet precisa de nodeSelector")
+        self.assertIn('        lateralshield.dns/sensor: "sim"\n', seletor.group(1))
+
 
 if __name__ == "__main__":
     unittest.main()

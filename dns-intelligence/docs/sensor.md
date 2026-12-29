@@ -159,9 +159,9 @@ Da mais integrada à mais manual. Todas produzem o mesmo JSON.
 
 | Forma | Privilégio que fica no ambiente | O que se perde | Quando faz sentido |
 |---|---|---|---|
-| **1. DaemonSet padrão** | Pod permanente com `hostNetwork` e `NET_RAW`; `list pods` | Nada | Acompanhamento contínuo |
+| **1. DaemonSet padrão** | Nos nós com o rótulo `lateralshield.dns/sensor=sim`: pod permanente com `hostNetwork` e `NET_RAW`; `list pods` | A visão dos nós sem o rótulo | Acompanhamento contínuo |
 | **2. DaemonSet sem acesso à API** | Pod permanente com `hostNetwork` e `NET_RAW` | O nome do pod: o painel mostra só o IP | A permissão de listar pods não é aceita |
-| **3. Só em alguns nós** | O mesmo, em menos nós | A visão dos demais nós | Piloto, ou nós de um ambiente específico |
+| **3. Em todos os nós** | O mesmo, em todos os nós Linux que aceitam pods comuns, inclusive nos que forem criados depois | Nada | A decisão de observar o cluster inteiro já foi tomada |
 | **4. Sob demanda, sem instalar** | Nenhum permanente. Cada coleta usa uma sessão administrativa no nó | Histórico e automação: é uma fotografia | Investigação pontual; ambiente que não aceita o DaemonSet |
 | **5. Captura do cliente, agregação à parte** | O do procedimento de captura que o cliente já tem | A automação | Já existe um processo aprovado para capturar tráfego |
 | **6. Script próprio** | O que o script do cliente usar | O que o script não implementar | O cliente quer ter e manter o próprio coletor |
@@ -179,13 +179,16 @@ oc -n lateralshield-dns patch daemonset dns-sensor --type merge \
 
 O pod deixa de ter token de ServiceAccount e qualquer permissão na API. Esta variação não foi testada em cluster.
 
-### 3. Só em alguns nós
+### 3. Em todos os nós, sem rótulo
+
+Por padrão o sensor só roda nos nós com o rótulo `lateralshield.dns/sensor=sim`, como descrito em [Nós](../README.md#nós). Para dispensar o rótulo:
 
 ```bash
-oc label node <nó> lateralshield.dns/sensor=sim
 oc -n lateralshield-dns patch daemonset dns-sensor --type merge \
-  -p '{"spec":{"template":{"spec":{"nodeSelector":{"lateralshield.dns/sensor":"sim"}}}}}'
+  -p '{"spec":{"template":{"spec":{"nodeSelector":{"lateralshield.dns/sensor":null}}}}}'
 ```
+
+Aplicar o manifesto de novo volta a exigir o rótulo.
 
 ### 4. Sob demanda, sem instalar nada
 
@@ -369,7 +372,7 @@ Quem o controla lê os dados que os sensores enviaram. Não ganha acesso aos nó
 Dá para enviar amostras falsas para aquele ambiente, e só. Troque o token em **Sensores e ajustes**: o antigo para de valer na hora.
 
 **Como desligar rápido?**
-`oc -n lateralshield-dns delete daemonset dns-sensor` remove os pods e não deixa nada nos nós. No Mission Control, `MC_DNS=off` fecha o endereço de ingestão.
+`oc -n lateralshield-dns delete daemonset dns-sensor` remove os pods e não deixa nada nos nós, além do rótulo. Para desligar um nó só, retire o rótulo dele: `oc label node <nó> lateralshield.dns/sensor-`. No Mission Control, `MC_DNS=off` fecha o endereço de ingestão.
 
 **O sensor afeta o DNS se falhar?**
 Não. Ele não está no caminho das consultas: lê uma cópia. Se o pod morrer, o DNS segue igual.

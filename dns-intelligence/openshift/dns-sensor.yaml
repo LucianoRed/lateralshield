@@ -1,10 +1,14 @@
 ---
-# Sensor DNS do LateralShield: um pod por nó, em DaemonSet.
+# Sensor DNS do LateralShield: um pod em cada nó escolhido, em DaemonSet.
+#
+# Nenhum nó recebe o sensor sozinho: ele só roda nos nós com o rótulo
+# lateralshield.dns/sensor=sim, que alguém precisa pôr.
 #
 #   oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/dns-sensor.yaml
 #   # A SCC, só no OpenShift:
 #   oc apply -f https://raw.githubusercontent.com/LucianoRed/lateralshield/main/dns-intelligence/openshift/scc.yaml
 #   oc -n lateralshield-dns create secret generic dns-sensor-token --from-file=token=./token.txt
+#   oc label node <nó> lateralshield.dns/sensor=sim
 #
 # O ConfigMap dns-sensor-config (endereço do Mission Control, ambiente e
 # cluster) vem com valores de exemplo. Troque-os depois de aplicar, com
@@ -133,10 +137,14 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       terminationGracePeriodSeconds: 20
-      # Por padrão o sensor roda em todos os nós Linux que aceitam pods comuns.
+      # O sensor só roda nos nós Linux que têm o rótulo abaixo. Pôr o rótulo
+      # instala o sensor no nó, e tirar o rótulo o remove:
+      #   oc label node <nó> lateralshield.dns/sensor=sim
+      #   oc label node <nó> lateralshield.dns/sensor-
       nodeSelector:
         kubernetes.io/os: linux
-      # Para incluir os nós de controle, acrescente:
+        lateralshield.dns/sensor: "sim"
+      # O rótulo não basta em um nó com taint. Para os nós de controle, acrescente:
       #   - key: node-role.kubernetes.io/master
       #     operator: Exists
       #     effect: NoSchedule
@@ -150,7 +158,7 @@ spec:
         - name: sensor
           # Imagem publicada pelo projeto, construída pelo GitHub Actions a
           # partir do Containerfile deste repositório. Serve para laboratório e
-          # avaliação. Este pod roda na rede de todos os nós: em produção,
+          # avaliação. Este pod roda na rede dos nós escolhidos: em produção,
           # construa a imagem no seu processo e publique-a no seu registro, ou
           # ao menos fixe esta pelo resumo (@sha256:...), porque a etiqueta
           # pode ser regravada. Veja dns-intelligence/README.md, "Imagem".

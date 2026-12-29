@@ -12,7 +12,7 @@ O DNS Intelligence troca precisão por simplicidade: um script, uma captura curt
 | **Respostas** | O sensor conta consultas. Não vê respostas, `NXDOMAIN` nem o tamanho do que voltou |
 | **O que acontece entre duas amostras** | Com 10 segundos a cada 60, cinco sextos do tempo não são observados |
 | **Pods na rede do nó** | Compartilham o IP do nó: aparecem com o IP, sem pod associado |
-| **Nós sem sensor** | Nós fora do `nodeSelector`, sem a tolerância necessária ou com o sensor em falha |
+| **Nós sem sensor** | Nós sem o rótulo `lateralshield.dns/sensor=sim`, que é o padrão, sem a tolerância necessária ou com o sensor em falha |
 | **Canais que não são DNS** | HTTP, ICMP, armazenamento em nuvem e qualquer outro |
 
 Por isso **a ausência de consultas suspeitas não comprova que uma invasão foi erradicada**. O painel mostra o que foi visto, e não o que aconteceu.
