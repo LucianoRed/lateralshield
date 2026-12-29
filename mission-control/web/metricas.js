@@ -211,7 +211,7 @@
     if (l.metricas.length) {
       h += '<div class="grid g3">' + l.metricas.map(m => {
         const v = m.anterior && m.anterior.n && m.resumo.n ? variacao(m.anterior.media, m.resumo.media, m.melhor) : null;
-        return '<div class="card mcard" data-mabrir="' + esc(m.id) + '" tabindex="0" role="button" aria-label="Abrir a métrica ' + esc(m.nome) + '"><h3><span>' + esc(m.nome) + '</span><span class="mcanto">' + selo(v) + '<button type="button" class="btn" data-macao="copiar-envio" data-id="' + esc(m.id) + '" title="Copia o curl que envia um valor de exemplo para esta métrica. Troque <token> pelo token dela." aria-label="Copiar o comando de envio da métrica ' + esc(m.nome) + '">Copiar comando</button></span></h3>'
+        return '<div class="card mcard" data-mabrir="' + esc(m.id) + '" tabindex="0" role="button" aria-label="Abrir a métrica ' + esc(m.nome) + '"><h3><span>' + esc(m.nome) + '</span><span class="mcanto">' + selo(v) + '<button type="button" class="btn" data-macao="copiar-envio" data-id="' + esc(m.id) + '" title="Copia o curl que envia um valor de exemplo para esta métrica. Se o token não estiver na tela, oferece gerar um novo." aria-label="Copiar o comando de envio da métrica ' + esc(m.nome) + '">Copiar comando</button></span></h3>'
           + '<div class="mid">' + esc(m.id) + '</div>'
           + '<div class="mv">' + (m.ultimo ? num(m.ultimo.valor) + (m.unidade ? ' <small>' + esc(m.unidade) + '</small>' : '') : '–') + '</div>'
           + miniatura(m.serie.pontos, l.periodo)
@@ -335,9 +335,18 @@
       if (a === 'copiar-token') { await copiar(S.token.token, el); return; }
       if (a === 'copiar-comando') { await copiar(comoEnviar(S.token.id, S.token.token), el); return; }
       if (a === 'copiar-envio') {
-        // O banco só tem o hash: o token de verdade entra no comando apenas enquanto está na tela.
+        // O banco só tem o hash: fora da tela, o token não pode ser recuperado, só trocado.
         const id = el.dataset.id;
-        await copiar(comoEnviar(id, S.token && S.token.id === id ? S.token.token : '<token>'), el);
+        if (S.token && S.token.id === id) { await copiar(comoEnviar(id, S.token.token), el); return; }
+        if (!confirm('O token da métrica ' + id + ' não fica guardado e não pode ser mostrado de novo.\n\n'
+          + 'OK: gera um token novo e copia o comando pronto. O token atual deixa de funcionar, e quem já envia valores precisa receber o novo.'
+          + (S.token ? ' O token da métrica ' + S.token.id + ', que está na tela, some: guarde-o antes.' : '')
+          + '\n\nCancelar: mantém o token atual e copia o comando com <token> no lugar dele.')) { await copiar(comoEnviar(id, '<token>'), el); return; }
+        S.token = await C.api('POST', 'metricas/' + encodeURIComponent(id) + '/token', {});
+        pintar();
+        window.scrollTo(0, 0);
+        // A página foi redesenhada: a resposta aparece no botão da caixa do token.
+        await copiar(comoEnviar(id, S.token.token), raiz.querySelector('[data-macao="copiar-comando"]'));
         return;
       }
       if (a === 'fechar-token') { S.token = null; pintar(); return; }

@@ -224,6 +224,11 @@ spec:
             - name: codigo
               mountPath: /opt/app-root/src
               readOnly: true
+            # Só este arquivo: a imagem grava outros na mesma pasta ao iniciar.
+            - name: httpd
+              mountPath: /opt/app-root/etc/conf.d/zz-lateralshield.conf
+              subPath: zz-lateralshield.conf
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /healthz
@@ -254,13 +259,20 @@ spec:
               - configMap:
                   name: mission-control-web
               - configMap:
+                  name: mission-control-relatorio
+              - configMap:
                   name: mission-control-dados
               - configMap:
                   name: mission-control-dados-crise
               - configMap:
+                  name: mission-control-cves
+              - configMap:
                   name: mission-control-dns
               - configMap:
                   name: mission-control-metricas
+        - name: httpd
+          configMap:
+            name: mission-control-httpd
 ---
 apiVersion: v1
 kind: Service

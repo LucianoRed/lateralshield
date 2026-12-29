@@ -9,6 +9,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/relatorio.php';
+require __DIR__ . '/cves.php';
 // DNS Intelligence: componente opcional. Sem o arquivo, o restante funciona como antes.
 if (is_file(__DIR__ . '/dns.php')) {
     require __DIR__ . '/dns.php';
@@ -25,6 +26,8 @@ const MC_STATUS = [
     'mitigacao' => ['nao-avaliado', 'exposto', 'mitigado', 'corrigido', 'nao-se-aplica'],
     'acao' => ['pendente', 'em-andamento', 'feito'],
 ];
+// Prioridade dada pela equipe a uma linha do plano de ação, na ordem em que aparecem. Não é a prioridade 80/20.
+const MC_NO_PLANO = ['alta', 'media', 'baixa', ''];
 const MC_CVE = '/^CVE-\d{4}-\d{4,7}$/';
 // Item acrescentado manualmente ao plano de ação: o identificador é criado pela página.
 const MC_ACAO = '/^ACAO-[A-Z0-9]{6,12}$/';
@@ -154,18 +157,20 @@ function banco(): PDO
         $pdo->query('SELECT 1 FROM mc_meta LIMIT 1');
     } catch (PDOException $e) {
         $pdo->exec('CREATE TABLE IF NOT EXISTS mc_usuario (usuario VARCHAR(64) NOT NULL PRIMARY KEY, hash VARCHAR(255) NOT NULL, deve_trocar INTEGER NOT NULL, atualizado_em VARCHAR(19) NOT NULL)' . $sufixo);
-        $pdo->exec('CREATE TABLE IF NOT EXISTS mc_item (id VARCHAR(40) NOT NULL PRIMARY KEY, status VARCHAR(20) NOT NULL, responsavel VARCHAR(200) NOT NULL, prazo VARCHAR(10) NOT NULL, nota TEXT NOT NULL, atualizado_em VARCHAR(19) NOT NULL, atualizado_por VARCHAR(64) NOT NULL, titulo VARCHAR(300) NOT NULL DEFAULT \'\')' . $sufixo);
+        $pdo->exec('CREATE TABLE IF NOT EXISTS mc_item (id VARCHAR(40) NOT NULL PRIMARY KEY, status VARCHAR(20) NOT NULL, responsavel VARCHAR(200) NOT NULL, prazo VARCHAR(10) NOT NULL, nota TEXT NOT NULL, atualizado_em VARCHAR(19) NOT NULL, atualizado_por VARCHAR(64) NOT NULL, titulo VARCHAR(300) NOT NULL DEFAULT \'\', prioridade_plano VARCHAR(10) NOT NULL DEFAULT \'\')' . $sufixo);
         $pdo->exec('CREATE TABLE IF NOT EXISTS mc_meta (chave VARCHAR(40) NOT NULL PRIMARY KEY, valor TEXT NOT NULL)' . $sufixo);
     }
-    // Instalação anterior aos itens manuais do plano de ação: a tabela ganha a coluna do título.
-    try {
-        $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
-    } catch (PDOException $e) {
+    // Instalação anterior aos itens manuais ou à prioridade do plano de ação: a tabela ganha a coluna que falta.
+    foreach (['titulo' => 300, 'prioridade_plano' => 10] as $coluna => $tamanho) {
         try {
-            $pdo->exec("ALTER TABLE mc_item ADD COLUMN titulo VARCHAR(300) NOT NULL DEFAULT ''");
+            $pdo->query("SELECT $coluna FROM mc_item LIMIT 1");
         } catch (PDOException $e) {
-            // Outra requisição acrescentou a coluna ao mesmo tempo: confirma que ela existe.
-            $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
+            try {
+                $pdo->exec("ALTER TABLE mc_item ADD COLUMN $coluna VARCHAR($tamanho) NOT NULL DEFAULT ''");
+            } catch (PDOException $e) {
+                // Outra requisição acrescentou a coluna ao mesmo tempo: confirma que ela existe.
+                $pdo->query("SELECT $coluna FROM mc_item LIMIT 1");
+            }
         }
     }
     migrar_ids($pdo);
@@ -292,11 +297,16 @@ function validar_item(string $id, array $entrada): array
     if (!in_array($status, MC_STATUS[$tipo], true)) {
         erro(400, "Situação inválida para $id.");
     }
+    $prioridade = $entrada['prioridade_plano'] ?? '';
+    if (!in_array($prioridade, MC_NO_PLANO, true)) {
+        erro(400, "Prioridade no plano inválida para $id.");
+    }
     $item = [
         'status' => $status,
         'responsavel' => texto($entrada['responsavel'] ?? '', 200),
         'prazo' => data_ou_vazio($entrada['prazo'] ?? ''),
         'nota' => texto($entrada['nota'] ?? '', 4000),
+        'prioridade_plano' => $prioridade,
     ];
     if ($tipo === 'acao') {
         // O título é o que identifica o item manual: uma linha só, e nunca vazio.
@@ -322,8 +332,8 @@ function carimbo(array $entrada, string $usuario): array
 function gravar_item(PDO $pdo, string $id, array $item, string $usuario): array
 {
     $item += ['atualizado_em' => agora(), 'atualizado_por' => $usuario];
-    $pdo->prepare('REPLACE INTO mc_item (id, status, responsavel, prazo, nota, atualizado_em, atualizado_por, titulo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$id, $item['status'], $item['responsavel'], $item['prazo'], $item['nota'], $item['atualizado_em'], $item['atualizado_por'], $item['titulo'] ?? '']);
+    $pdo->prepare('REPLACE INTO mc_item (id, status, responsavel, prazo, nota, atualizado_em, atualizado_por, titulo, prioridade_plano) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$id, $item['status'], $item['responsavel'], $item['prazo'], $item['nota'], $item['atualizado_em'], $item['atualizado_por'], $item['titulo'] ?? '', $item['prioridade_plano']]);
     return $item;
 }
 
@@ -373,7 +383,9 @@ function entregar_arquivo(string $nome, string $tipo): never
     header("Content-Type: $tipo");
     header('Cache-Control: no-cache');
     if ($tipo === 'text/html; charset=utf-8') {
-        header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'");
+        // A única conexão externa da página é a que baixa a lista de CVEs, quando alguém pede.
+        $lista = dados()['mitigacao']['lista_url'];
+        header("Content-Security-Policy: default-src 'self'; connect-src 'self' $lista; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'");
     }
     readfile(__DIR__ . '/' . $nome);
     exit;
@@ -431,6 +443,9 @@ try {
     if ($metodo === 'GET' && ($rota === '/data.js' || $rota === '/data-crise.js')) {
         entregar_arquivo(substr($rota, 1), 'application/javascript; charset=utf-8');
     }
+    if ($metodo === 'GET' && $rota === '/cves.js') {
+        entregar_arquivo('cves.js', 'application/javascript; charset=utf-8');
+    }
     if ($metodo === 'GET' && $rota === '/dns.js' && is_file(__DIR__ . '/dns.js')) {
         entregar_arquivo('dns.js', 'application/javascript; charset=utf-8');
     }
@@ -470,7 +485,11 @@ try {
     }
 
     if ($metodo === 'GET' && $rota === '/api/estado') {
-        responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas]);
+        responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas, 'cves' => cve_instalada($pdo)]);
+    }
+
+    if ($metodo === 'PUT' && $rota === '/api/cves') {
+        cve_instalar($pdo, $sessao['usuario']);
     }
 
     if ($metodo === 'PUT' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {
@@ -539,7 +558,7 @@ try {
     }
 
     if ($metodo === 'GET' && ($rota === '/api/relatorio.pdf' || $rota === '/api/relatorio.xlsx')) {
-        $relatorio = montar_relatorio(dados(), json_decode((string) json_encode(estado($pdo)), true));
+        $relatorio = montar_relatorio(cve_dados($pdo), json_decode((string) json_encode(estado($pdo)), true));
         if ($rota === '/api/relatorio.pdf') {
             entregar_download(relatorio_pdf($relatorio), 'application/pdf', 'lateralshield-relatorio-' . gmdate('Y-m-d') . '.pdf');
         }

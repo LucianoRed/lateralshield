@@ -1,5 +1,5 @@
 # GERADO por scripts/mission_control.py. Não edite manualmente.
-# Fontes: mission-control/openshift/base.yaml e mission-control/web/.
+# Fontes: mission-control/openshift/base.yaml, mission-control/web/ e mission-control/httpd/.
 #
 # Os recursos não fixam o namespace: vão para o projeto atual do oc.
 #
@@ -231,6 +231,11 @@ spec:
             - name: codigo
               mountPath: /opt/app-root/src
               readOnly: true
+            # Só este arquivo: a imagem grava outros na mesma pasta ao iniciar.
+            - name: httpd
+              mountPath: /opt/app-root/etc/conf.d/zz-lateralshield.conf
+              subPath: zz-lateralshield.conf
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /healthz
@@ -261,13 +266,20 @@ spec:
               - configMap:
                   name: mission-control-web
               - configMap:
+                  name: mission-control-relatorio
+              - configMap:
                   name: mission-control-dados
               - configMap:
                   name: mission-control-dados-crise
               - configMap:
+                  name: mission-control-cves
+              - configMap:
                   name: mission-control-dns
               - configMap:
                   name: mission-control-metricas
+        - name: httpd
+          configMap:
+            name: mission-control-httpd
 ---
 apiVersion: v1
 kind: Service
@@ -432,6 +444,12 @@ data:
       table.t tr:first-child td{border-top:0}
       table.t td.id{font-family:ui-monospace,Menlo,monospace;font-weight:700;white-space:nowrap;font-size:12.5px}
       table.t td.n{text-align:center;font-variant-numeric:tabular-nums}
+      table.t th button{font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}
+      table.t th button:hover,table.t th[aria-sort] button{color:var(--rh-red-dark)}
+      select.pp{font:inherit;font-size:12.5px;font-weight:700;border:1.5px solid var(--g300);border-radius:999px;padding:4px 8px;background:#fff;color:var(--g700);cursor:pointer}
+      select.pp.alta{color:var(--rh-red-dark);background:var(--red-bg);border-color:var(--red-bd)}
+      select.pp.media{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-bd)}
+      select.pp.baixa{color:var(--blue);background:var(--blue-bg);border-color:var(--blue-bd)}
       table.t td.nw{white-space:nowrap}
       table.t a{text-decoration:none;font-weight:700}
       .tw{overflow-x:auto;border-radius:14px}
@@ -445,6 +463,8 @@ data:
       .chip.on{border-color:var(--rh-red);color:var(--rh-red-dark);background:var(--red-bg)}
       .chip small{font-weight:500;color:var(--g400);margin-left:4px}
       input.q{border:1.5px solid var(--g300);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;min-width:240px;margin-left:auto}
+      select.sel{border:1.5px solid var(--g300);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;background:#fff;color:var(--g700);max-width:100%}
+      .btn:disabled{opacity:.6;cursor:default}
       input.q:focus{outline:none;border-color:var(--rh-red)}
       .btn{font:inherit;font-size:13px;font-weight:700;border:1.5px solid var(--g300);background:#fff;border-radius:999px;padding:8px 16px;cursor:pointer;color:var(--g700);text-decoration:none;display:inline-block}
       .btn:hover{border-color:var(--rh-red);color:var(--rh-red-dark)}
@@ -455,6 +475,8 @@ data:
       /* ---- itens do checklist ---- */
       .grp{font-size:14px;letter-spacing:1.5px;text-transform:uppercase;color:var(--g700);margin:22px 0 4px}
       .grp small{font-weight:500;letter-spacing:0;text-transform:none;color:var(--g400);font-size:13px;margin-left:8px}
+      .grp.cat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0}
+      .grp.cat .btn{margin-left:auto;padding:5px 12px;font-size:12px;letter-spacing:0;text-transform:none}
       .grpsub{font-size:13.5px;color:var(--g700);margin-bottom:8px}
       .it{background:#fff;border:1px solid var(--g300);border-left:4px solid var(--g300);border-radius:10px;margin-top:6px}
       .it.exposto,.it.nao{border-left-color:var(--rh-red)}
@@ -484,6 +506,7 @@ data:
       .prosa li{margin-bottom:4px}
       .it.rec .hd{grid-template-columns:minmax(0,1fr) auto 20px}
       .it.cve .hd{grid-template-columns:132px 1fr 168px 20px}
+      .it.cve .ti{overflow-wrap:anywhere}
       .it.rec .bd{grid-template-columns:minmax(0,1fr)}
       #pl-novo{margin-bottom:16px}
       #pl-novo input.q{flex:1;margin-left:0}
@@ -713,6 +736,7 @@ data:
 
     <script src="data.js"></script>
     <script src="data-crise.js"></script>
+    <script src="cves.js"></script>
     <script src="dns.js"></script>
     <script src="metricas.js"></script>
     <script>
@@ -735,6 +759,9 @@ data:
         cve: ['nao-avaliado', 'exposto', 'mitigado', 'corrigido', 'nao-se-aplica'],
         acao: ['pendente', 'em-andamento', 'feito']
       };
+      // Prioridade que a equipe dá a uma linha do plano de ação. Não é a prioridade 80/20, que vem do catálogo.
+      const NO_PLANO = { alta: 'Alta', media: 'Média', baixa: 'Baixa', '': 'Sem prioridade' };
+      const posNoPlano = it => Object.keys(NO_PLANO).indexOf(it.prioridade_plano);
       const LACUNA = ['exposto', 'em-implantacao', 'mitigado', 'nao', 'parcial', 'no-plano'];
       const SECOES = [
         ['visao', 'Visão geral'], ['topologia', 'Topologia de ataque'], ['controles', 'Controles'], ['prioridades', 'Matriz 80/20'], ['mitigacao', 'Mitigação imediata'], ['processos', 'Processos'],
@@ -778,7 +805,30 @@ data:
       // Pilar Mitigar: CVEs críticas da lista gerada. Uma CVE com registro continua valendo depois de sair da lista.
       const MIT = D.mitigacao || { cves: [], gerada: '', janela_dias: 60, nota_minima: 9.5, verificar: {}, como_usar: '', sem_correcao: '' };
       const CVE = {}, RE_CVE = /^CVE-\d{4}-\d{4,7}$/, FORMATO = 'lateralshield-mission-control';
+      const PRODUTOS = Object.keys(MIT.verificar), CHAVE_CVES = CHAVE + '-cves';
       MIT.cves.forEach(v => { CVE[v.id] = v; TIPO[v.id] = 'cve'; });
+      // Troca a lista em uso por uma instalada depois. Os registros não mudam: o de uma CVE que saiu continua valendo.
+      function adotarLista(x) {
+        Object.keys(CVE).forEach(id => { delete CVE[id]; if (!E.itens[id]) delete TIPO[id]; });
+        ['gerada', 'janela_dias', 'nota_minima', 'cves'].forEach(k => { MIT[k] = x.lista[k]; });
+        MIT.instalada_em = x.atualizado_em; MIT.instalada_por = x.atualizado_por;
+        MIT.cves.forEach(v => { CVE[v.id] = v; TIPO[v.id] = 'cve'; });
+      }
+      async function instalarCves(lista) {
+        if (modo === 'servidor') adotarLista(await api('PUT', 'cves', lista));
+        else {
+          const x = { lista: lista, atualizado_em: agoraUTC(), atualizado_por: '' };
+          try { localStorage.setItem(CHAVE_CVES, JSON.stringify(x)); } catch (e) { throw new Error('O navegador não conseguiu guardar a lista. Nada foi alterado.'); }
+          adotarLista(x);
+        }
+        menu();
+      }
+      function carregarCvesLocais() {
+        try {
+          const x = JSON.parse(localStorage.getItem(CHAVE_CVES) || 'null');
+          if (x && x.lista.gerada >= MIT.gerada) adotarLista({ lista: window.LS_CVES.validar(x.lista, PRODUTOS), atualizado_em: x.atualizado_em, atualizado_por: '' });
+        } catch (e) { /* lista guardada ilegível: vale a que veio com a página */ }
+      }
       // Item acrescentado manualmente ao plano de ação: não está em data.js e vale pelo formato do identificador.
       const RE_ACAO = /^ACAO-[A-Z0-9]{6,12}$/;
       const tipoDe = id => TIPO[id] || (RE_CVE.test(id) ? 'cve' : RE_ACAO.test(id) ? 'acao' : null);
@@ -799,7 +849,7 @@ data:
       const cvesAntigas = () => Object.keys(E.itens).filter(id => TIPO[id] === 'cve' && !naJanela(id)).sort().reverse();
 
       function item(id) {
-        const padrao = { status: SITUACOES[TIPO[id]][0], responsavel: '', prazo: '', nota: '', atualizado_em: '', atualizado_por: '' };
+        const padrao = { status: SITUACOES[TIPO[id]][0], responsavel: '', prazo: '', nota: '', atualizado_em: '', atualizado_por: '', prioridade_plano: '' };
         if (TIPO[id] === 'acao') padrao.titulo = '';
         return Object.assign(padrao, E.itens[id] || {});
       }
@@ -938,6 +988,7 @@ data:
         const id = 'ACAO-' + (Date.now().toString(36) + (Math.random().toString(36) + '000').slice(2, 5)).toUpperCase();
         TIPO[id] = 'acao';
         abertos.add(id);
+        PL.pri = 'todas'; PL.so = '';
         await salvarItem(id, { titulo: titulo });
         plano();
         const el = $('#s-plano .it[data-id="' + id + '"]');
@@ -997,7 +1048,8 @@ data:
         // Por fim, os itens acrescentados manualmente que ainda não foram concluídos.
         const manuais = acoes().filter(id => item(id).status !== 'feito')
           .map(id => ({ id: id, rotulo: 'Ação manual', href: '#plano/' + id, descricao: item(id).titulo, prioridade: '', it: item(id) }));
-        return daCrise.concat(dasCves, lista, manuais);
+        // A prioridade dada pela equipe vem primeiro. Entre iguais, vale a ordem acima.
+        return daCrise.concat(dasCves, lista, manuais).sort((a, b) => posNoPlano(a.it) - posNoPlano(b.it));
       }
 
       // ---------------------------------------------------------------- menu e rodapé
@@ -1136,6 +1188,7 @@ data:
           const n = $('small', chip);
           if (n) n.textContent = st[chip.dataset.valor] || 0;
         });
+        atualizarBotoesCategoria();
       }
 
       // ---------------------------------------------------------------- seções
@@ -1208,7 +1261,10 @@ data:
       }
       const ORDEM_CONTROLE = ['aplicado', 'em-implantacao', 'exposto', 'nao-avaliado', 'nao-se-aplica'];
       const partesControle = x => ORDEM_CONTROLE.map(s => [s, x[s] || 0, ROT[s]]);
-      const aplicadosDe = x => (x.aplicado || 0) + ' de ' + (Object.values(x).reduce((a, b) => a + b, 0) - (x['nao-se-aplica'] || 0)) + ' aplicados';
+      const aplicadosDe = x => {
+        const n = Object.values(x).reduce((a, b) => a + b, 0) - (x['nao-se-aplica'] || 0);
+        return n ? (x.aplicado || 0) + ' de ' + n + ' aplicados' : 'não se aplica';
+      };
       function marcos(st, cam) {
         const ap = ids => { const a = ids.filter(id => st(id) !== 'nao-se-aplica'); return [a.filter(id => st(id) === 'aplicado').length, a.length]; };
         const ids = D.controles.filter(c => !c.opcional).map(c => c.id), pri = n => D.controles.filter(c => c.prioridade === n).map(c => c.id);
@@ -1561,9 +1617,39 @@ data:
         let h = '';
         D.tecnologias.forEach(t => {
           const grupo = lista.filter(c => c.tecnologia === t.id);
-          if (grupo.length) h += '<h3 class="grp">' + esc(t.nome) + '<small>' + grupo.length + ' controles</small></h3>' + grupo.map(c => linha(c.id)).join('');
+          if (grupo.length) h += '<h3 class="grp cat">' + esc(t.nome) + '<small>' + grupo.length + (grupo.length === 1 ? ' controle' : ' controles') + '</small>' + botaoCategoria(t.id) + '</h3>' + grupo.map(c => linha(c.id)).join('');
         });
         $('#lista-controles').innerHTML = h || '<p class="muted" style="margin-top:20px">Nenhum controle com esses filtros.</p>';
+      }
+
+      // "Não se aplica" para uma categoria inteira: age em todos os controles da tecnologia, mesmo os escondidos por um filtro.
+      // É só um atalho: a situação continua registrada controle a controle, e cada um pode ser mudado depois.
+      let gravandoCategoria = false;
+      const daCategoria = tec => D.controles.filter(c => c.tecnologia === tec).map(c => c.id);
+      const categoriaFora = tec => daCategoria(tec).every(id => item(id).status === 'nao-se-aplica');
+      function botaoCategoria(tec) {
+        return '<button type="button" class="btn" data-acao="categoria" data-cat="' + tec + '"' + (gravandoCategoria ? ' disabled' : '') + '>'
+          + (categoriaFora(tec) ? 'Voltar a avaliar a categoria' : 'Categoria não se aplica') + '</button>';
+      }
+      function atualizarBotoesCategoria() {
+        document.querySelectorAll('[data-acao="categoria"]').forEach(b => { b.outerHTML = botaoCategoria(b.dataset.cat); });
+      }
+      async function alternarCategoria(tec) {
+        if (gravandoCategoria) return;
+        const ids = daCategoria(tec), volta = categoriaFora(tec), nome = TEC[tec].nome;
+        const novo = volta ? 'nao-avaliado' : 'nao-se-aplica';
+        const mudam = ids.filter(id => item(id).status !== novo), avaliados = mudam.filter(id => item(id).status !== 'nao-avaliado').length;
+        const mantem = ' Responsável, prazo e observações são mantidos.';
+        if (!confirm(volta
+          ? nome + ': voltar os ' + ids.length + ' controles da categoria para "Não avaliado"? A situação anterior ao "Não se aplica" não é recuperada.' + mantem
+          : nome + ': marcar os ' + ids.length + ' controles da categoria como "Não se aplica"? Eles saem do nível de proteção e do plano de ação.'
+            + (avaliados ? ' ATENÇÃO: ' + avaliados + (avaliados === 1 ? ' já tem outra situação registrada, que será substituída.' : ' já têm outra situação registrada, que será substituída.') : '') + mantem)) return;
+        gravandoCategoria = true;
+        // salvarItem muda a situação na página antes de esperar o servidor: a lista já é redesenhada com o valor novo.
+        const gravacoes = mudam.map(id => salvarItem(id, { status: novo }));
+        controles();
+        try { await Promise.all(gravacoes); }
+        finally { gravandoCategoria = false; atualizarBotoesCategoria(); }
       }
 
       // As três notas de um controle, por extenso. "Impacto" é sempre o de implantar; o ganho de segurança é o benefício.
@@ -1603,33 +1689,13 @@ data:
       }
 
       // ---------------------------------------------------------------- mitigação imediata
-      const ORDEM_CVE = ['corrigido', 'mitigado', 'exposto', 'nao-avaliado', 'nao-se-aplica'];
-      function resumoMitigacao() {
-        const el = $('#mt-resumo');
-        if (!el) return;
-        const ids = cvesDaJanela(), x = contarCrise(ids);
-        el.innerHTML = '<div class="tpr"><div><span class="big">' + (x.corrigido || 0) + ' de ' + (ids.length - (x['nao-se-aplica'] || 0)) + '</span><span class="s">CVEs corrigidas</span></div><div>'
-          + (ids.length ? barra(ORDEM_CVE.map(s => [s, x[s] || 0, ROT[s]]), 'CVEs críticas') + legenda(ORDEM_CVE.map(s => [s, ROT[s], x[s] || 0])) : '') + '</div>'
-          + '<div class="r"><span class="big">' + (x.exposto || 0) + '</span><span class="s">' + ((x.exposto || 0) === 1 ? 'exposta' : 'expostas') + '</span></div></div>';
-      }
+      // O desenho, os filtros e a atualização da lista ficam em cves.js.
       function mitigacao() {
-        const dias = MIT.gerada ? diasDesde(MIT.gerada) : 0, ids = cvesDaJanela(), antigas = cvesAntigas();
-        let h = cabecalho('Quarto pilar · Mitigar', 'Mitigação <em>imediata</em>', 'CVEs da Red Hat com nota CVSS ' + notaBR(MIT.nota_minima) + ' ou mais, publicadas nos últimos ' + MIT.janela_dias + ' dias, que afetam as tecnologias do projeto. Para cada uma: o ambiente é afetado? Há correção? Registre a situação, quem responde por ela e até quando.');
-        const fonte = 'Lista gerada em <b>' + dataBR(MIT.gerada) + '</b> a partir da API de segurança da Red Hat. É uma fotografia dessa data, e a página de cada CVE no portal da Red Hat é a referência que vale.';
-        h += dias > 10
-          ? '<div class="aviso"><b>A lista tem ' + dias + ' dias.</b> A Red Hat publica e revisa CVEs todos os dias: atualize a instalação do Mission Control para receber a lista nova. ' + fonte + '</div>'
-          : '<p class="muted" style="margin-bottom:16px">' + fonte + '</p>';
-        h += '<div class="card" style="margin-bottom:16px" id="mt-resumo"></div>';
-        h += '<details class="card dobra"><summary>Como tratar cada CVE</summary><div class="prosa">' + md(MIT.como_usar) + '</div></details>';
-        h += '<details class="card dobra" style="margin-top:10px"><summary>Quando não há correção</summary><div class="prosa">' + md(MIT.sem_correcao) + '</div></details>';
-        h += '<h3 class="grp">Na janela de ' + MIT.janela_dias + ' dias<small>' + ids.length + (ids.length === 1 ? ' CVE' : ' CVEs') + '</small></h3>'
-          + (ids.length ? ids.map(linha).join('') : '<p class="muted">Nenhuma CVE atende aos critérios na data da lista.</p>');
-        if (antigas.length) {
-          h += '<h3 class="grp">Fora da janela, com registro<small>' + antigas.length + '</small></h3><div class="grpsub">CVEs que saíram da janela ou da lista. O registro continua aqui, e as que não foram corrigidas seguem no plano de ação.</div>' + antigas.map(linha).join('');
-        }
-        h += '<p class="muted" style="margin-top:16px">O resultado deste pilar não entra no nível de proteção, que mede só os controles do catálogo. A situação registrada é a informada pela equipe, e não o resultado de uma varredura do ambiente.</p>';
-        $('#s-mitigacao').innerHTML = h;
-        resumoMitigacao();
+        window.LS_CVES.desenhar({
+          el: $('#s-mitigacao'), MIT: MIT, CVE: CVE, TEC: TEC, ROT: ROT, produtos: PRODUTOS, situacoes: SITUACOES.cve,
+          item: item, linha: linha, naJanela: cvesDaJanela, antigas: cvesAntigas, contar: contarCrise, instalar: instalarCves,
+          esc: esc, md: md, link: link, cabecalho: cabecalho, barra: barra, legenda: legenda, dataBR: dataBR, notaBR: notaBR, diasDesde: diasDesde
+        });
       }
 
       function processos() {
@@ -1641,18 +1707,48 @@ data:
         $('#s-processos').innerHTML = h;
       }
 
+      // Ordem e filtros da tabela do plano: valem enquanto a página está aberta, só para quem está olhando.
+      const PL = { ordem: 'pri', desc: false, pri: 'todas', so: '' };
+      const COLUNAS_PLANO = [
+        ['item', 'Item', g => g.rotulo], ['lacuna', 'Lacuna', g => g.descricao], ['st', 'Situação', g => ROT[g.it.status]], ['pri', 'Prioridade', g => g.it.prioridade_plano && posNoPlano(g.it) + 1],
+        ['cat', '80/20', g => g.prioridade], ['resp', 'Responsável', g => g.it.responsavel], ['prazo', 'Prazo', g => g.it.prazo]
+      ];
+      const SO_PLANO = [['', 'Todos', () => true], ['vencidos', 'Vencidos', g => vencido(g.it, g.id)], ['sem-dono', 'Sem responsável', g => !g.it.responsavel], ['sem-prazo', 'Sem prazo', g => !g.it.prazo]];
+      function ordenarPlano(lista) {
+        const valor = COLUNAS_PLANO.find(c => c[0] === PL.ordem)[2];
+        // O que está vazio fica no fim nos dois sentidos. Entre iguais, vale a ordem de lacunas().
+        return lista.slice().sort((a, b) => {
+          const x = valor(a), y = valor(b);
+          if (x === '' || y === '') return (x === '') - (y === '');
+          return String(x).localeCompare(String(y), 'pt-BR', { numeric: true, sensitivity: 'base' }) * (PL.desc ? -1 : 1);
+        });
+      }
       function tabelaPlano() {
         const el = $('#pl-tabela'), gaps = lacunas();
         if (!el) return;
-        el.innerHTML = gaps.length
-          ? '<div class="tw"><table class="t"><tr><th>Item</th><th>Lacuna</th><th>Situação</th><th>Pri.</th><th>Responsável</th><th>Prazo</th></tr>'
-            + gaps.map(g => '<tr><td class="id"><a href="' + g.href + '">' + esc(g.rotulo) + '</a></td><td>' + esc(g.descricao) + (g.it.nota ? '<div class="muted">' + esc(g.it.nota) + '</div>' : '') + '</td><td class="nw">' + pill(g.it.status, ROT[g.it.status]) + '</td><td class="n">' + g.prioridade + '</td><td>' + (g.it.responsavel ? esc(g.it.responsavel) : pill('late', 'sem responsável')) + '</td><td class="nw"><span class="due' + (vencido(g.it, g.id) ? ' late' : '') + '">' + (dataBR(g.it.prazo) || '&mdash;') + (vencido(g.it, g.id) ? ' · vencido' : '') + '</span></td></tr>').join('')
-            + '</table></div>'
-          : '<div class="card"><p class="sub" style="margin:0">Nenhuma lacuna registrada até o momento. Marque um controle ou uma CVE como exposto, responda "não" ou "parcial" a uma pergunta, marque um item do guia de crise como "no plano de ação" ou acrescente um item acima para que ele apareça aqui.</p></div>';
+        if (!gaps.length) {
+          el.innerHTML = '<div class="card"><p class="sub" style="margin:0">Nenhuma lacuna registrada até o momento. Marque um controle ou uma CVE como exposto, responda "não" ou "parcial" a uma pergunta, marque um item do guia de crise como "no plano de ação" ou acrescente um item acima para que ele apareça aqui.</p></div>';
+          return;
+        }
+        const chip = (chave, valor, texto, n) => '<button type="button" class="chip' + (PL[chave] === valor ? ' on' : '') + '" data-filtro="' + chave + '" data-valor="' + valor + '">' + texto + '<small>' + n + '</small></button>';
+        const daPri = p => gaps.filter(g => p === 'todas' || g.it.prioridade_plano === p);
+        const lista = ordenarPlano(daPri(PL.pri).filter(SO_PLANO.find(s => s[0] === PL.so)[2]));
+        el.innerHTML = '<div class="bar"><span class="lb">Prioridade</span>' + chip('pri', 'todas', 'Todas', gaps.length) + Object.keys(NO_PLANO).map(p => chip('pri', p, NO_PLANO[p], daPri(p).length)).join('') + '</div>'
+          + '<div class="bar"><span class="lb">Mostrar</span>' + SO_PLANO.map(s => chip('so', s[0], s[1], daPri(PL.pri).filter(s[2]).length)).join('') + '</div>'
+          + (lista.length ? '<div class="tw"><table class="t"><tr>' + COLUNAS_PLANO.map(c => {
+            const on = PL.ordem === c[0];
+            return '<th' + (on ? ' aria-sort="' + (PL.desc ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-ordem="' + c[0] + '">' + c[1] + (on ? (PL.desc ? ' &#9662;' : ' &#9652;') : '') + '</button></th>';
+          }).join('') + '</tr>'
+            + lista.map(g => {
+              const pp = g.it.prioridade_plano, atraso = vencido(g.it, g.id);
+              return '<tr><td class="id"><a href="' + g.href + '">' + esc(g.rotulo) + '</a></td><td>' + esc(g.descricao) + (g.it.nota ? '<div class="muted">' + esc(g.it.nota) + '</div>' : '') + '</td><td class="nw">' + pill(g.it.status, ROT[g.it.status]) + '</td>'
+                + '<td><select class="pp ' + pp + '" data-plano="' + g.id + '" aria-label="Prioridade de ' + esc(g.rotulo) + ' no plano">' + Object.keys(NO_PLANO).map(p => '<option value="' + p + '"' + (p === pp ? ' selected' : '') + '>' + (p ? NO_PLANO[p] : '&mdash;') + '</option>').join('') + '</select></td>'
+                + '<td class="n">' + g.prioridade + '</td><td>' + (g.it.responsavel ? esc(g.it.responsavel) : pill('late', 'sem responsável')) + '</td><td class="nw"><span class="due' + (atraso ? ' late' : '') + '">' + (dataBR(g.it.prazo) || '&mdash;') + (atraso ? ' · vencido' : '') + '</span></td></tr>';
+            }).join('') + '</table></div>' : '<p class="muted">Nenhum item do plano com esses filtros.</p>');
       }
       function plano() {
         const ids = acoes();
-        let h = cabecalho('Resultado', 'Plano <em>de ação</em>', 'Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade, perguntas de processo com resposta "não" ou "parcial" e itens acrescentados manualmente. Cada linha precisa de um responsável e de um prazo.');
+        let h = cabecalho('Resultado', 'Plano <em>de ação</em>', 'Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, perguntas de processo com resposta "não" ou "parcial" e itens acrescentados manualmente. Dê a cada linha uma prioridade, um responsável e um prazo. Clique no título de uma coluna para ordenar.');
         h += '<form class="bar" id="pl-novo" autocomplete="off"><span class="lb">Novo item</span><input class="q" id="pl-titulo" maxlength="300" required placeholder="O que precisa ser feito" aria-label="O que precisa ser feito"><button type="submit" class="btn pri">Acrescentar ao plano</button></form>';
         h += '<div id="pl-tabela"></div>';
         h += '<h3 class="grp">Itens acrescentados manualmente<small>' + ids.length + '</small></h3><div class="grpsub">Ações que não vêm do catálogo nem das perguntas. Abra um item para registrar o responsável, o prazo e as observações, como nos controles.</div>'
@@ -1720,7 +1816,7 @@ data:
         const noPlano = Object.keys(CRISE).filter(id => item(id).status === 'no-plano').length;
         if (!confirm('Zerar apaga a situação e o registro de todos os itens do guia de crise.' + (noPlano ? ' ' + noPlano + (noPlano === 1 ? ' item sai' : ' itens saem') + ' do plano de ação.' : '') + ' Imprima ou exporte antes. Continuar?')) return;
         for (const id of Object.keys(CRISE)) {
-          if (E.itens[id]) await salvarItem(id, { status: 'pendente', responsavel: '', prazo: '', nota: '' });
+          if (E.itens[id]) await salvarItem(id, { status: 'pendente', responsavel: '', prazo: '', nota: '', prioridade_plano: '' });
         }
         Object.keys(CRISE).forEach(id => abertos.delete(id));
         incidentes();
@@ -1770,6 +1866,7 @@ data:
         if (alvo && TIPO[alvo]) {
           abertos.add(alvo);
           if (TIPO[alvo] === 'controle') { F.tec = F.pilar = F.pri = F.st = F.q = ''; }
+          if (TIPO[alvo] === 'cve') window.LS_CVES.limpar();
           if (TIPO[alvo] === 'rec') ABA = 'medidas';
           if (TIPO[alvo] === 'crise') ABA = 'guia';
         }
@@ -1795,7 +1892,7 @@ data:
         }));
         h += '<p>Perguntas de processo: ' + (c.processo.sim || 0) + ' "sim", ' + (c.processo.parcial || 0) + ' "parcial", ' + (c.processo.nao || 0) + ' "não" e ' + (c.processo['sem-resposta'] || 0) + ' sem resposta. As respostas não são somadas.</p>';
         h += '<h2>Primeira verificação: os logs saem do servidor?</h2>' + tabela(['Camada', 'Controle', 'Título', 'Situação'], D.logs.map(l => [esc(l.camada), l.id, esc(CONTROLE[l.id].titulo), st(l.id)]));
-        h += '<h2>Plano de ação</h2>' + (gaps.length ? tabela(['Item', 'Lacuna', 'Situação', 'Pri.', 'Responsável', 'Prazo'], gaps.map(g => [esc(g.rotulo), esc(g.descricao) + (g.it.nota ? '<br><i>' + esc(g.it.nota) + '</i>' : ''), pill(g.it.status, ROT[g.it.status]), g.prioridade, esc(g.it.responsavel) || 'sem responsável', dataBR(g.it.prazo) + (vencido(g.it, g.id) ? ' (vencido)' : '')])) : '<p>Nenhuma lacuna registrada até o momento.</p>');
+        h += '<h2>Plano de ação</h2>' + (gaps.length ? tabela(['Item', 'Lacuna', 'Situação', 'Prioridade', '80/20', 'Responsável', 'Prazo'], gaps.map(g => [esc(g.rotulo), esc(g.descricao) + (g.it.nota ? '<br><i>' + esc(g.it.nota) + '</i>' : ''), pill(g.it.status, ROT[g.it.status]), NO_PLANO[g.it.prioridade_plano], g.prioridade, esc(g.it.responsavel) || 'sem responsável', dataBR(g.it.prazo) + (vencido(g.it, g.id) ? ' (vencido)' : '')])) : '<p>Nenhuma lacuna registrada até o momento.</p>');
         if (acoes().length) {
           h += '<h2>Itens acrescentados manualmente ao plano</h2>' + tabela(['Item', 'Situação', 'Responsável', 'Prazo', 'Observações'], acoes().map(id => {
             const it = item(id);
@@ -1832,12 +1929,12 @@ data:
       function csv() {
         // Valores que começam com =, +, - ou @ recebem um apóstrofo para não serem lidos como fórmula.
         const cel = v => { let s = String(v == null ? '' : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-        const linhas = [['Tipo', 'Item', 'Descrição', 'Tecnologia ou bloco', 'Pilar', 'Prioridade', 'Situação', 'Responsável', 'Prazo', 'Evidência e observações', 'Atualizado em (UTC)']];
-        D.controles.forEach(c => { const it = item(c.id); linhas.push(['Controle', c.id, c.titulo, TEC[c.tecnologia].nome, c.pilar, priDe(c), ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
-        cvesDaJanela().concat(cvesAntigas()).forEach(id => { const v = CVE[id], it = item(id); linhas.push(['CVE', id, v ? v.descricao : 'CVE fora da lista atual', v ? v.tecnologias.map(t => TEC[t].nome).join(', ') : '', 'mitigar', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
-        D.processos.blocos.forEach(b => b.perguntas.forEach(p => { const it = item(p.id); linhas.push(['Processo', 'Pergunta ' + p.n, p.pergunta, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); }));
-        D.crise.secoes.forEach(b => b.itens.forEach(k => { const it = item(k.id); linhas.push(['Crise', 'Item ' + k.n, k.verificacao, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); }));
-        acoes().forEach(id => { const it = item(id); linhas.push(['Plano de ação', 'Ação manual', it.titulo, '', '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em]); });
+        const linhas = [['Tipo', 'Item', 'Descrição', 'Tecnologia ou bloco', 'Pilar', 'Prioridade', 'Situação', 'Responsável', 'Prazo', 'Evidência e observações', 'Atualizado em (UTC)', 'Prioridade no plano']];
+        D.controles.forEach(c => { const it = item(c.id); linhas.push(['Controle', c.id, c.titulo, TEC[c.tecnologia].nome, c.pilar, priDe(c), ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em, NO_PLANO[it.prioridade_plano]]); });
+        cvesDaJanela().concat(cvesAntigas()).forEach(id => { const v = CVE[id], it = item(id); linhas.push(['CVE', id, v ? v.descricao : 'CVE fora da lista atual', v ? v.tecnologias.map(t => TEC[t].nome).join(', ') : '', 'mitigar', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em, NO_PLANO[it.prioridade_plano]]); });
+        D.processos.blocos.forEach(b => b.perguntas.forEach(p => { const it = item(p.id); linhas.push(['Processo', 'Pergunta ' + p.n, p.pergunta, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em, NO_PLANO[it.prioridade_plano]]); }));
+        D.crise.secoes.forEach(b => b.itens.forEach(k => { const it = item(k.id); linhas.push(['Crise', 'Item ' + k.n, k.verificacao, b.nome, '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em, NO_PLANO[it.prioridade_plano]]); }));
+        acoes().forEach(id => { const it = item(id); linhas.push(['Plano de ação', 'Ação manual', it.titulo, '', '', '', ROT[it.status], it.responsavel, dataBR(it.prazo), it.nota, it.atualizado_em, NO_PLANO[it.prioridade_plano]]); });
         baixar('lateralshield-avaliacao-' + hoje() + '.csv', 'text/csv;charset=utf-8', '﻿' + linhas.map(l => l.map(cel).join(';')).join('\r\n') + '\r\n');
       }
       // ---------------------------------------------------------------- cópia de segurança
@@ -1855,6 +1952,7 @@ data:
           if (tipo === 'acao' && !titulo) return;
           validos[id] = {};
           CAMPOS_ITEM.forEach(c => { validos[id][c] = typeof x[c] === 'string' ? x[c] : ''; });
+          validos[id].prioridade_plano = Object.keys(NO_PLANO).includes(x.prioridade_plano) ? x.prioridade_plano : '';
           if (titulo) validos[id].titulo = titulo;
         });
         return validos;
@@ -1949,6 +2047,7 @@ data:
       document.addEventListener('click', ev => {
         const alvo = ev.target;
         const filtro = alvo.closest('[data-filtro]');
+        if (filtro && filtro.closest('#pl-tabela')) { PL[filtro.dataset.filtro] = filtro.dataset.valor; tabelaPlano(); return; }
         if (filtro) { F[filtro.dataset.filtro] = filtro.dataset.valor; controles(); return; }
         const tec = alvo.closest('[data-tec]');
         if (tec) { F.tec = tec.dataset.tec; F.pilar = F.pri = F.st = F.q = ''; }
@@ -1961,6 +2060,14 @@ data:
         if (sim) { SIM = +sim.dataset.sim; topologia(); return; }
         const cam = alvo.closest('[data-caminho]');
         if (cam && !alvo.closest('a')) { selecionarCaminho(+cam.dataset.caminho, !!alvo.closest('svg')); return; }
+        const ord = alvo.closest('[data-ordem]');
+        if (ord) {
+          const o = ord.dataset.ordem;
+          PL.desc = PL.ordem === o && !PL.desc; PL.ordem = o;
+          tabelaPlano();
+          $('#pl-tabela [data-ordem="' + o + '"]').focus({ preventScroll: true });
+          return;
+        }
         const acao = alvo.closest('[data-acao]');
         if (acao) {
           const a = acao.dataset.acao;
@@ -1974,6 +2081,7 @@ data:
           if (a === 'imprimir-crise') imprimirCrise();
           if (a === 'zerar-crise') zerarCrise();
           if (a === 'reenviar') reenviar();
+          if (a === 'categoria') alternarCategoria(acao.dataset.cat);
           if (a === 'acao-remover') removerAcao(acao.closest('.it').dataset.id);
           if (a === 'pausar') {
             pausado = !pausado;
@@ -1995,6 +2103,15 @@ data:
         const alvo = ev.target;
         if (alvo.id === 'arquivo') { if (alvo.files[0]) importar(alvo.files[0]); alvo.value = ''; return; }
         if (alvo.dataset.meta) { salvarMeta(alvo.dataset.meta, alvo.value.trim()); return; }
+        if (alvo.dataset.plano) {
+          const id = alvo.dataset.plano;
+          salvarItem(id, { prioridade_plano: alvo.value }).then(() => { if (E.itens[id]) atualizarLinha(id); });
+          // A linha pode mudar de lugar, ou sair da lista quando há filtro: o foco a acompanha.
+          tabelaPlano();
+          const s = $('#pl-tabela [data-plano="' + id + '"]');
+          if (s) s.focus({ preventScroll: true });
+          return;
+        }
         const linhaEl = alvo.closest('.it');
         if (alvo.dataset.campo && linhaEl) {
           const id = linhaEl.dataset.id, campo = alvo.dataset.campo;
@@ -2010,7 +2127,7 @@ data:
             if (TIPO[id] === 'acao') tabelaPlano();
             if ($('#s-topologia').classList.contains('on')) desenharTopologia();
             if (TIPO[id] === 'crise') resumoCrise();
-            if (TIPO[id] === 'cve') resumoMitigacao();
+            if (TIPO[id] === 'cve') window.LS_CVES.resumo();
           });
         }
       });
@@ -2069,6 +2186,7 @@ data:
               modo = 'servidor'; usuario = j.usuario; armazenamento = j.armazenamento || ''; senhaMinima = j.senha_minima || senhaMinima; dnsNoServidor = !!j.dns; metricasNoServidor = !!j.metricas;
               if (j.deve_trocar) { menu(); rodape(); abrirSenha(true); return; }
               E.meta = j.meta || {}; E.itens = j.itens || {};
+              if (j.cves) adotarLista(j.cves);
             } else if (r.status !== 404) {
               // Página de erro de um roteador ou proxy, durante um reinício por exemplo. Cair em modo local aqui
               // mostraria a avaliação vazia e gravaria as respostas só no navegador.
@@ -2077,7 +2195,7 @@ data:
             // Um 404 sem JSON é um servidor de arquivos, sem API: segue em modo local.
           } catch (e) { indisponivel('Não foi possível falar com o servidor.'); return; }
         }
-        if (modo === 'local') carregarLocal();
+        if (modo === 'local') { carregarLocal(); carregarCvesLocais(); }
         adotarItens();
         rodape();
         navegar();
@@ -2099,6 +2217,7 @@ data:
     declare(strict_types=1);
 
     require __DIR__ . '/relatorio.php';
+    require __DIR__ . '/cves.php';
     // DNS Intelligence: componente opcional. Sem o arquivo, o restante funciona como antes.
     if (is_file(__DIR__ . '/dns.php')) {
         require __DIR__ . '/dns.php';
@@ -2115,6 +2234,8 @@ data:
         'mitigacao' => ['nao-avaliado', 'exposto', 'mitigado', 'corrigido', 'nao-se-aplica'],
         'acao' => ['pendente', 'em-andamento', 'feito'],
     ];
+    // Prioridade dada pela equipe a uma linha do plano de ação, na ordem em que aparecem. Não é a prioridade 80/20.
+    const MC_NO_PLANO = ['alta', 'media', 'baixa', ''];
     const MC_CVE = '/^CVE-\d{4}-\d{4,7}$/';
     // Item acrescentado manualmente ao plano de ação: o identificador é criado pela página.
     const MC_ACAO = '/^ACAO-[A-Z0-9]{6,12}$/';
@@ -2244,18 +2365,20 @@ data:
             $pdo->query('SELECT 1 FROM mc_meta LIMIT 1');
         } catch (PDOException $e) {
             $pdo->exec('CREATE TABLE IF NOT EXISTS mc_usuario (usuario VARCHAR(64) NOT NULL PRIMARY KEY, hash VARCHAR(255) NOT NULL, deve_trocar INTEGER NOT NULL, atualizado_em VARCHAR(19) NOT NULL)' . $sufixo);
-            $pdo->exec('CREATE TABLE IF NOT EXISTS mc_item (id VARCHAR(40) NOT NULL PRIMARY KEY, status VARCHAR(20) NOT NULL, responsavel VARCHAR(200) NOT NULL, prazo VARCHAR(10) NOT NULL, nota TEXT NOT NULL, atualizado_em VARCHAR(19) NOT NULL, atualizado_por VARCHAR(64) NOT NULL, titulo VARCHAR(300) NOT NULL DEFAULT \'\')' . $sufixo);
+            $pdo->exec('CREATE TABLE IF NOT EXISTS mc_item (id VARCHAR(40) NOT NULL PRIMARY KEY, status VARCHAR(20) NOT NULL, responsavel VARCHAR(200) NOT NULL, prazo VARCHAR(10) NOT NULL, nota TEXT NOT NULL, atualizado_em VARCHAR(19) NOT NULL, atualizado_por VARCHAR(64) NOT NULL, titulo VARCHAR(300) NOT NULL DEFAULT \'\', prioridade_plano VARCHAR(10) NOT NULL DEFAULT \'\')' . $sufixo);
             $pdo->exec('CREATE TABLE IF NOT EXISTS mc_meta (chave VARCHAR(40) NOT NULL PRIMARY KEY, valor TEXT NOT NULL)' . $sufixo);
         }
-        // Instalação anterior aos itens manuais do plano de ação: a tabela ganha a coluna do título.
-        try {
-            $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
-        } catch (PDOException $e) {
+        // Instalação anterior aos itens manuais ou à prioridade do plano de ação: a tabela ganha a coluna que falta.
+        foreach (['titulo' => 300, 'prioridade_plano' => 10] as $coluna => $tamanho) {
             try {
-                $pdo->exec("ALTER TABLE mc_item ADD COLUMN titulo VARCHAR(300) NOT NULL DEFAULT ''");
+                $pdo->query("SELECT $coluna FROM mc_item LIMIT 1");
             } catch (PDOException $e) {
-                // Outra requisição acrescentou a coluna ao mesmo tempo: confirma que ela existe.
-                $pdo->query('SELECT titulo FROM mc_item LIMIT 1');
+                try {
+                    $pdo->exec("ALTER TABLE mc_item ADD COLUMN $coluna VARCHAR($tamanho) NOT NULL DEFAULT ''");
+                } catch (PDOException $e) {
+                    // Outra requisição acrescentou a coluna ao mesmo tempo: confirma que ela existe.
+                    $pdo->query("SELECT $coluna FROM mc_item LIMIT 1");
+                }
             }
         }
         migrar_ids($pdo);
@@ -2382,11 +2505,16 @@ data:
         if (!in_array($status, MC_STATUS[$tipo], true)) {
             erro(400, "Situação inválida para $id.");
         }
+        $prioridade = $entrada['prioridade_plano'] ?? '';
+        if (!in_array($prioridade, MC_NO_PLANO, true)) {
+            erro(400, "Prioridade no plano inválida para $id.");
+        }
         $item = [
             'status' => $status,
             'responsavel' => texto($entrada['responsavel'] ?? '', 200),
             'prazo' => data_ou_vazio($entrada['prazo'] ?? ''),
             'nota' => texto($entrada['nota'] ?? '', 4000),
+            'prioridade_plano' => $prioridade,
         ];
         if ($tipo === 'acao') {
             // O título é o que identifica o item manual: uma linha só, e nunca vazio.
@@ -2412,8 +2540,8 @@ data:
     function gravar_item(PDO $pdo, string $id, array $item, string $usuario): array
     {
         $item += ['atualizado_em' => agora(), 'atualizado_por' => $usuario];
-        $pdo->prepare('REPLACE INTO mc_item (id, status, responsavel, prazo, nota, atualizado_em, atualizado_por, titulo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$id, $item['status'], $item['responsavel'], $item['prazo'], $item['nota'], $item['atualizado_em'], $item['atualizado_por'], $item['titulo'] ?? '']);
+        $pdo->prepare('REPLACE INTO mc_item (id, status, responsavel, prazo, nota, atualizado_em, atualizado_por, titulo, prioridade_plano) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$id, $item['status'], $item['responsavel'], $item['prazo'], $item['nota'], $item['atualizado_em'], $item['atualizado_por'], $item['titulo'] ?? '', $item['prioridade_plano']]);
         return $item;
     }
 
@@ -2463,7 +2591,9 @@ data:
         header("Content-Type: $tipo");
         header('Cache-Control: no-cache');
         if ($tipo === 'text/html; charset=utf-8') {
-            header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'");
+            // A única conexão externa da página é a que baixa a lista de CVEs, quando alguém pede.
+            $lista = dados()['mitigacao']['lista_url'];
+            header("Content-Security-Policy: default-src 'self'; connect-src 'self' $lista; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'");
         }
         readfile(__DIR__ . '/' . $nome);
         exit;
@@ -2521,6 +2651,9 @@ data:
         if ($metodo === 'GET' && ($rota === '/data.js' || $rota === '/data-crise.js')) {
             entregar_arquivo(substr($rota, 1), 'application/javascript; charset=utf-8');
         }
+        if ($metodo === 'GET' && $rota === '/cves.js') {
+            entregar_arquivo('cves.js', 'application/javascript; charset=utf-8');
+        }
         if ($metodo === 'GET' && $rota === '/dns.js' && is_file(__DIR__ . '/dns.js')) {
             entregar_arquivo('dns.js', 'application/javascript; charset=utf-8');
         }
@@ -2560,7 +2693,11 @@ data:
         }
 
         if ($metodo === 'GET' && $rota === '/api/estado') {
-            responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas]);
+            responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas, 'cves' => cve_instalada($pdo)]);
+        }
+
+        if ($metodo === 'PUT' && $rota === '/api/cves') {
+            cve_instalar($pdo, $sessao['usuario']);
         }
 
         if ($metodo === 'PUT' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {
@@ -2629,7 +2766,7 @@ data:
         }
 
         if ($metodo === 'GET' && ($rota === '/api/relatorio.pdf' || $rota === '/api/relatorio.xlsx')) {
-            $relatorio = montar_relatorio(dados(), json_decode((string) json_encode(estado($pdo)), true));
+            $relatorio = montar_relatorio(cve_dados($pdo), json_decode((string) json_encode(estado($pdo)), true));
             if ($rota === '/api/relatorio.pdf') {
                 entregar_download(relatorio_pdf($relatorio), 'application/pdf', 'lateralshield-relatorio-' . gmdate('Y-m-d') . '.pdf');
             }
@@ -2648,6 +2785,19 @@ data:
         }
         erro(503, 'Banco de dados indisponível.', 'banco');
     }
+  .htaccess: |
+    # Todas as requisições passam pelo index.php, que exige autenticação
+    # antes de entregar a página, os dados e os relatórios.
+    RewriteEngine On
+    RewriteRule !^index\.php$ index.php [L]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mission-control-relatorio
+  labels:
+    app.kubernetes.io/part-of: lateralshield-mission-control
+data:
   relatorio.php: |
     <?php
     // Mission Control do LateralShield: relatório da avaliação em PDF e em planilha.
@@ -2673,6 +2823,7 @@ data:
         'mitigado' => 'Mitigado',
         'corrigido' => 'Corrigido',
     ];
+    const MC_ROTULOS_PLANO = ['alta' => 'Alta', 'media' => 'Média', 'baixa' => 'Baixa', '' => ''];
     const MC_CORES = [
         'exposto' => [0.70, 0, 0],
         'nao' => [0.70, 0, 0],
@@ -2703,7 +2854,7 @@ data:
     {
         $itens = $estado['itens'] ?? [];
         $hoje = gmdate('Y-m-d');
-        $vazio = ['responsavel' => '', 'prazo' => '', 'nota' => '', 'atualizado_em' => ''];
+        $vazio = ['responsavel' => '', 'prazo' => '', 'nota' => '', 'atualizado_em' => '', 'prioridade_plano' => ''];
         $tecnologias = array_column($dados['tecnologias'], 'nome', 'id');
 
         $r = [
@@ -2729,7 +2880,7 @@ data:
             $r['contagem']['tecnologia'][$c['tecnologia']][$item['status']] = ($r['contagem']['tecnologia'][$c['tecnologia']][$item['status']] ?? 0) + 1;
             if (in_array($item['status'], ['exposto', 'em-implantacao'], true)) {
                 $r['plano'][] = [
-                    'id' => $c['id'], 'descricao' => $c['titulo'], 'status' => $item['status'], 'prioridade' => $c['prioridade'] ?? 'Opc.',
+                    'id' => $c['id'], 'descricao' => $c['titulo'], 'status' => $item['status'], 'prioridade' => $c['prioridade'] ?? 'Opc.', 'no_plano' => $item['prioridade_plano'],
                     'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'],
                     'vencido' => $item['prazo'] !== '' && $item['prazo'] < $hoje,
                 ];
@@ -2748,7 +2899,7 @@ data:
                 $r['contagem']['processo'][$item['status']] = ($r['contagem']['processo'][$item['status']] ?? 0) + 1;
                 if (in_array($item['status'], ['nao', 'parcial'], true)) {
                     $r['plano'][] = [
-                        'id' => 'Pergunta ' . $p['n'], 'descricao' => $p['pergunta'], 'status' => $item['status'], 'prioridade' => '',
+                        'id' => 'Pergunta ' . $p['n'], 'descricao' => $p['pergunta'], 'status' => $item['status'], 'prioridade' => '', 'no_plano' => $item['prioridade_plano'],
                         'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'],
                         'vencido' => $item['prazo'] !== '' && $item['prazo'] < $hoje,
                     ];
@@ -2763,7 +2914,7 @@ data:
                 $r['crise'][] = $k;
                 if ($k['item']['status'] === 'no-plano') {
                     $daCrise[] = [
-                        'id' => 'Crise ' . $k['n'], 'descricao' => sem_markdown($k['verificacao']), 'status' => 'no-plano', 'prioridade' => '',
+                        'id' => 'Crise ' . $k['n'], 'descricao' => sem_markdown($k['verificacao']), 'status' => 'no-plano', 'prioridade' => '', 'no_plano' => $k['item']['prioridade_plano'],
                         'responsavel' => $k['item']['responsavel'], 'prazo' => $k['item']['prazo'], 'nota' => $k['item']['nota'],
                         'vencido' => $k['item']['prazo'] !== '' && $k['item']['prazo'] < $hoje,
                     ];
@@ -2790,7 +2941,7 @@ data:
             $r['mitigacao']['cves'][] = $v;
             if (in_array($v['item']['status'], ['exposto', 'mitigado'], true)) {
                 $dasCves[] = [
-                    'id' => $v['id'], 'descricao' => $v['descricao'], 'status' => $v['item']['status'], 'prioridade' => '',
+                    'id' => $v['id'], 'descricao' => $v['descricao'], 'status' => $v['item']['status'], 'prioridade' => '', 'no_plano' => $v['item']['prioridade_plano'],
                     'responsavel' => $v['item']['responsavel'], 'prazo' => $v['item']['prazo'], 'nota' => $v['item']['nota'],
                     'vencido' => $v['item']['prazo'] !== '' && $v['item']['prazo'] < $hoje,
                 ];
@@ -2807,7 +2958,7 @@ data:
             $r['acoes'][] = $item;
             if ($item['status'] !== 'feito') {
                 $manuais[] = [
-                    'id' => 'Ação manual', 'descricao' => $item['titulo'], 'status' => $item['status'], 'prioridade' => '',
+                    'id' => 'Ação manual', 'descricao' => $item['titulo'], 'status' => $item['status'], 'prioridade' => '', 'no_plano' => $item['prioridade_plano'],
                     'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'], 'vencido' => $item['vencido'],
                 ];
             }
@@ -2815,6 +2966,9 @@ data:
 
         // O que saiu da sala de crise abre o plano: é o que ficou em aberto de um incidente. Depois, as CVEs críticas.
         $r['plano'] = array_merge($daCrise, $dasCves, $r['plano'], $manuais);
+        // A prioridade dada pela equipe vem primeiro. Entre iguais, vale a ordem acima (o usort do PHP 8 é estável).
+        $noPlano = array_flip(array_keys(MC_ROTULOS_PLANO));
+        usort($r['plano'], fn ($a, $b) => $noPlano[$a['no_plano']] <=> $noPlano[$b['no_plano']]);
 
         foreach ($dados['logs'] as $log) {
             $c = $r['controles'][$log['id']] ?? null;
@@ -3161,15 +3315,16 @@ data:
         if (!$r['plano']) {
             $pdf->paragrafo('Nenhuma lacuna registrada até o momento.', 9, false, $cinza);
         } else {
-            $pdf->paragrafo('Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade 80/20, perguntas de processo com resposta "não" ou "parcial" e itens acrescentados manualmente que ainda não foram concluídos.', 8.5, false, $cinza);
+            $pdf->paragrafo('Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, perguntas de processo com resposta "não" ou "parcial" e itens acrescentados manualmente que ainda não foram concluídos. A ordem é a da prioridade dada pela equipe. A coluna 80/20 é a prioridade do controle no catálogo.', 8.5, false, $cinza);
             $pdf->espaco(4);
             $pdf->tabela(
-                [62, 213.28, 70, 26, 90, 54],
-                ['Item', 'Lacuna', 'Situação', 'Pri.', 'Responsável', 'Prazo'],
+                [78, 155.28, 66, 60, 32, 74, 50],
+                ['Item', 'Lacuna', 'Situação', 'Prioridade', '80/20', 'Responsável', 'Prazo'],
                 array_map(fn ($p) => [
                     ['t' => $p['id'], 'negrito' => true],
                     com_nota($p['descricao'], $p['nota']),
                     celula_status($p['status']),
+                    ['t' => MC_ROTULOS_PLANO[$p['no_plano']], 'negrito' => $p['no_plano'] === 'alta'],
                     (string) $p['prioridade'],
                     $p['responsavel'] !== '' ? $p['responsavel'] : ['t' => 'sem responsável', 'cor' => [0.70, 0, 0]],
                     celula_prazo($p['prazo'], $p['vencido']),
@@ -3424,9 +3579,9 @@ data:
             ];
         }
 
-        $plano = [['Item', 'Lacuna', 'Situação', 'Prioridade', 'Responsável', 'Prazo', 'Vencido', 'Evidência e observações']];
+        $plano = [['Item', 'Lacuna', 'Situação', 'Prioridade no plano', 'Prioridade 80/20', 'Responsável', 'Prazo', 'Vencido', 'Evidência e observações']];
         foreach ($r['plano'] as $p) {
-            $plano[] = [$p['id'], $p['descricao'], MC_ROTULOS[$p['status']], $p['prioridade'], $p['responsavel'], data_br($p['prazo']), $p['vencido'] ? 'sim' : '', $p['nota']];
+            $plano[] = [$p['id'], $p['descricao'], MC_ROTULOS[$p['status']], MC_ROTULOS_PLANO[$p['no_plano']], $p['prioridade'], $p['responsavel'], data_br($p['prazo']), $p['vencido'] ? 'sim' : '', $p['nota']];
         }
 
         $acoes = [['Item', 'Situação', 'Responsável', 'Prazo', 'Vencido', 'Observações', 'Atualizado em (UTC)']];
@@ -3436,7 +3591,7 @@ data:
 
         return gerar_xlsx([
             ['nome' => 'Resumo', 'larguras' => [34, 90], 'linhas' => $resumo],
-            ['nome' => 'Plano de ação', 'larguras' => [14, 60, 18, 11, 26, 12, 10, 60], 'linhas' => $plano, 'filtro' => true],
+            ['nome' => 'Plano de ação', 'larguras' => [14, 60, 18, 12, 11, 26, 12, 10, 60], 'linhas' => $plano, 'filtro' => true],
             ['nome' => 'Itens manuais', 'larguras' => [60, 18, 26, 12, 10, 60, 20], 'linhas' => $acoes, 'filtro' => true],
             ['nome' => 'Mitigação imediata', 'larguras' => [18, 7, 12, 60, 34, 20, 26, 12, 60, 20], 'linhas' => $mitigacao, 'filtro' => true],
             ['nome' => 'Controles', 'larguras' => [14, 56, 30, 11, 11, 20, 10, 11, 20, 26, 12, 60, 20, 16], 'linhas' => $controles, 'filtro' => true],
@@ -3444,11 +3599,6 @@ data:
             ['nome' => 'Guia de crise', 'larguras' => [5, 28, 56, 50, 14, 60, 26, 12, 20], 'linhas' => $crise, 'filtro' => true],
         ]);
     }
-  .htaccess: |
-    # Todas as requisições passam pelo index.php, que exige autenticação
-    # antes de entregar a página, os dados e os relatórios.
-    RewriteEngine On
-    RewriteRule !^index\.php$ index.php [L]
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -5304,10 +5454,11 @@ data:
      "mitigacao": {
       "arquivo": "docs/cves-criticas.md",
       "pagina": "docs/mitigacao-imediata.md",
+      "lista_url": "https://raw.githubusercontent.com/LucianoRed/lateralshield/main/mission-control/cves-criticas.json",
       "gerada": "2026-12-23",
       "janela_dias": 60,
       "nota_minima": 9.5,
-      "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\".\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nQuanto esse prazo pode ser curto depende do que existe antes da CVE aparecer. Três controles do catálogo tratam disso, para que a correção chegue à produção em horas, e não em dias: [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) reconstrói as imagens das aplicações quando a imagem base é corrigida, [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) atualiza o JBoss EAP em rodízio e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) mantém pronta e ensaiada a correção de emergência dos servidores RHEL.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
+      "como_usar": "Para cada CVE da lista:\n\n1. **O ambiente tem o produto e o componente?** Se não tem, registre \"não se aplica\", com a evidência. Não ter o pacote instalado é uma evidência; \"achamos que não usamos\" não é.\n2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.\n3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre \"mitigado\": a falha continua lá.\n4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção \"Mitigação imediata\". Os filtros por tecnologia, situação, correção e componente ajudam a dividir a lista entre as equipes.\n\n| Situação no ambiente | Quando usar |\n|---|---|\n| Não avaliado | Ninguém verificou ainda |\n| Exposto | O ambiente é afetado e não há correção nem mitigação aplicada |\n| Mitigado | Há uma medida de contorno aplicada, e a correção definitiva ainda falta |\n| Corrigido | A correção foi aplicada e conferida |\n| Não se aplica | O ambiente não tem o produto, a versão ou o componente afetado |\n\nO prazo de cada correção é decisão da organização. O que o pilar exige é que nenhuma CVE da lista fique sem situação, sem responsável e sem data.\n\nQuanto esse prazo pode ser curto depende do que existe antes da CVE aparecer. Três controles do catálogo tratam disso, para que a correção chegue à produção em horas, e não em dias: [LS-OCP-014](catalogo/openshift/LS-OCP-014-imagens-reconstruidas-quando-a-base-e-corrigida.md) reconstrói as imagens das aplicações quando a imagem base é corrigida, [LS-JBOSS-008](catalogo/jboss-eap/LS-JBOSS-008-atualizacao-automatizada-e-ensaiada.md) atualiza o JBoss EAP em rodízio e [LS-RHEL-013](catalogo/rhel/LS-RHEL-013-correcao-de-emergencia-pronta-e-ensaiada.md) mantém pronta e ensaiada a correção de emergência dos servidores RHEL.\n\nUma CVE que sai da janela de 60 dias sem estar corrigida não deixa de ser um risco. O Mission Control continua mostrando o registro dela, e o lugar de acompanhá-la passa a ser o plano de ação.",
       "sem_correcao": "- **Leia a página da CVE no portal da Red Hat.** Quando existe uma medida de contorno, ela está descrita ali. Não aplique contornos de outras fontes sem conferir com essa página.\n- **Reduza o alcance com o que o catálogo já oferece.** Uma falha em uma aplicação web pode ser filtrada no proxy ([LS-GER-002](catalogo/geral/LS-GER-002-filtro-de-requisicoes-no-proxy-reverso.md)). Um servidor que não pode ser corrigido pode ter a entrada e a saída limitadas ([LS-RHEL-008](catalogo/rhel/LS-RHEL-008-firewalld-somente-o-necessario.md), [LS-JBOSS-002](catalogo/jboss-eap/LS-JBOSS-002-egress-por-usuario.md)), e um pod pode ser isolado por `NetworkPolicy` ([LS-OCP-002](catalogo/openshift/LS-OCP-002-networkpolicy-negacao-padrao.md)).\n- **Garanta que a tentativa seja vista.** Os logs do componente afetado precisam chegar ao destino central ([LS-RHEL-002](catalogo/rhel/LS-RHEL-002-syslog-central.md)).\n- **Dê prazo à mitigação.** Medida de contorno sem data de revisão vira configuração permanente na frente de um sistema que continua vulnerável.\n\nSe a falha já está sendo explorada no ambiente, o assunto deixa de ser mitigação: siga o [guia de crise](docs/guia-de-crise.md) e as [recomendações gerais para incidentes](docs/recomendacoes-para-incidentes.md).",
       "verificar": {
        "rhel": {
@@ -6800,6 +6951,380 @@ data:
       ]
      }
     });
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mission-control-cves
+  labels:
+    app.kubernetes.io/part-of: lateralshield-mission-control
+data:
+  cves.php: |
+    <?php
+    // Mission Control do LateralShield: lista de CVEs críticas instalada pela página.
+    //
+    // A lista do dia em que o manifesto foi gerado vem em data-crise.js. Este arquivo
+    // recebe uma lista mais nova, a que o projeto publica em mission-control/cves-criticas.json,
+    // valida cada campo e a guarda no banco. Vale sempre a mais recente das duas.
+    //
+    // Quem baixa a lista é o navegador, ou uma pessoa: o servidor não acessa a internet.
+    declare(strict_types=1);
+
+    const CVE_FORMATO = 'lateralshield-cves';
+    const CVE_TAMANHO_MAXIMO = 1_000_000;
+    const CVE_QUANTIDADE_MAXIMA = 1000;
+    // As mesmas situações de SITUACOES, em scripts/cves_criticas.py. Um teste confere.
+    const CVE_SITUACOES = [
+        'Correção publicada',
+        'Afetado, sem correção publicada',
+        'Em investigação',
+        'Correção adiada',
+        'Sem correção prevista',
+        'Fora do escopo de suporte',
+    ];
+
+    function cve_recusar(string $motivo): never
+    {
+        erro(400, "Lista de CVEs recusada: $motivo. Nada foi alterado.");
+    }
+
+    function cve_data(mixed $valor, string $campo): string
+    {
+        $data = is_string($valor) ? DateTime::createFromFormat('!Y-m-d', $valor) : false;
+        if (!$data || $data->format('Y-m-d') !== $valor) {
+            cve_recusar("data inválida em $campo");
+        }
+        return $valor;
+    }
+
+    function cve_texto(mixed $valor, int $maximo, string $campo): string
+    {
+        $texto = is_string($valor) ? texto(preg_replace('/\s+/u', ' ', $valor), $maximo) : '';
+        if ($texto === '') {
+            cve_recusar("texto ausente em $campo");
+        }
+        return $texto;
+    }
+
+    /** Devolve uma lista não vazia de valores, todos aceitos por $aceita. */
+    function cve_valores(mixed $valores, callable $aceita, string $campo): array
+    {
+        if (!is_array($valores) || !array_is_list($valores) || count($valores) > 200) {
+            cve_recusar("formato inesperado em $campo");
+        }
+        foreach ($valores as $valor) {
+            if (!is_string($valor) || !$aceita($valor)) {
+                cve_recusar("valor inesperado em $campo");
+            }
+        }
+        return $valores;
+    }
+
+    /** Valida a lista recebida e a remonta só com os campos conhecidos. */
+    function cve_validar(array $entrada): array
+    {
+        if (($entrada['formato'] ?? null) !== CVE_FORMATO || ($entrada['versao'] ?? null) !== 1) {
+            cve_recusar('o arquivo não é uma lista de CVEs do LateralShield que esta versão reconheça');
+        }
+        $gerada = cve_data($entrada['gerada'] ?? null, 'gerada');
+        // Uma data no futuro impediria a instalação das listas seguintes. A folga de um dia cobre relógios diferentes.
+        if ($gerada > gmdate('Y-m-d', time() + 86400)) {
+            cve_recusar('a data da lista está no futuro');
+        }
+        $janela = $entrada['janela_dias'] ?? null;
+        $minima = $entrada['nota_minima'] ?? null;
+        if (!is_int($janela) || $janela < 1 || $janela > 3650 || !(is_int($minima) || is_float($minima)) || $minima < 0 || $minima > 10) {
+            cve_recusar('critério fora do formato');
+        }
+        $cves = $entrada['cves'] ?? null;
+        if (!is_array($cves) || !array_is_list($cves) || count($cves) > CVE_QUANTIDADE_MAXIMA) {
+            cve_recusar('conteúdo fora do formato');
+        }
+        $produtos = array_keys(dados()['mitigacao']['verificar']);
+        $e_tecnologia = fn (string $t): bool => in_array($t, $produtos, true);
+        $lista = [];
+        foreach ($cves as $cve) {
+            $id = is_array($cve) ? ($cve['id'] ?? null) : null;
+            if (!is_string($id) || !preg_match('/\ACVE-\d{4}-\d{4,7}\z/', $id) || isset($lista[$id])) {
+                cve_recusar('identificador inválido ou repetido');
+            }
+            $nota = $cve['nota'] ?? null;
+            if (!(is_int($nota) || is_float($nota)) || $nota < 0 || $nota > 10) {
+                cve_recusar("nota inválida em $id");
+            }
+            $grupos = [];
+            if (!is_array($cve['grupos'] ?? null) || !$cve['grupos'] || count($cve['grupos']) > 50) {
+                cve_recusar("produtos ausentes em $id");
+            }
+            foreach ($cve['grupos'] as $grupo) {
+                if (!is_array($grupo) || !in_array($grupo['tecnologia'] ?? null, $produtos, true) || !in_array($grupo['situacao'] ?? null, CVE_SITUACOES, true)) {
+                    cve_recusar("produto inesperado em $id");
+                }
+                $grupos[] = [
+                    'tecnologia' => $grupo['tecnologia'],
+                    'situacao' => $grupo['situacao'],
+                    'produtos' => array_map(fn (string $p): string => cve_texto($p, 120, "produtos de $id"), cve_valores($grupo['produtos'] ?? null, fn (string $p): bool => $p !== '', "produtos de $id")),
+                    'advisories' => cve_valores($grupo['advisories'] ?? null, fn (string $a): bool => preg_match('/\ARH[SBE]A-\d{4}:\d{1,7}\z/', $a) === 1, "advisories de $id"),
+                ];
+            }
+            $lista[$id] = [
+                'id' => $id,
+                'nota' => $nota,
+                'publicada' => cve_data($cve['publicada'] ?? null, $id),
+                'descricao' => cve_texto($cve['descricao'] ?? null, 300, $id),
+                'tecnologias' => cve_valores($cve['tecnologias'] ?? null, $e_tecnologia, "tecnologias de $id"),
+                'grupos' => $grupos,
+            ];
+        }
+        return ['gerada' => $gerada, 'janela_dias' => $janela, 'nota_minima' => $minima, 'cves' => array_values($lista)];
+    }
+
+    function cve_tabela(PDO $pdo): void
+    {
+        try {
+            $pdo->query('SELECT 1 FROM mc_cves LIMIT 1');
+        } catch (PDOException $e) {
+            // MEDIUMTEXT: no MySQL, TEXT para em 64 KB e a lista pode passar disso.
+            $pdo->exec('CREATE TABLE IF NOT EXISTS mc_cves (id INTEGER NOT NULL PRIMARY KEY, gerada VARCHAR(10) NOT NULL, conteudo MEDIUMTEXT NOT NULL, atualizado_em VARCHAR(19) NOT NULL, atualizado_por VARCHAR(64) NOT NULL)'
+                . (env('MC_DB_HOST') !== '' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+        }
+    }
+
+    /** A lista instalada pela página, ou null quando a que veio com a instalação é mais nova. */
+    function cve_instalada(PDO $pdo): ?array
+    {
+        cve_tabela($pdo);
+        $linha = $pdo->query('SELECT gerada, conteudo, atualizado_em, atualizado_por FROM mc_cves WHERE id = 1')->fetch();
+        if (!$linha || $linha['gerada'] < dados()['mitigacao']['gerada']) {
+            return null;
+        }
+        $lista = json_decode($linha['conteudo'], true);
+        return is_array($lista) ? ['lista' => $lista, 'atualizado_em' => $linha['atualizado_em'], 'atualizado_por' => $linha['atualizado_por']] : null;
+    }
+
+    /** Os dados do catálogo com a lista de CVEs em vigor, para os relatórios. */
+    function cve_dados(PDO $pdo): array
+    {
+        $dados = dados();
+        $instalada = cve_instalada($pdo);
+        if ($instalada !== null) {
+            $dados['mitigacao'] = array_merge($dados['mitigacao'], $instalada['lista']);
+        }
+        return $dados;
+    }
+
+    /** PUT /api/cves: instala uma lista. Os registros das CVEs não são tocados. */
+    function cve_instalar(PDO $pdo, string $usuario): never
+    {
+        $corpo = (string) file_get_contents('php://input', false, null, 0, CVE_TAMANHO_MAXIMO + 1);
+        if (strlen($corpo) > CVE_TAMANHO_MAXIMO) {
+            erro(413, 'Lista de CVEs grande demais. Nada foi alterado.');
+        }
+        $entrada = json_decode($corpo, true);
+        if (!is_array($entrada)) {
+            cve_recusar('o conteúdo não é um JSON válido');
+        }
+        $lista = cve_validar($entrada);
+        $atual = cve_dados($pdo)['mitigacao']['gerada'];
+        if ($lista['gerada'] < $atual) {
+            erro(409, "A lista enviada é de {$lista['gerada']} e a lista em uso é mais nova, de $atual. Nada foi alterado.", 'lista_antiga');
+        }
+        $pdo->prepare('REPLACE INTO mc_cves (id, gerada, conteudo, atualizado_em, atualizado_por) VALUES (1, ?, ?, ?, ?)')
+            ->execute([$lista['gerada'], json_encode($lista, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), agora(), $usuario]);
+        responder(200, cve_instalada($pdo) ?? []);
+    }
+  cves.js: |
+    // Mission Control do LateralShield: seção "Mitigação imediata".
+    //
+    // Mostra a lista de CVEs críticas com filtros e instala uma lista mais nova, baixada
+    // pelo navegador ou trazida em arquivo. No servidor, quem valida e guarda é o cves.php;
+    // a validação daqui serve ao modo local e dá a mensagem antes do envio.
+    (function () {
+      'use strict';
+      const FORMATO = 'lateralshield-cves', CORRIGIDO = 'Correção publicada', SEM_COMPONENTE = 'Sem componente informado';
+      const ORDEM = ['corrigido', 'mitigado', 'exposto', 'nao-avaliado', 'nao-se-aplica'];
+      const F = { tec: '', st: '', cor: '', comp: '', q: '' };
+      let C = null, aviso = null, ocupado = false;
+
+      // ---------------------------------------------------------------- validação
+      function validar(j, produtos) {
+        const recusar = motivo => { throw new Error('Lista recusada: ' + motivo + '. Nada foi alterado.'); };
+        const data = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !isNaN(Date.parse(x));
+        const textos = (x, re) => Array.isArray(x) && x.every(t => typeof t === 'string' && t && (!re || re.test(t)));
+        const nota = x => typeof x === 'number' && x >= 0 && x <= 10;
+        if (!j || j.formato !== FORMATO || j.versao !== 1) recusar('o arquivo não é uma lista de CVEs do LateralShield que esta versão reconheça');
+        if (!data(j.gerada) || Date.parse(j.gerada) > Date.now() + 864e5) recusar('a data da lista é inválida ou está no futuro');
+        if (!Number.isInteger(j.janela_dias) || j.janela_dias < 1 || !nota(j.nota_minima) || !Array.isArray(j.cves)) recusar('conteúdo fora do formato');
+        const vistas = new Set();
+        const cves = j.cves.map(v => {
+          if (!v || !/^CVE-\d{4}-\d{4,7}$/.test(v.id) || vistas.has(v.id)) recusar('identificador inválido ou repetido');
+          vistas.add(v.id);
+          const tecs = x => textos(x) && x.every(t => produtos.includes(t));
+          if (!nota(v.nota) || !data(v.publicada) || typeof v.descricao !== 'string' || !v.descricao || !tecs(v.tecnologias) || !Array.isArray(v.grupos) || !v.grupos.length
+            || !v.grupos.every(g => g && tecs([g.tecnologia]) && typeof g.situacao === 'string' && textos(g.produtos) && textos(g.advisories, /^RH[SBE]A-\d{4}:\d{1,7}$/))) recusar('dados inesperados em ' + v.id);
+          return {
+            id: v.id, nota: v.nota, publicada: v.publicada, descricao: v.descricao, tecnologias: v.tecnologias,
+            grupos: v.grupos.map(g => ({ tecnologia: g.tecnologia, situacao: g.situacao, produtos: g.produtos, advisories: g.advisories }))
+          };
+        });
+        return { gerada: j.gerada, janela_dias: j.janela_dias, nota_minima: j.nota_minima, cves: cves };
+      }
+
+      // ---------------------------------------------------------------- filtros
+      // A descrição da Red Hat começa pelo componente: "kernel: …", "chromium-browser: …".
+      function componente(v) {
+        const i = v.descricao.indexOf(': ');
+        return i > 0 ? v.descricao.slice(0, i) : SEM_COMPONENTE;
+      }
+      const semAcento = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      function passa(id) {
+        const v = C.CVE[id], it = C.item(id);
+        if (F.st && it.status !== F.st) return false;
+        // Uma CVE que saiu da lista só tem o registro: não há como saber tecnologia, correção ou componente.
+        if (!v && (F.tec || F.cor || F.comp)) return false;
+        if (v) {
+          if (F.comp && componente(v) !== F.comp) return false;
+          // Com uma tecnologia escolhida, a correção é avaliada só nos produtos dela.
+          const grupos = v.grupos.filter(g => !F.tec || g.tecnologia === F.tec);
+          if (F.tec && !v.tecnologias.includes(F.tec)) return false;
+          if (F.cor === 'com' && !grupos.some(g => g.situacao === CORRIGIDO)) return false;
+          if (F.cor === 'sem' && !grupos.some(g => g.situacao !== CORRIGIDO)) return false;
+        }
+        const alvo = semAcento([id, it.responsavel, it.nota].concat(v ? [v.descricao].concat(v.grupos.map(g => g.situacao + ' ' + g.produtos.join(' ') + ' ' + g.advisories.join(' '))) : []).join(' '));
+        return semAcento(F.q).split(/\s+/).every(p => alvo.includes(p));
+      }
+      const filtrando = () => Object.keys(F).some(k => F[k].trim());
+      function limpar() { Object.keys(F).forEach(k => { F[k] = ''; }); }
+      const todas = () => C.naJanela().concat(C.antigas());
+
+      function chips(rotulo, chave, opcoes) {
+        return '<div class="bar"><span class="lb">' + rotulo + '</span>' + opcoes.map(o =>
+          '<button type="button" class="chip' + (F[chave] === o[0] ? ' on' : '') + '" aria-pressed="' + (F[chave] === o[0]) + '" data-cve-filtro="' + chave + '" data-valor="' + o[0] + '">' + C.esc(o[1]) + (o[2] != null ? '<small>' + o[2] + '</small>' : '') + '</button>').join('') + '</div>';
+      }
+      function desenharFiltros() {
+        const ids = todas(), comDados = ids.map(id => C.CVE[id]).filter(Boolean), comps = {};
+        comDados.forEach(v => { const c = componente(v); comps[c] = (comps[c] || 0) + 1; });
+        // Uma lista nova pode não ter mais o componente escolhido.
+        if (F.comp && !comps[F.comp]) F.comp = '';
+        const nomes = Object.keys(comps).sort((a, b) => comps[b] - comps[a] || a.localeCompare(b));
+        const st = C.contar(ids), curto = s => s.length > 60 ? s.slice(0, 59) + '…' : s;
+        C.el.querySelector('#cv-filtros').innerHTML =
+          chips('Tecnologia', 'tec', [['', 'Todas', ids.length]].concat(C.produtos.map(t => [t, C.TEC[t].curto, comDados.filter(v => v.tecnologias.includes(t)).length])))
+          + chips('Situação', 'st', [['', 'Todas']].concat(C.situacoes.map(s => [s, C.ROT[s], st[s] || 0])))
+          + chips('Correção', 'cor', [['', 'Todas'], ['com', 'Com correção publicada'], ['sem', 'Com produto sem correção']])
+          + '<div class="bar"><label class="lb" for="cv-comp">Componente</label><select class="sel" id="cv-comp"><option value="">Todos</option>'
+          + nomes.map(n => '<option value="' + C.esc(n) + '"' + (F.comp === n ? ' selected' : '') + '>' + C.esc(curto(n)) + ' (' + comps[n] + ')</option>').join('') + '</select>'
+          + '<input class="q" id="cv-q" type="search" aria-label="Buscar CVEs" placeholder="Buscar por CVE ou texto" value="' + C.esc(F.q) + '"></div>';
+      }
+      function desenharLista() {
+        const ids = C.naJanela(), antigas = C.antigas(), a = ids.filter(passa), b = antigas.filter(passa), f = filtrando();
+        const quantas = (n, total) => (f ? n + ' de ' : '') + total + (total === 1 ? ' CVE' : ' CVEs');
+        let h = f ? '<p class="muted" role="status">' + (a.length + b.length) + ' de ' + (ids.length + antigas.length) + ' CVEs com esses filtros. <button type="button" class="chip" data-cve-acao="limpar">Limpar filtros</button></p>' : '';
+        h += '<h3 class="grp">Na janela de ' + C.MIT.janela_dias + ' dias<small>' + quantas(a.length, ids.length) + '</small></h3>'
+          + (a.length ? a.map(C.linha).join('') : '<p class="muted">' + (ids.length ? 'Nenhuma CVE da janela com esses filtros.' : 'Nenhuma CVE atende aos critérios na data da lista.') + '</p>');
+        if (b.length) {
+          h += '<h3 class="grp">Fora da janela, com registro<small>' + quantas(b.length, antigas.length) + '</small></h3><div class="grpsub">CVEs que saíram da janela ou da lista. O registro continua aqui, e as que não foram corrigidas seguem no plano de ação.</div>' + b.map(C.linha).join('');
+        }
+        C.el.querySelector('#cv-lista').innerHTML = h;
+      }
+
+      // ---------------------------------------------------------------- atualização da lista
+      function desenharFonte() {
+        const M = C.MIT, dias = M.gerada ? C.diasDesde(M.gerada) : 0;
+        const quem = M.instalada_em ? ' Instalada em ' + C.dataBR(M.instalada_em) + (M.instalada_por ? ' por ' + C.esc(M.instalada_por) : '') + '.' : '';
+        C.el.querySelector('#cv-fonte').innerHTML = '<div class="card" style="margin-bottom:16px">'
+          + (dias > 10 ? '<div class="aviso"><b>A lista tem ' + dias + ' dias.</b> A Red Hat publica e revisa CVEs todos os dias: atualize a lista.</div>' : '')
+          + '<p class="sub">Lista gerada em <b>' + C.dataBR(M.gerada) + '</b> a partir da API de segurança da Red Hat.' + quem + ' É uma fotografia dessa data, e a página de cada CVE no portal da Red Hat é a referência que vale.</p>'
+          + '<div class="btns"><button type="button" class="btn pri" data-cve-acao="atualizar"' + (ocupado ? ' disabled' : '') + '>' + (ocupado ? 'Atualizando…' : 'Atualizar lista') + '</button>'
+          + '<button type="button" class="btn" data-cve-acao="arquivo"' + (ocupado ? ' disabled' : '') + '>Importar arquivo</button><input type="file" id="cv-arquivo" accept="application/json,.json" hidden></div>'
+          + '<p class="muted" style="margin:10px 0 0">"Atualizar lista" baixa, pelo seu navegador, a lista que o projeto publica no GitHub. Sem acesso à internet, traga o ' + C.link(M.lista_url, 'arquivo da lista') + ' e use "Importar arquivo". O que já foi registrado não muda.</p>'
+          + '<p role="status" style="margin:10px 0 0;font-weight:700">' + (aviso ? C.esc(aviso) : '') + '</p></div>';
+      }
+      async function executar(obter) {
+        if (ocupado) return;
+        ocupado = true; aviso = null; desenharFonte();
+        try {
+          const nova = await obter(), v = validar(nova, C.produtos), M = C.MIT;
+          if (v.gerada < M.gerada) {
+            aviso = 'A lista em uso, de ' + C.dataBR(M.gerada) + ', é mais nova que essa, de ' + C.dataBR(v.gerada) + '. Nada foi alterado.';
+          } else if (v.gerada === M.gerada && JSON.stringify(v.cves) === JSON.stringify(validar(Object.assign({ formato: FORMATO, versao: 1 }, M), C.produtos).cves)) {
+            aviso = 'A lista em uso já é essa, de ' + C.dataBR(M.gerada) + '.';
+          } else {
+            const antes = M.cves.map(x => x.id), depois = v.cves.map(x => x.id);
+            const novas = depois.filter(id => !antes.includes(id)).length, sairam = antes.filter(id => !depois.includes(id)).length;
+            await C.instalar(Object.assign({ formato: FORMATO, versao: 1 }, v));
+            aviso = 'Lista de ' + C.dataBR(v.gerada) + ' instalada: ' + novas + (novas === 1 ? ' CVE nova' : ' CVEs novas') + ' e ' + sairam + (sairam === 1 ? ' que saiu' : ' que saíram') + ' da lista.';
+          }
+        } catch (e) {
+          aviso = e.message;
+        }
+        ocupado = false;
+        // A seção pode ter sido trocada durante a espera: redesenhá-la escondida não atrapalha.
+        desenhar(C);
+      }
+      async function baixar() {
+        let r;
+        try {
+          r = await fetch(C.MIT.lista_url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-cache', signal: AbortSignal.timeout(30000) });
+        } catch (e) {
+          throw new Error('Este navegador não conseguiu baixar a lista. Traga o arquivo da lista e use "Importar arquivo". Nada foi alterado.');
+        }
+        if (!r.ok) throw new Error('O GitHub não entregou a lista (HTTP ' + r.status + '). Nada foi alterado.');
+        return lerJson(await r.text());
+      }
+      function lerJson(texto) {
+        try { return JSON.parse(texto); } catch (e) { throw new Error('O conteúdo não é um JSON válido. Nada foi alterado.'); }
+      }
+
+      // ---------------------------------------------------------------- seção
+      function resumo() {
+        const el = C && C.el.querySelector('#cv-resumo');
+        if (!el) return;
+        const ids = C.naJanela(), x = C.contar(ids);
+        el.innerHTML = '<div class="tpr"><div><span class="big">' + (x.corrigido || 0) + ' de ' + (ids.length - (x['nao-se-aplica'] || 0)) + '</span><span class="s">CVEs corrigidas</span></div><div>'
+          + (ids.length ? C.barra(ORDEM.map(s => [s, x[s] || 0, C.ROT[s]]), 'CVEs críticas') + C.legenda(ORDEM.map(s => [s, C.ROT[s], x[s] || 0])) : '') + '</div>'
+          + '<div class="r"><span class="big">' + (x.exposto || 0) + '</span><span class="s">' + ((x.exposto || 0) === 1 ? 'exposta' : 'expostas') + '</span></div></div>';
+        // Depois de salvar, só as contagens mudam: a linha aberta continua na tela, mesmo que saia do filtro.
+        const st = C.contar(todas());
+        C.el.querySelectorAll('[data-cve-filtro="st"]').forEach(b => { const n = b.querySelector('small'); if (n) n.textContent = st[b.dataset.valor] || 0; });
+      }
+      function desenhar(contexto) {
+        if (!C) ouvir(contexto.el);
+        C = contexto;
+        const M = C.MIT;
+        C.el.innerHTML = C.cabecalho('Quarto pilar · Mitigar', 'Mitigação <em>imediata</em>', 'CVEs da Red Hat com nota CVSS ' + C.notaBR(M.nota_minima) + ' ou mais, publicadas nos últimos ' + M.janela_dias + ' dias, que afetam as tecnologias do projeto. Para cada uma: o ambiente é afetado? Há correção? Registre a situação, quem responde por ela e até quando.')
+          + '<div id="cv-fonte"></div><div class="card" style="margin-bottom:16px" id="cv-resumo"></div>'
+          + '<details class="card dobra"><summary>Como tratar cada CVE</summary><div class="prosa">' + C.md(M.como_usar) + '</div></details>'
+          + '<details class="card dobra" style="margin:10px 0 18px"><summary>Quando não há correção</summary><div class="prosa">' + C.md(M.sem_correcao) + '</div></details>'
+          + '<div id="cv-filtros"></div><div id="cv-lista"></div>'
+          + '<p class="muted" style="margin-top:16px">O resultado deste pilar não entra no nível de proteção, que mede só os controles do catálogo. A situação registrada é a informada pela equipe, e não o resultado de uma varredura do ambiente.</p>';
+        desenharFonte(); desenharFiltros(); desenharLista(); resumo();
+      }
+      function ouvir(el) {
+        el.addEventListener('click', ev => {
+          const filtro = ev.target.closest('[data-cve-filtro]'), acao = ev.target.closest('[data-cve-acao]');
+          if (filtro) {
+            const chave = filtro.dataset.cveFiltro, valor = filtro.dataset.valor;
+            F[chave] = valor;
+            desenharFiltros(); desenharLista();
+            el.querySelector('[data-cve-filtro="' + chave + '"][data-valor="' + valor + '"]').focus();
+          }
+          if (!acao) return;
+          if (acao.dataset.cveAcao === 'limpar') { limpar(); desenharFiltros(); desenharLista(); }
+          if (acao.dataset.cveAcao === 'atualizar') executar(baixar);
+          if (acao.dataset.cveAcao === 'arquivo') el.querySelector('#cv-arquivo').click();
+        });
+        el.addEventListener('change', ev => {
+          if (ev.target.id === 'cv-comp') { F.comp = ev.target.value; desenharLista(); }
+          if (ev.target.id === 'cv-arquivo' && ev.target.files[0]) { const f = ev.target.files[0]; executar(async () => lerJson(await f.text())); }
+        });
+        el.addEventListener('input', ev => {
+          if (ev.target.id === 'cv-q') { F.q = ev.target.value; desenharLista(); }
+        });
+      }
+
+      window.LS_CVES = { desenhar: desenhar, resumo: resumo, limpar: limpar, validar: validar };
+    })();
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -9318,7 +9843,7 @@ data:
         if (l.metricas.length) {
           h += '<div class="grid g3">' + l.metricas.map(m => {
             const v = m.anterior && m.anterior.n && m.resumo.n ? variacao(m.anterior.media, m.resumo.media, m.melhor) : null;
-            return '<div class="card mcard" data-mabrir="' + esc(m.id) + '" tabindex="0" role="button" aria-label="Abrir a métrica ' + esc(m.nome) + '"><h3><span>' + esc(m.nome) + '</span><span class="mcanto">' + selo(v) + '<button type="button" class="btn" data-macao="copiar-envio" data-id="' + esc(m.id) + '" title="Copia o curl que envia um valor de exemplo para esta métrica. Troque <token> pelo token dela." aria-label="Copiar o comando de envio da métrica ' + esc(m.nome) + '">Copiar comando</button></span></h3>'
+            return '<div class="card mcard" data-mabrir="' + esc(m.id) + '" tabindex="0" role="button" aria-label="Abrir a métrica ' + esc(m.nome) + '"><h3><span>' + esc(m.nome) + '</span><span class="mcanto">' + selo(v) + '<button type="button" class="btn" data-macao="copiar-envio" data-id="' + esc(m.id) + '" title="Copia o curl que envia um valor de exemplo para esta métrica. Se o token não estiver na tela, oferece gerar um novo." aria-label="Copiar o comando de envio da métrica ' + esc(m.nome) + '">Copiar comando</button></span></h3>'
               + '<div class="mid">' + esc(m.id) + '</div>'
               + '<div class="mv">' + (m.ultimo ? num(m.ultimo.valor) + (m.unidade ? ' <small>' + esc(m.unidade) + '</small>' : '') : '–') + '</div>'
               + miniatura(m.serie.pontos, l.periodo)
@@ -9442,9 +9967,18 @@ data:
           if (a === 'copiar-token') { await copiar(S.token.token, el); return; }
           if (a === 'copiar-comando') { await copiar(comoEnviar(S.token.id, S.token.token), el); return; }
           if (a === 'copiar-envio') {
-            // O banco só tem o hash: o token de verdade entra no comando apenas enquanto está na tela.
+            // O banco só tem o hash: fora da tela, o token não pode ser recuperado, só trocado.
             const id = el.dataset.id;
-            await copiar(comoEnviar(id, S.token && S.token.id === id ? S.token.token : '<token>'), el);
+            if (S.token && S.token.id === id) { await copiar(comoEnviar(id, S.token.token), el); return; }
+            if (!confirm('O token da métrica ' + id + ' não fica guardado e não pode ser mostrado de novo.\n\n'
+              + 'OK: gera um token novo e copia o comando pronto. O token atual deixa de funcionar, e quem já envia valores precisa receber o novo.'
+              + (S.token ? ' O token da métrica ' + S.token.id + ', que está na tela, some: guarde-o antes.' : '')
+              + '\n\nCancelar: mantém o token atual e copia o comando com <token> no lugar dele.')) { await copiar(comoEnviar(id, '<token>'), el); return; }
+            S.token = await C.api('POST', 'metricas/' + encodeURIComponent(id) + '/token', {});
+            pintar();
+            window.scrollTo(0, 0);
+            // A página foi redesenhada: a resposta aparece no botão da caixa do token.
+            await copiar(comoEnviar(id, S.token.token), raiz.querySelector('[data-macao="copiar-comando"]'));
             return;
           }
           if (a === 'fechar-token') { S.token = null; pintar(); return; }
@@ -9544,3 +10078,23 @@ data:
         }
       };
     })();
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mission-control-httpd
+  labels:
+    app.kubernetes.io/part-of: lateralshield-mission-control
+data:
+  zz-lateralshield.conf: |
+    # Reforço do Apache httpd do Mission Control.
+    #
+    # O httpd responde ao método TRACE sozinho, antes do .htaccess e do index.php:
+    # sem esta diretiva, a resposta sai sem autenticação e devolve os cabeçalhos da
+    # requisição. A diretiva não é aceita em .htaccess, por isso fica neste arquivo.
+    TraceEnable off
+
+    # Não informa as versões do httpd e do OpenSSL no cabeçalho Server nem nas
+    # páginas de erro.
+    ServerTokens Prod
+    ServerSignature Off

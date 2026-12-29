@@ -8,9 +8,9 @@ Painel de avaliação do LateralShield: uma página única, com menu fixo à esq
 | **Topologia de ataque** | Desenho animado dos caminhos de movimentação lateral do [modelo de ameaça](../docs/modelo-de-ameaca.md): cada caminho aparece aberto, parcial ou mitigado conforme a situação dos seus controles |
 | **Controles** | Os controles do catálogo, com filtros por tecnologia, pilar, prioridade e situação. Cada um abre com o problema, o benefício e os comandos de avaliação, que são somente leitura |
 | **Matriz 80/20** | As três notas de cada controle (benefício, impacto e esforço) e a matriz de benefício × custo de implantação, com a cor de cada controle indicando a situação registrada |
-| **Mitigação imediata** | O quarto pilar: as [CVEs críticas da Red Hat](../docs/cves-criticas.md) dos últimos 60 dias que afetam as tecnologias do projeto, com os produtos afetados, os advisories, a situação no ambiente, o responsável e o prazo de cada uma. Ver [mitigação imediata](../docs/mitigacao-imediata.md) |
+| **Mitigação imediata** | O quarto pilar: as [CVEs críticas da Red Hat](../docs/cves-criticas.md) dos últimos 60 dias que afetam as tecnologias do projeto, com os produtos afetados, os advisories, a situação no ambiente, o responsável e o prazo de cada uma, com filtros e [atualização da lista](#lista-de-cves) pela própria página. Ver [mitigação imediata](../docs/mitigacao-imediata.md) |
 | **Processos** | As perguntas de pessoas e processos, com resposta `sim`, `parcial` ou `não`. Sem nota e sem nível de maturidade |
-| **Plano de ação** | Itens do guia de crise marcados como `no plano de ação`, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, perguntas com resposta `não` ou `parcial` e [itens acrescentados manualmente](#itens-manuais-do-plano-de-ação), com responsável, prazo e destaque para o que venceu |
+| **Plano de ação** | Itens do guia de crise marcados como `no plano de ação`, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, perguntas com resposta `não` ou `parcial` e [itens acrescentados manualmente](#itens-manuais-do-plano-de-ação), com prioridade, responsável, prazo, [ordenação e filtros](#prioridade-e-ordem-do-plano-de-ação) e destaque para o que venceu |
 | **Sala de crise** | O [guia de crise](../docs/guia-de-crise.md) como checklist marcável, com situação, responsável e registro por item, e o texto completo das [recomendações gerais para incidentes](../docs/recomendacoes-para-incidentes.md), sem sair da página |
 | **Emergency Shield** | O que é o [Emergency Shield](../docs/emergency-shield.md), o resultado em teste e como pedir acesso. Nada é registrado nesta seção |
 | **DNS Intelligence** | Opcional: o que os sensores DNS observaram nos ambientes, com rankings, navegação de cluster a hostname, domínios com sinais de comportamento suspeito e comparação de antes e depois de um controle. Ver [DNS Intelligence](../dns-intelligence/README.md) |
@@ -25,6 +25,7 @@ A visão geral mostra um índice de 0 a 100 e um nível de 1 a 5, para acompanha
 
 - O índice é a parcela dos controles aplicáveis que já está aplicada, com peso 3, 2 e 1 para as prioridades 1, 2 e 3 da matriz 80/20.
 - Controle `não avaliado`, `exposto` ou `em implantação` conta como não aplicado. Controle marcado como `não se aplica` sai da conta.
+- Quando o ambiente não usa uma tecnologia, o botão "Categoria não se aplica", ao lado do nome dela na seção Controles, marca todos os controles da categoria de uma vez, inclusive os que um filtro esconde. A situação que cada um tinha é substituída, depois de uma confirmação; responsável, prazo e observações ficam. "Voltar a avaliar a categoria" devolve todos a `não avaliado`. O registro é por controle: um controle novo que entrar no catálogo nessa categoria aparece como `não avaliado`. As CVEs da mitigação imediata não são alteradas.
 - Os [controles opcionais](../docs/metodologia.md#controles-opcionais) não entram no índice nem no marco "Tudo avaliado": só se aplicam quando a justificativa registrada no controle existe no ambiente. Eles aparecem na lista com o rótulo "Opcional" e têm filtro próprio.
 - Os níveis começam em 0, 20, 40, 65 e 90 pontos: Inicial, Básico, Intermediário, Avançado e Consolidado. As faixas são uma convenção do painel, e não uma escala de mercado.
 - As perguntas de processo e as CVEs da mitigação imediata **não entram** no índice. As perguntas continuam sem nota.
@@ -45,6 +46,15 @@ O desenho parte de cinco pontos de entrada já invadidos e mostra até onde o in
 Um clique em um escudo ou em um sinal de detecção abre os controles do caminho, e a situação pode ser registrada ali mesmo. Os botões "Com a prioridade 1 aplicada" e seguintes simulam o resultado sem gravar nada.
 
 O desenho reflete a situação registrada, e não um teste do ambiente: não há varredura nem verificação automática.
+
+## Prioridade e ordem do plano de ação
+
+Cada linha do plano, de qualquer origem, pode receber uma prioridade da equipe: `alta`, `média` ou `baixa`. Ela é escolhida na própria tabela e fica guardada com o item.
+
+- O plano sai na ordem dessa prioridade, na página, na visão geral e nos relatórios. O que não tem prioridade fica no fim. Entre iguais, vale a ordem de origem: guia de crise, CVEs, controles pela prioridade 80/20, perguntas e itens manuais.
+- Um clique no título de uma coluna ordena por ela, e outro inverte. Os filtros mostram uma prioridade, o que venceu e o que está sem responsável ou sem prazo. A ordem escolhida e os filtros valem só para quem está olhando, enquanto a página está aberta, e não mudam os relatórios.
+- A prioridade do plano **não altera** a prioridade 80/20, que vem do catálogo e aparece na coluna "80/20", nem entra no nível de proteção.
+- Um item que sai do plano mantém a prioridade, e volta com ela se for reaberto. "Zerar para um novo incidente" limpa a dos itens do guia de crise.
 
 ## Itens manuais do plano de ação
 
@@ -106,7 +116,7 @@ curl -sS -X POST 'https://<endereço do Mission Control>/api/metricas/coleta' \
 | `422` | Falta um campo, o valor não é um número ou a data é inválida, está no futuro ou é anterior à retenção |
 | `429` | Mais valores por minuto do que o limite da métrica. Tente de novo depois do tempo indicado em `Retry-After` |
 
-- O token **só envia valores da própria métrica**: não lê dados, não altera nada e não serve para outra métrica. A senha do painel não serve para enviar. No banco fica apenas o hash do token; se ele for perdido, "Trocar o token" gera outro e invalida o anterior.
+- O token **só envia valores da própria métrica**: não lê dados, não altera nada e não serve para outra métrica. A senha do painel não serve para enviar. No banco fica apenas o hash do token; se ele for perdido, "Trocar o token" gera outro e invalida o anterior. O botão "Copiar comando", na lista, copia o `curl` com o token enquanto ele está na tela. Depois disso, pergunta se deve gerar um token novo ou copiar o comando com `<token>` no lugar.
 - Há um valor por métrica e por instante: reenviar o mesmo `data_hora` **corrige** o valor, e não conta duas vezes. Isso também permite carregar um histórico, dentro da retenção.
 - O painel mostra, por métrica, o último valor, a média, o mínimo e o máximo do período, e a comparação com o **período anterior de mesma duração**. Os períodos prontos vão de 24 horas a 1 ano, e há o período escolhido à mão. A série aparece como chegou enquanto couber no gráfico; acima disso é agrupada por minuto, hora, dia ou mês, com a faixa entre o mínimo e o máximo. Os agrupamentos por dia e por mês seguem o UTC.
 - "O que é melhor" (`menor`, `maior` ou indiferente) define quando a variação é chamada de melhora. Sem isso, o painel diz só que o número subiu ou desceu.
@@ -173,8 +183,8 @@ oc rollout status deploy/mission-control
 
 - Os comandos agem no projeto atual do `oc`. Aplicado em outro projeto, o manifesto cria uma segunda instalação, vazia, em vez de atualizar a existente. `oc project`, sem argumentos, mostra o projeto atual.
 - As respostas ficam no banco e não são afetadas. Só o Deployment `mission-control` reinicia: o MySQL, o volume e a senha do `admin` continuam como estavam.
-- Quando uma versão nova precisa de uma coluna a mais no banco, a aplicação a acrescenta sozinha no primeiro acesso, sem alterar os registros que já existem. Foi assim com o texto dos itens manuais do plano de ação.
-- A página e o código chegam por ConfigMaps, que o pod relê sozinho em cerca de um minuto. O reinício garante que a versão nova entre de imediato.
+- Quando uma versão nova precisa de uma coluna a mais no banco, a aplicação a acrescenta sozinha no primeiro acesso, sem alterar os registros que já existem. Foi assim com o texto dos itens manuais e com a prioridade do plano de ação.
+- A página e o código chegam por ConfigMaps, que o pod relê sozinho em cerca de um minuto. O reinício garante que a versão nova entre de imediato, e é obrigatório quando a configuração do httpd muda.
 - Para aplicar uma versão que ainda não está na `main` do GitHub, use o arquivo de uma cópia do repositório: `oc apply -f mission-control/openshift/mission-control.yaml`.
 - Depois, recarregue a página no navegador.
 - O rodapé do menu diz onde as respostas estão: "Servidor" e "banco MySQL" nesta instalação. "Modo local" significa que elas estão só naquele navegador.
@@ -214,6 +224,24 @@ oc exec deploy/mission-control-mysql -- /bin/sh -c \
 
 O relatório mostra onde o ambiente é mais frágil. **Guarde-o com acesso restrito** e não o versione com dados reais.
 
+## Lista de CVEs
+
+A instalação começa com a lista de CVEs que veio no manifesto. A seção "Mitigação imediata" instala uma mais nova, sem reaplicar o manifesto, de duas formas:
+
+| Botão | O que faz |
+|---|---|
+| **Atualizar lista** | O **navegador** baixa o [cves-criticas.json](cves-criticas.json) publicado na `main` do GitHub e o envia ao servidor. O pod não precisa de saída para a internet |
+| **Importar arquivo** | Instala o mesmo arquivo, levado por alguém para um ambiente sem acesso à internet |
+
+- A página só faz essa conexão externa quando alguém clica no botão. Nenhum dado da avaliação é enviado, mas o GitHub recebe o endereço IP de quem clicou, como em qualquer acesso.
+- O servidor valida cada campo e recusa o arquivo inteiro se algo estiver fora do formato. A validação confere a forma, e não a origem: importe só o arquivo publicado pelo projeto.
+- Vale sempre a lista mais recente, entre a instalada e a que veio no manifesto. Uma lista mais antiga que a em uso é recusada.
+- Os registros não mudam. Uma CVE que sai da lista com registro continua em "Fora da janela, com registro".
+- A lista instalada vale para todos os usuários e para os relatórios em PDF e Excel. Ela não faz parte da cópia de segurança em JSON, e a importação da cópia não a apaga.
+- Em modo local, a lista fica guardada no navegador.
+
+Os filtros da seção (tecnologia, situação no ambiente, correção, componente e busca por texto) se combinam e mudam só o que aparece na tela, e não o relatório. "Com produto sem correção" mostra as CVEs em que ao menos um produto afetado não tem correção publicada; com uma tecnologia escolhida, só os produtos dela são considerados. O componente é o começo da descrição dada pela Red Hat.
+
 ## Cópia de segurança
 
 O botão **Exportar JSON**, em "Relatório e dados", baixa a cópia completa do que foi registrado: os dados da avaliação (organização, ambiente, responsável, início e observações) e, para cada controle, pergunta, item do guia de crise, CVE e item manual do plano de ação, a situação, o responsável, o prazo, as observações e a data e o autor da última alteração. O item manual leva também o seu texto.
@@ -236,32 +264,38 @@ A cópia vale entre os dois modos: um arquivo exportado no navegador, em modo lo
 
 ## Manutenção
 
-Dois arquivos são **gerados** e não devem ser editados à mão:
+Estes arquivos são **gerados** e não devem ser editados à mão:
 
 | Arquivo | Gerado a partir de |
 |---|---|
 | `web/data.js` | `catalogo/`, `docs/avaliacao-de-processos.md`, a tabela de logs de `docs/metodologia.md` e a tabela de caminhos de `docs/modelo-de-ameaca.md` |
 | `web/data-crise.js` | `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, `docs/cves-criticas.md`, `docs/mitigacao-imediata.md` e `docs/emergency-shield.md`. Fica separado de `data.js` só para caber nos ConfigMaps; a página carrega os dois |
-| `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/`, em cinco ConfigMaps: página e código, dados, dados da sala de crise, DNS Intelligence e métricas de sucesso |
+| `cves-criticas.json` | `docs/cves-criticas.md`. É o arquivo que as instalações baixam ou importam para atualizar a [lista de CVEs](#lista-de-cves) |
+| `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/` e `httpd/`, em oito ConfigMaps: página e código, relatório, dados, dados da sala de crise, lista de CVEs, DNS Intelligence, métricas de sucesso e configuração do httpd |
 
 ```bash
-python3 scripts/mission_control.py           # regenera os dois
+python3 scripts/mission_control.py           # regenera todos
 python3 scripts/mission_control.py --check   # falha se estiverem desatualizados (usado no CI)
 ```
 
-Rode o script sempre que um controle, uma pergunta, a lista de CVEs críticas ou um arquivo de `web/` mudar. A lista de CVEs é regenerada antes, por `python3 scripts/cves_criticas.py`, que consulta a API pública da Red Hat; a página avisa quando a lista instalada tem mais de dez dias. Para levar a mudança a uma instalação, veja [Atualizar uma instalação](#atualizar-uma-instalação).
+Rode o script sempre que um controle, uma pergunta, a lista de CVEs críticas ou um arquivo de `web/` ou `httpd/` mudar. A lista de CVEs é regenerada antes, por `python3 scripts/cves_criticas.py`, que consulta a API pública da Red Hat; a página avisa quando a lista instalada tem mais de dez dias. Uma lista nova chega às instalações pela própria página, como descrito em [Lista de CVEs](#lista-de-cves). Para levar as demais mudanças a uma instalação, veja [Atualizar uma instalação](#atualizar-uma-instalação).
 
 | Arquivo | Papel |
 |---|---|
 | `web/index.html` | A página. Funciona sozinha, com `data.js` e `data-crise.js` |
 | `web/index.php` | Autenticação, API e roteamento. Todas as requisições passam por ele |
 | `web/relatorio.php` | Geração do PDF e da planilha, sem bibliotecas externas |
+| `web/cves.php` | Lista de CVEs: validação, tabela `mc_cves` e escolha da lista em vigor |
+| `web/cves.js` | Lista de CVEs: a seção "Mitigação imediata", com os filtros e a atualização |
 | `web/dns.php` | DNS Intelligence: ingestão das amostras, migrações das tabelas `mc_dns_*`, heurísticas e consultas do painel. Opcional: sem ele, o `index.php` segue funcionando |
 | `web/dns.js` | DNS Intelligence: a seção da página. Carregado pelo `index.html` quando existe |
 | `web/metricas.php` | Métricas de sucesso: criação das métricas e dos tokens, ingestão dos valores, migrações das tabelas `mc_met_*` e consultas do painel. Opcional: sem ele, o `index.php` segue funcionando |
 | `web/metricas.js` | Métricas de sucesso: a seção da página. Carregado pelo `index.html` quando existe |
 | `testes/test_metricas.py` | Testes de integração da API das métricas, com o servidor PHP local e SQLite |
+| `testes/test_cves.py` | Testes de integração da atualização da lista de CVEs, com o servidor PHP local e SQLite |
 | `web/.htaccess` | Encaminha tudo para o `index.php` |
+| `httpd/zz-lateralshield.conf` | Reforço do Apache httpd: desliga o método `TRACE`, que o httpd responderia sem autenticação, e omite as versões no cabeçalho `Server` |
+| `testes/test_httpd.py` | Testes do reforço do httpd, com a imagem de verdade (exigem docker ou podman) |
 | `openshift/base.yaml` | Secrets, MySQL, Deployment, Service, Route e NetworkPolicies |
 | `Containerfile` | Imagem única, para uso fora do OpenShift |
 
@@ -279,6 +313,8 @@ A situação `no plano de ação` do guia de crise (página, PDF e planilha), o 
 
 A seção de mitigação imediata, o plano de ação e os relatórios com CVEs, e a cópia de segurança (exportar, aviso de sobrescrita, restauração com data e autor, recusa de arquivos inválidos) foram conferidos no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, e também em modo local. A lista de CVEs foi gerada com uma consulta real à API da Red Hat.
 
+A atualização da lista de CVEs (sem internet, mesma lista, lista nova, lista mais antiga, arquivo errado) e os filtros foram conferidos no Chrome, em modo local e contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, com a resposta do GitHub simulada. A validação da API tem testes automatizados. O download do arquivo publicado de verdade e a atualização em um cluster OpenShift não foram conferidos.
+
 A seção DNS Intelligence foi conferida no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, com amostras enviadas pelo sensor de verdade (em contêiner e sob o systemd) e com amostras derivadas das fixtures. Os testes automatizados da API rodam com o servidor PHP local e SQLite. Não foi conferida com dezenas de sensores nem com meses de histórico.
 
 Os itens manuais do plano de ação (criar, editar, concluir, remover, relatórios e cópia de segurança) foram conferidos no Chrome e pela API, em modo local, com o servidor PHP local e SQLite e contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais. Nos dois bancos, a coluna nova foi acrescentada a tabelas no formato da versão anterior, com os registros preservados; no MySQL, o banco tinha sido criado pela própria versão anterior. Não foram conferidos em um cluster OpenShift nem com o `rhel9/mysql-80` do manifesto.
@@ -286,5 +322,7 @@ Os itens manuais do plano de ação (criar, editar, concluir, remover, relatóri
 As métricas de sucesso (criar, enviar, validação, tokens, séries agrupadas, comparação com o período anterior, marcadores, CSV, remoção e componente desligado) têm testes automatizados, que rodam com o servidor PHP local e SQLite. A seção foi conferida no Chromium e pela API contra a imagem `ubi9/php-82` e um MariaDB 11 em contêineres locais, com cerca de 1.200 valores enviados pela API. Não foi conferida em Firefox nem em Safari, com centenas de métricas ou com anos de histórico.
 
 Em um cluster de laboratório (ROSA, OpenShift 4.22), a atualização de uma instalação existente criou as tabelas `mc_met_*` no `rhel9/mysql-80` sem afetar as respostas guardadas, e o envio pela rota HTTPS foi conferido com uma métrica temporária: valor aceito com e sem `data_hora`, e recusado com o token de outra métrica, com valor em texto e sem token. A seção da página não foi conferida no navegador contra esse cluster.
+
+O reforço do httpd (`TRACE` desligado e cabeçalho `Server` sem versões) tem testes automatizados contra a `ubi9/php-82`, com o arquivo montado como no manifesto e pela imagem do `Containerfile`. A montagem do ConfigMap em um cluster OpenShift não foi conferida.
 
 O manifesto foi aplicado em um cluster de laboratório (ROSA, OpenShift 4.22) para **atualizar** uma instalação existente: os três ConfigMaps foram lidos pelo pod, a rota HTTPS respondeu, a aplicação continuou falando com o `rhel9/mysql-80` sob as NetworkPolicies e as respostas guardadas no volume não foram afetadas. Uma instalação do zero com esta versão do manifesto, e outras versões do OpenShift, não foram conferidas.

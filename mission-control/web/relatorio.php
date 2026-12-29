@@ -22,6 +22,7 @@ const MC_ROTULOS = [
     'mitigado' => 'Mitigado',
     'corrigido' => 'Corrigido',
 ];
+const MC_ROTULOS_PLANO = ['alta' => 'Alta', 'media' => 'Média', 'baixa' => 'Baixa', '' => ''];
 const MC_CORES = [
     'exposto' => [0.70, 0, 0],
     'nao' => [0.70, 0, 0],
@@ -52,7 +53,7 @@ function montar_relatorio(array $dados, array $estado): array
 {
     $itens = $estado['itens'] ?? [];
     $hoje = gmdate('Y-m-d');
-    $vazio = ['responsavel' => '', 'prazo' => '', 'nota' => '', 'atualizado_em' => ''];
+    $vazio = ['responsavel' => '', 'prazo' => '', 'nota' => '', 'atualizado_em' => '', 'prioridade_plano' => ''];
     $tecnologias = array_column($dados['tecnologias'], 'nome', 'id');
 
     $r = [
@@ -78,7 +79,7 @@ function montar_relatorio(array $dados, array $estado): array
         $r['contagem']['tecnologia'][$c['tecnologia']][$item['status']] = ($r['contagem']['tecnologia'][$c['tecnologia']][$item['status']] ?? 0) + 1;
         if (in_array($item['status'], ['exposto', 'em-implantacao'], true)) {
             $r['plano'][] = [
-                'id' => $c['id'], 'descricao' => $c['titulo'], 'status' => $item['status'], 'prioridade' => $c['prioridade'] ?? 'Opc.',
+                'id' => $c['id'], 'descricao' => $c['titulo'], 'status' => $item['status'], 'prioridade' => $c['prioridade'] ?? 'Opc.', 'no_plano' => $item['prioridade_plano'],
                 'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'],
                 'vencido' => $item['prazo'] !== '' && $item['prazo'] < $hoje,
             ];
@@ -97,7 +98,7 @@ function montar_relatorio(array $dados, array $estado): array
             $r['contagem']['processo'][$item['status']] = ($r['contagem']['processo'][$item['status']] ?? 0) + 1;
             if (in_array($item['status'], ['nao', 'parcial'], true)) {
                 $r['plano'][] = [
-                    'id' => 'Pergunta ' . $p['n'], 'descricao' => $p['pergunta'], 'status' => $item['status'], 'prioridade' => '',
+                    'id' => 'Pergunta ' . $p['n'], 'descricao' => $p['pergunta'], 'status' => $item['status'], 'prioridade' => '', 'no_plano' => $item['prioridade_plano'],
                     'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'],
                     'vencido' => $item['prazo'] !== '' && $item['prazo'] < $hoje,
                 ];
@@ -112,7 +113,7 @@ function montar_relatorio(array $dados, array $estado): array
             $r['crise'][] = $k;
             if ($k['item']['status'] === 'no-plano') {
                 $daCrise[] = [
-                    'id' => 'Crise ' . $k['n'], 'descricao' => sem_markdown($k['verificacao']), 'status' => 'no-plano', 'prioridade' => '',
+                    'id' => 'Crise ' . $k['n'], 'descricao' => sem_markdown($k['verificacao']), 'status' => 'no-plano', 'prioridade' => '', 'no_plano' => $k['item']['prioridade_plano'],
                     'responsavel' => $k['item']['responsavel'], 'prazo' => $k['item']['prazo'], 'nota' => $k['item']['nota'],
                     'vencido' => $k['item']['prazo'] !== '' && $k['item']['prazo'] < $hoje,
                 ];
@@ -139,7 +140,7 @@ function montar_relatorio(array $dados, array $estado): array
         $r['mitigacao']['cves'][] = $v;
         if (in_array($v['item']['status'], ['exposto', 'mitigado'], true)) {
             $dasCves[] = [
-                'id' => $v['id'], 'descricao' => $v['descricao'], 'status' => $v['item']['status'], 'prioridade' => '',
+                'id' => $v['id'], 'descricao' => $v['descricao'], 'status' => $v['item']['status'], 'prioridade' => '', 'no_plano' => $v['item']['prioridade_plano'],
                 'responsavel' => $v['item']['responsavel'], 'prazo' => $v['item']['prazo'], 'nota' => $v['item']['nota'],
                 'vencido' => $v['item']['prazo'] !== '' && $v['item']['prazo'] < $hoje,
             ];
@@ -156,7 +157,7 @@ function montar_relatorio(array $dados, array $estado): array
         $r['acoes'][] = $item;
         if ($item['status'] !== 'feito') {
             $manuais[] = [
-                'id' => 'Ação manual', 'descricao' => $item['titulo'], 'status' => $item['status'], 'prioridade' => '',
+                'id' => 'Ação manual', 'descricao' => $item['titulo'], 'status' => $item['status'], 'prioridade' => '', 'no_plano' => $item['prioridade_plano'],
                 'responsavel' => $item['responsavel'], 'prazo' => $item['prazo'], 'nota' => $item['nota'], 'vencido' => $item['vencido'],
             ];
         }
@@ -164,6 +165,9 @@ function montar_relatorio(array $dados, array $estado): array
 
     // O que saiu da sala de crise abre o plano: é o que ficou em aberto de um incidente. Depois, as CVEs críticas.
     $r['plano'] = array_merge($daCrise, $dasCves, $r['plano'], $manuais);
+    // A prioridade dada pela equipe vem primeiro. Entre iguais, vale a ordem acima (o usort do PHP 8 é estável).
+    $noPlano = array_flip(array_keys(MC_ROTULOS_PLANO));
+    usort($r['plano'], fn ($a, $b) => $noPlano[$a['no_plano']] <=> $noPlano[$b['no_plano']]);
 
     foreach ($dados['logs'] as $log) {
         $c = $r['controles'][$log['id']] ?? null;
@@ -510,15 +514,16 @@ function relatorio_pdf(array $r): string
     if (!$r['plano']) {
         $pdf->paragrafo('Nenhuma lacuna registrada até o momento.', 9, false, $cinza);
     } else {
-        $pdf->paragrafo('Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, por prioridade 80/20, perguntas de processo com resposta "não" ou "parcial" e itens acrescentados manualmente que ainda não foram concluídos.', 8.5, false, $cinza);
+        $pdf->paragrafo('Itens do guia de crise levados ao plano, CVEs críticas expostas ou apenas mitigadas, controles expostos ou em implantação, perguntas de processo com resposta "não" ou "parcial" e itens acrescentados manualmente que ainda não foram concluídos. A ordem é a da prioridade dada pela equipe. A coluna 80/20 é a prioridade do controle no catálogo.', 8.5, false, $cinza);
         $pdf->espaco(4);
         $pdf->tabela(
-            [62, 213.28, 70, 26, 90, 54],
-            ['Item', 'Lacuna', 'Situação', 'Pri.', 'Responsável', 'Prazo'],
+            [78, 155.28, 66, 60, 32, 74, 50],
+            ['Item', 'Lacuna', 'Situação', 'Prioridade', '80/20', 'Responsável', 'Prazo'],
             array_map(fn ($p) => [
                 ['t' => $p['id'], 'negrito' => true],
                 com_nota($p['descricao'], $p['nota']),
                 celula_status($p['status']),
+                ['t' => MC_ROTULOS_PLANO[$p['no_plano']], 'negrito' => $p['no_plano'] === 'alta'],
                 (string) $p['prioridade'],
                 $p['responsavel'] !== '' ? $p['responsavel'] : ['t' => 'sem responsável', 'cor' => [0.70, 0, 0]],
                 celula_prazo($p['prazo'], $p['vencido']),
@@ -773,9 +778,9 @@ function relatorio_xlsx(array $r): string
         ];
     }
 
-    $plano = [['Item', 'Lacuna', 'Situação', 'Prioridade', 'Responsável', 'Prazo', 'Vencido', 'Evidência e observações']];
+    $plano = [['Item', 'Lacuna', 'Situação', 'Prioridade no plano', 'Prioridade 80/20', 'Responsável', 'Prazo', 'Vencido', 'Evidência e observações']];
     foreach ($r['plano'] as $p) {
-        $plano[] = [$p['id'], $p['descricao'], MC_ROTULOS[$p['status']], $p['prioridade'], $p['responsavel'], data_br($p['prazo']), $p['vencido'] ? 'sim' : '', $p['nota']];
+        $plano[] = [$p['id'], $p['descricao'], MC_ROTULOS[$p['status']], MC_ROTULOS_PLANO[$p['no_plano']], $p['prioridade'], $p['responsavel'], data_br($p['prazo']), $p['vencido'] ? 'sim' : '', $p['nota']];
     }
 
     $acoes = [['Item', 'Situação', 'Responsável', 'Prazo', 'Vencido', 'Observações', 'Atualizado em (UTC)']];
@@ -785,7 +790,7 @@ function relatorio_xlsx(array $r): string
 
     return gerar_xlsx([
         ['nome' => 'Resumo', 'larguras' => [34, 90], 'linhas' => $resumo],
-        ['nome' => 'Plano de ação', 'larguras' => [14, 60, 18, 11, 26, 12, 10, 60], 'linhas' => $plano, 'filtro' => true],
+        ['nome' => 'Plano de ação', 'larguras' => [14, 60, 18, 12, 11, 26, 12, 10, 60], 'linhas' => $plano, 'filtro' => true],
         ['nome' => 'Itens manuais', 'larguras' => [60, 18, 26, 12, 10, 60, 20], 'linhas' => $acoes, 'filtro' => true],
         ['nome' => 'Mitigação imediata', 'larguras' => [18, 7, 12, 60, 34, 20, 26, 12, 60, 20], 'linhas' => $mitigacao, 'filtro' => true],
         ['nome' => 'Controles', 'larguras' => [14, 56, 30, 11, 11, 20, 10, 11, 20, 26, 12, 60, 20, 16], 'linhas' => $controles, 'filtro' => true],

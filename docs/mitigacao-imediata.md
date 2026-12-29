@@ -44,7 +44,7 @@ Para cada CVE da lista:
 1. **O ambiente tem o produto e o componente?** Se não tem, registre "não se aplica", com a evidência. Não ter o pacote instalado é uma evidência; "achamos que não usamos" não é.
 2. **Há correção publicada para a versão em uso?** Aplique, em homologação e depois em produção, pelo procedimento de atualização do produto.
 3. **Não há correção, ou ela não pode ser aplicada agora?** Aplique a mitigação indicada pela Red Hat na página da CVE e reduza o alcance com os controles do catálogo. Registre "mitigado": a falha continua lá.
-4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção "Mitigação imediata".
+4. **Registre** a situação, o responsável e o prazo no Mission Control, na seção "Mitigação imediata". Os filtros por tecnologia, situação, correção e componente ajudam a dividir a lista entre as equipes.
 
 | Situação no ambiente | Quando usar |
 |---|---|
@@ -91,8 +91,8 @@ python3 scripts/mission_control.py    # leva a lista para o Mission Control
 
 - A consulta usa apenas a API pública da Red Hat, sem credenciais, e não envia nenhuma informação do ambiente.
 - O workflow `.github/workflows/cves-criticas.yml` roda os dois comandos todos os dias e grava o resultado no repositório quando a lista muda, ou uma vez por semana para renovar a data.
-- Uma instalação do Mission Control mostra a lista do dia em que o manifesto foi aplicado. Para atualizá-la, aplique o manifesto de novo, como descrito no [README](../README.md#atualização). A página avisa quando a lista tem mais de dez dias.
-- Em um ambiente sem acesso à internet, gere a lista em uma estação com acesso e leve o manifesto atualizado para dentro.
+- Uma instalação do Mission Control começa com a lista que veio no manifesto. Para trazer a mais recente, use o botão **Atualizar lista**, na seção "Mitigação imediata": não é preciso aplicar o manifesto de novo. A página avisa quando a lista tem mais de dez dias.
+- Em um ambiente sem acesso à internet, leve o arquivo [cves-criticas.json](../mission-control/cves-criticas.json) para dentro e use o botão **Importar arquivo**. Os detalhes estão no [README do Mission Control](../mission-control/README.md#lista-de-cves).
 
 ## O que este pilar não é
 

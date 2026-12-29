@@ -8,10 +8,12 @@ A partir do catálogo, dos documentos e da lista de CVEs críticas, gera:
     mission-control/web/data-crise.js               dados da sala de crise (incidentes,
                                                     guia de crise, mitigação imediata e
                                                     Emergency Shield)
+    mission-control/cves-criticas.json              lista de CVEs que uma instalação baixa,
+                                                    ou importa, para se atualizar
     mission-control/openshift/mission-control.yaml  manifesto pronto para "oc apply"
 
 Uso:
-    python3 scripts/mission_control.py           gera os três arquivos
+    python3 scripts/mission_control.py           gera os quatro arquivos
     python3 scripts/mission_control.py --check   falha se algum estiver desatualizado
 """
 import json
@@ -32,24 +34,36 @@ DADOS_CRISE = WEB / "data-crise.js"
 # nos ConfigMaps: a página e a API juntam os dois arquivos em um objeto só.
 CHAVES_CRISE = ("incidentes", "crise", "mitigacao", "shield")
 BASE = MC / "openshift" / "base.yaml"
+# A lista de CVEs em um arquivo só: é o que a página baixa, ou importa, para se atualizar.
+LISTA_CVES = MC / "cves-criticas.json"
 MANIFESTO = MC / "openshift" / "mission-control.yaml"
 
 # Endereço público do repositório, usado nos links da página quando ela roda em servidor.
 REPOSITORIO = "https://github.com/LucianoRed/lateralshield"
+
+LISTA_CVES_URL = REPOSITORIO.replace("github.com", "raw.githubusercontent.com") + "/main/mission-control/cves-criticas.json"
 
 NOMES_CURTOS = {"openshift": "OpenShift", "rhel": "RHEL", "jboss-eap": "JBoss EAP", "aap": "AAP", "geral": "Geral"}
 
 # Um ConfigMap aplicado com "oc apply" guarda uma cópia de si mesmo em uma anotação
 # limitada a 262144 bytes. Por isso os arquivos são divididos em mais de um ConfigMap.
 CONFIGMAPS = {
-    "mission-control-web": ["index.html", "index.php", "relatorio.php", ".htaccess"],
+    "mission-control-web": ["index.html", "index.php", ".htaccess"],
+    # Relatório em PDF e Excel: separado só para caber no limite.
+    "mission-control-relatorio": ["relatorio.php"],
     "mission-control-dados": ["data.js"],
     "mission-control-dados-crise": ["data-crise.js"],
+    # Seção "Mitigação imediata": a lista de CVEs, os filtros e a atualização.
+    "mission-control-cves": ["cves.php", "cves.js"],
     # DNS Intelligence, componente opcional: API de ingestão e painel.
     "mission-control-dns": ["dns.php", "dns.js"],
     # Métricas de sucesso, componente opcional: API de ingestão e painel.
     "mission-control-metricas": ["metricas.php", "metricas.js"],
+    # Configuração do Apache httpd. Não faz parte da página: é montada à parte.
+    "mission-control-httpd": ["zz-lateralshield.conf"],
 }
+# Arquivos dos ConfigMaps que não ficam em mission-control/web/.
+FORA_DA_WEB = {"zz-lateralshield.conf": MC / "httpd" / "zz-lateralshield.conf"}
 LIMITE_CONFIGMAP = 200_000
 
 
@@ -363,7 +377,7 @@ def ler_mitigacao():
         if not sec.get(titulo):
             falhar(f"{pagina}: seção '{titulo}' ausente")
     return {
-        "arquivo": arquivo, "pagina": pagina, "gerada": lista["gerada"],
+        "arquivo": arquivo, "pagina": pagina, "lista_url": LISTA_CVES_URL, "gerada": lista["gerada"],
         "janela_dias": cves_criticas.JANELA_DIAS, "nota_minima": cves_criticas.NOTA_MINIMA,
         "como_usar": links_para_raiz(sec["Como usar"], pagina),
         "sem_correcao": links_para_raiz(sec["Quando não há correção"], pagina),
@@ -389,6 +403,9 @@ def gerar_dados():
         "shield": ler_shield(),
         "ameacas": ler_ameacas(controles),
     }
+    # O mesmo conteúdo de data-crise.js, no formato que cves.php e cves.js validam.
+    lista = {"formato": "lateralshield-cves", "versao": 1,
+             **{k: dados["mitigacao"][k] for k in ("gerada", "janela_dias", "nota_minima", "cves")}}
     crise = {"aviso": dados["aviso"], **{k: dados.pop(k) for k in CHAVES_CRISE}}
 
     def js(obj):
@@ -399,21 +416,21 @@ def gerar_dados():
     principal = "// " + dados["aviso"] + "\nwindow.LS_DADOS = " + js(dados) + ";\n"
     # Carregado depois de data.js: completa o mesmo objeto.
     complemento = "// " + dados["aviso"] + "\nObject.assign(window.LS_DADOS, " + js(crise) + ");\n"
-    return principal, complemento
+    return principal, complemento, json.dumps(lista, ensure_ascii=False, indent=1) + "\n"
 
 
 def bloco_yaml(nome, conteudo, recuo="    "):
     """Devolve o conteúdo como bloco literal YAML ('|')."""
     if "\t" in conteudo:
-        falhar(f"mission-control/web/{nome}: contém tabulação; use espaços")
+        falhar(f"{nome}: contém tabulação; use espaços")
     if not conteudo.endswith("\n") or conteudo.endswith("\n\n"):
-        falhar(f"mission-control/web/{nome}: o arquivo deve terminar com exatamente uma quebra de linha")
+        falhar(f"{nome}: o arquivo deve terminar com exatamente uma quebra de linha")
     linhas = conteudo[:-1].split("\n")
     if linhas[0][:1] in (" ", ""):
-        falhar(f"mission-control/web/{nome}: a primeira linha não pode ser vazia nem começar com espaço")
+        falhar(f"{nome}: a primeira linha não pode ser vazia nem começar com espaço")
     for n, linha in enumerate(linhas, 1):
         if linha != linha.rstrip():
-            falhar(f"mission-control/web/{nome}:{n}: espaço no fim da linha")
+            falhar(f"{nome}:{n}: espaço no fim da linha")
     return "\n".join(recuo + linha if linha else "" for linha in linhas) + "\n"
 
 
@@ -427,7 +444,7 @@ def gerar_manifesto(gerados):
         falhar("mission-control/openshift/base.yaml: não fixe o namespace dos recursos")
     partes = [
         "# GERADO por scripts/mission_control.py. Não edite manualmente.\n"
-        "# Fontes: mission-control/openshift/base.yaml e mission-control/web/.\n"
+        "# Fontes: mission-control/openshift/base.yaml, mission-control/web/ e mission-control/httpd/.\n"
         "#\n"
         "# Os recursos não fixam o namespace: vão para o projeto atual do oc.\n"
         "#\n"
@@ -443,7 +460,7 @@ def gerar_manifesto(gerados):
         )
         tamanho = 0
         for arquivo in arquivos:
-            conteudo = gerados.get(arquivo) or (WEB / arquivo).read_text(encoding="utf-8")
+            conteudo = gerados.get(arquivo) or FORA_DA_WEB.get(arquivo, WEB / arquivo).read_text(encoding="utf-8")
             tamanho += len(conteudo.encode("utf-8"))
             cm += f"  {arquivo}: |\n" + bloco_yaml(arquivo, conteudo)
         if tamanho > LIMITE_CONFIGMAP:
@@ -453,9 +470,9 @@ def gerar_manifesto(gerados):
 
 
 def main():
-    dados_js, crise_js = gerar_dados()
+    dados_js, crise_js, lista_json = gerar_dados()
     gerados = {DADOS.name: dados_js, DADOS_CRISE.name: crise_js}
-    saidas = {DADOS: dados_js, DADOS_CRISE: crise_js, MANIFESTO: gerar_manifesto(gerados)}
+    saidas = {DADOS: dados_js, DADOS_CRISE: crise_js, LISTA_CVES: lista_json, MANIFESTO: gerar_manifesto(gerados)}
     if "--check" in sys.argv:
         velhos = [c for c, t in saidas.items() if not c.exists() or c.read_text(encoding="utf-8") != t]
         for caminho in velhos:
