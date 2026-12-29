@@ -1,7 +1,7 @@
 {
  "formato": "lateralshield-cves",
  "versao": 1,
- "gerada": "2026-12-23",
+ "gerada": "2026-12-28",
  "janela_dias": 60,
  "nota_minima": 9.5,
  "cves": [
@@ -525,45 +525,6 @@
      "advisories": [
       "RHSA-2026:115147",
       "RHSA-2026:115150"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "CVE-2026-133354",
-   "nota": 9.9,
-   "publicada": "2026-12-08",
-   "descricao": "openshift4/ose-operator-lifecycle-manager: openshift4/ose-operator-lifecycle-manager-rhel9: openshift5/ose-operator-lifecycle-manager-rhel9: rhoai/odh-rhel9-op…",
-   "tecnologias": [
-    "openshift"
-   ],
-   "grupos": [
-    {
-     "tecnologia": "openshift",
-     "situacao": "Correção publicada",
-     "produtos": [
-      "OpenShift 4.12",
-      "OpenShift 4.14",
-      "OpenShift 4.16",
-      "OpenShift 4.17",
-      "OpenShift 4.18",
-      "OpenShift 4.19",
-      "OpenShift 4.20",
-      "OpenShift 4.21",
-      "OpenShift 4.22",
-      "OpenShift 5.0"
-     ],
-     "advisories": [
-      "RHSA-2026:113735",
-      "RHSA-2026:113727",
-      "RHSA-2026:115936",
-      "RHSA-2026:116567",
-      "RHSA-2026:115817",
-      "RHSA-2026:113701",
-      "RHSA-2026:113687",
-      "RHSA-2026:113696",
-      "RHSA-2026:113671",
-      "RHSA-2026:108005"
      ]
     }
    ]
@@ -1409,54 +1370,6 @@
       "RHEL 7"
      ],
      "advisories": []
-    }
-   ]
-  },
-  {
-   "id": "CVE-2026-118348",
-   "nota": 9.6,
-   "publicada": "2026-10-27",
-   "descricao": "chromium-browser: skia: Improper input validation in Skia",
-   "tecnologias": [
-    "rhel"
-   ],
-   "grupos": [
-    {
-     "tecnologia": "rhel",
-     "situacao": "Fora do escopo de suporte",
-     "produtos": [
-      "RHEL 6",
-      "RHEL 7"
-     ],
-     "advisories": []
-    },
-    {
-     "tecnologia": "rhel",
-     "situacao": "Correção publicada",
-     "produtos": [
-      "RHEL 8",
-      "RHEL 8.4 Advanced Mission Critical Update Support",
-      "RHEL 8.4 Extended Update Support Long-Life Add-On",
-      "RHEL 8.6 Advanced Mission Critical Update Support",
-      "RHEL 8.6 Extended Update Support Long-Life Add-On",
-      "RHEL 8.8 Telecommunications Update Service",
-      "RHEL 8.8 Update Services for SAP Solutions",
-      "RHEL 9",
-      "RHEL 9.2 Update Services for SAP Solutions",
-      "RHEL 9.4 Update Services for SAP Solutions",
-      "RHEL 9.6 Extended Update Support"
-     ],
-     "advisories": [
-      "RHSA-2026:96080",
-      "RHSA-2026:104848",
-      "RHSA-2026:104849",
-      "RHSA-2026:104850",
-      "RHSA-2026:95194",
-      "RHSA-2026:98455",
-      "RHSA-2026:107652",
-      "RHSA-2026:107654",
-      "RHSA-2026:107653"
-     ]
     }
    ]
   }
