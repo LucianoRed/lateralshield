@@ -823,6 +823,33 @@ data:
         }
         menu();
       }
+      // O servidor consulta a API da Red Hat e guarda a lista. Devolve o que mudou.
+      let consultaDeCves = null;
+      function consultarCves(automatica) {
+        if (!consultaDeCves) {
+          consultaDeCves = (async () => {
+            const antes = MIT.cves.map(v => v.id);
+            adotarLista(await api('POST', 'cves/consultar', { automatica: !!automatica }));
+            MIT.falha = ''; menu();
+            const depois = MIT.cves.map(v => v.id);
+            return { novas: depois.filter(id => !antes.includes(id)).length, sairam: antes.filter(id => !depois.includes(id)).length };
+          })().finally(() => { consultaDeCves = null; });
+        }
+        return consultaDeCves;
+      }
+      // Uma vez por dia, na primeira vez em que alguém usa o painel. Se falhar, este navegador só tenta de novo no dia seguinte.
+      async function consultaDiaria() {
+        const dia = new Date().toISOString().slice(0, 10), chave = CHAVE + '-cves-falha';
+        if (modo !== 'servidor' || !MIT.consulta_ligada || MIT.gerada >= dia || consultaDeCves) return;
+        try { if (localStorage.getItem(chave) === dia) return; } catch (e) { /* sem armazenamento: tenta */ }
+        try { await consultarCves(true); } catch (e) {
+          MIT.falha = e.message;
+          try { localStorage.setItem(chave, dia); } catch (x) { /* sem armazenamento */ }
+        }
+        // Só redesenha se ninguém estiver com um item aberto ou preenchendo um campo.
+        const secao = location.hash.slice(1);
+        if (['', 'visao', 'mitigacao'].includes(secao) && !abertos.size && !pendentes.size && !document.querySelector('.sec input:focus,.sec textarea:focus,.sec select:focus')) DESENHAR[secao || 'visao']();
+      }
       function carregarCvesLocais() {
         try {
           const x = JSON.parse(localStorage.getItem(CHAVE_CVES) || 'null');
@@ -1693,7 +1720,7 @@ data:
       function mitigacao() {
         window.LS_CVES.desenhar({
           el: $('#s-mitigacao'), MIT: MIT, CVE: CVE, TEC: TEC, ROT: ROT, produtos: PRODUTOS, situacoes: SITUACOES.cve,
-          item: item, linha: linha, naJanela: cvesDaJanela, antigas: cvesAntigas, contar: contarCrise, instalar: instalarCves,
+          item: item, linha: linha, naJanela: cvesDaJanela, antigas: cvesAntigas, contar: contarCrise, instalar: instalarCves, consultar: consultarCves, baixar: baixar,
           esc: esc, md: md, link: link, cabecalho: cabecalho, barra: barra, legenda: legenda, dataBR: dataBR, notaBR: notaBR, diasDesde: diasDesde
         });
       }
@@ -2166,7 +2193,7 @@ data:
       document.addEventListener('scroll', () => { tip.style.display = 'none'; }, true);
       $('#pw').addEventListener('submit', trocarSenha);
       $('#pw-cancelar').addEventListener('click', () => $('#veu').classList.remove('on'));
-      window.addEventListener('hashchange', navegar);
+      window.addEventListener('hashchange', () => { navegar(); consultaDiaria(); });
       window.addEventListener('beforeunload', ev => { if (pendentes.size) { ev.preventDefault(); ev.returnValue = ''; } });
 
       // ---------------------------------------------------------------- início
@@ -2187,6 +2214,7 @@ data:
               if (j.deve_trocar) { menu(); rodape(); abrirSenha(true); return; }
               E.meta = j.meta || {}; E.itens = j.itens || {};
               if (j.cves) adotarLista(j.cves);
+              MIT.consulta_ligada = !!j.cves_consulta;
             } else if (r.status !== 404) {
               // Página de erro de um roteador ou proxy, durante um reinício por exemplo. Cair em modo local aqui
               // mostraria a avaliação vazia e gravaria as respostas só no navegador.
@@ -2199,6 +2227,7 @@ data:
         adotarItens();
         rodape();
         navegar();
+        consultaDiaria();
       }
       iniciar();
     })();
@@ -2591,9 +2620,7 @@ data:
         header("Content-Type: $tipo");
         header('Cache-Control: no-cache');
         if ($tipo === 'text/html; charset=utf-8') {
-            // A única conexão externa da página é a que baixa a lista de CVEs, quando alguém pede.
-            $lista = dados()['mitigacao']['lista_url'];
-            header("Content-Security-Policy: default-src 'self'; connect-src 'self' $lista; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'");
+            header("Content-Security-Policy: default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'");
         }
         readfile(__DIR__ . '/' . $nome);
         exit;
@@ -2693,11 +2720,14 @@ data:
         }
 
         if ($metodo === 'GET' && $rota === '/api/estado') {
-            responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas, 'cves' => cve_instalada($pdo)]);
+            responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas, 'cves' => cve_instalada($pdo), 'cves_consulta' => cve_api() !== '']);
         }
 
         if ($metodo === 'PUT' && $rota === '/api/cves') {
             cve_instalar($pdo, $sessao['usuario']);
+        }
+        if ($metodo === 'POST' && $rota === '/api/cves/consultar') {
+            cve_atualizar($pdo, $sessao['usuario'], (corpo_json()['automatica'] ?? false) === true);
         }
 
         if ($metodo === 'PUT' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {
@@ -5454,7 +5484,6 @@ data:
      "mitigacao": {
       "arquivo": "docs/cves-criticas.md",
       "pagina": "docs/mitigacao-imediata.md",
-      "lista_url": "https://raw.githubusercontent.com/LucianoRed/lateralshield/main/mission-control/cves-criticas.json",
       "gerada": "2026-12-28",
       "janela_dias": 60,
       "nota_minima": 9.5,
@@ -6847,7 +6876,33 @@ data:
          }
         ]
        }
-      ]
+      ],
+      "consulta": {
+       "api": "https://access.redhat.com/hydra/rest/securitydata",
+       "nota_consulta": 9.0,
+       "por_pagina": 500,
+       "produtos": {
+        "rhel": "Red Hat Enterprise Linux \\d",
+        "openshift": "Red Hat OpenShift Container Platform \\d",
+        "jboss-eap": "Red Hat JBoss Enterprise Application Platform|(Red Hat )?JBoss Core Services",
+        "aap": "Red Hat Ansible Automation Platform"
+       },
+       "corrigido": "Correção publicada",
+       "sem_correcao": {
+        "Affected": "Afetado, sem correção publicada",
+        "Under investigation": "Em investigação",
+        "Fix deferred": "Correção adiada",
+        "Will not fix": "Sem correção prevista",
+        "Out of support scope": "Fora do escopo de suporte"
+       },
+       "nomes_curtos": {
+        "Red Hat Enterprise Linux": "RHEL",
+        "Red Hat OpenShift Container Platform": "OpenShift",
+        "Red Hat JBoss Enterprise Application Platform": "JBoss EAP",
+        "Red Hat Ansible Automation Platform": "AAP",
+        "Red Hat JBoss Core Services": "JBoss Core Services"
+       }
+      }
      },
      "shield": {
       "arquivo": "docs/emergency-shield.md",
@@ -6874,13 +6929,15 @@ metadata:
 data:
   cves.php: |
     <?php
-    // Mission Control do LateralShield: lista de CVEs críticas instalada pela página.
+    // Mission Control do LateralShield: atualização da lista de CVEs críticas.
     //
-    // A lista do dia em que o manifesto foi gerado vem em data-crise.js. Este arquivo
-    // recebe uma lista mais nova, a que o projeto publica em mission-control/cves-criticas.json,
-    // valida cada campo e a guarda no banco. Vale sempre a mais recente das duas.
+    // A lista do dia em que o manifesto foi gerado vem em data-crise.js. Este arquivo a
+    // renova consultando direto a API pública Red Hat Security Data, com o mesmo critério
+    // de scripts/cves_criticas.py, ou recebe a lista em arquivo, para ambientes isolados.
+    // Nos dois casos cada campo é validado antes de ir para o banco, e vale a mais recente.
     //
-    // Quem baixa a lista é o navegador, ou uma pessoa: o servidor não acessa a internet.
+    // A consulta não leva credencial nem dado da avaliação. É a única conexão do servidor
+    // com a internet: o endereço vem de MC_CVES_API, e nunca da requisição.
     declare(strict_types=1);
 
     const CVE_FORMATO = 'lateralshield-cves';
@@ -7026,7 +7083,216 @@ data:
         return $dados;
     }
 
-    /** PUT /api/cves: instala uma lista. Os registros das CVEs não são tocados. */
+    // ---------------------------------------------------------------- consulta à Red Hat
+
+    // A rota do OpenShift encerra a requisição em 30 segundos, por padrão.
+    const CVE_PRAZO_SEGUNDOS = 25;
+    const CVE_CONEXOES = 6;
+    const CVE_CANDIDATAS_MAXIMO = 2000;
+
+    /** Endereço da API, ou '' quando a consulta está desligada. */
+    function cve_api(): string
+    {
+        $api = env('MC_CVES_API', dados()['mitigacao']['consulta']['api']);
+        return preg_match('#\Ahttps?://[^\s?\#]+\z#', $api) ? rtrim($api, '/') : '';
+    }
+
+    function cve_falha(string $motivo): never
+    {
+        error_log("Mission Control: consulta de CVEs falhou: $motivo");
+        erro(502, "A consulta à Red Hat não funcionou: $motivo. A lista em uso continua valendo.", 'consulta_falhou');
+    }
+
+    /** Busca vários endereços ao mesmo tempo e devolve os JSONs, com as mesmas chaves. Falha se um deles falhar. */
+    function cve_buscar(array $urls, float $limite): array
+    {
+        $prontos = [];
+        $motivo = '';
+        // A segunda volta repete só o que falhou na primeira.
+        for ($volta = 0; $volta < 2 && count($prontos) < count($urls); $volta++) {
+            $resta = (int) (($limite - microtime(true)) * 1000);
+            if ($resta < 500) {
+                break;
+            }
+            $multi = curl_multi_init();
+            curl_multi_setopt($multi, CURLMOPT_MAX_TOTAL_CONNECTIONS, CVE_CONEXOES);
+            curl_multi_setopt($multi, CURLMOPT_MAX_CONCURRENT_STREAMS, CVE_CONEXOES);
+            $pedidos = [];
+            foreach (array_diff_key($urls, $prontos) as $chave => $url) {
+                $pedido = curl_init($url);
+                curl_setopt_array($pedido, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_CONNECTTIMEOUT => 8,
+                    CURLOPT_TIMEOUT_MS => $resta,
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                    CURLOPT_ENCODING => '',
+                    CURLOPT_HTTPHEADER => ['Accept: application/json', 'User-Agent: lateralshield-cves'],
+                ]);
+                curl_multi_add_handle($multi, $pedido);
+                $pedidos[$chave] = $pedido;
+            }
+            do {
+                $situacao = curl_multi_exec($multi, $ativos);
+                // O erro de cada transferência só aparece aqui.
+                while ($fim = curl_multi_info_read($multi)) {
+                    $chave = array_search($fim['handle'], $pedidos, true);
+                    $codigo = curl_getinfo($fim['handle'], CURLINFO_RESPONSE_CODE);
+                    if ($fim['result'] !== CURLE_OK) {
+                        $motivo = 'sem conexão com a API (' . curl_strerror($fim['result']) . ')';
+                    } elseif ($codigo !== 200) {
+                        $motivo = "a API respondeu HTTP $codigo";
+                    } else {
+                        $json = json_decode((string) curl_multi_getcontent($fim['handle']), true);
+                        // Às vezes a API devolve o JSON dentro de uma string JSON.
+                        $json = is_string($json) ? json_decode($json, true) : $json;
+                        if (is_array($json)) {
+                            $prontos[$chave] = $json;
+                        } else {
+                            $motivo = 'a API devolveu uma resposta inesperada';
+                        }
+                    }
+                    curl_multi_remove_handle($multi, $fim['handle']);
+                }
+                if ($ativos) {
+                    curl_multi_select($multi, 1.0);
+                }
+            } while ($ativos && $situacao === CURLM_OK);
+            curl_multi_close($multi);
+        }
+        if (count($prontos) < count($urls)) {
+            cve_falha($motivo !== '' ? $motivo : 'a API demorou demais para responder');
+        }
+        return $prontos;
+    }
+
+    /** Texto da API reduzido a texto simples, como limpar() em scripts/cves_criticas.py. */
+    function cve_limpar(mixed $valor, int $maximo = 160): string
+    {
+        $texto = is_string($valor) ? (string) preg_replace('/[\x00-\x1f|`*\[\]<>\\\\]/u', ' ', $valor) : '';
+        $texto = trim((string) preg_replace('/\s+/u', ' ', $texto));
+        return mb_strlen($texto) <= $maximo ? $texto : rtrim(mb_substr($texto, 0, $maximo - 1)) . '…';
+    }
+
+    /** Os produtos afetados de uma CVE, só das tecnologias do projeto, agrupados por tecnologia e situação. */
+    function cve_grupos(array $detalhe, array $consulta): array
+    {
+        $tecnologia_de = function (mixed $produto) use ($consulta): ?string {
+            foreach ($consulta['produtos'] as $tec => $expressao) {
+                if (is_string($produto) && preg_match('~\A(?:' . $expressao . ')~u', $produto)) {
+                    return $tec;
+                }
+            }
+            return null;
+        };
+        $lista = fn (string $campo): array => array_filter(is_array($detalhe[$campo] ?? null) ? $detalhe[$campo] : [], 'is_array');
+        $linhas = [];
+        foreach ($lista('affected_release') as $item) {
+            $tec = $tecnologia_de($item['product_name'] ?? null);
+            $advisory = $item['advisory'] ?? null;
+            if ($tec !== null && is_string($advisory) && preg_match('/\ARH[SBE]A-\d{4}:\d+\z/', $advisory)) {
+                $produto = cve_limpar($item['product_name'], 90);
+                $linhas["$tec|$produto"] ??= [$tec, $produto, $consulta['corrigido'], []];
+                $linhas["$tec|$produto"][3][$advisory] = $advisory;
+            }
+        }
+        foreach ($lista('package_state') as $item) {
+            $tec = $tecnologia_de($item['product_name'] ?? null);
+            $situacao = is_string($item['fix_state'] ?? null) ? ($consulta['sem_correcao'][$item['fix_state']] ?? null) : null;
+            if ($tec !== null && $situacao !== null) {
+                $produto = cve_limpar($item['product_name'], 90);
+                // Um produto com correção publicada não volta como pendente.
+                $linhas["$tec|$produto"] ??= [$tec, $produto, $situacao, []];
+            }
+        }
+        $ordem = array_flip(array_keys($consulta['produtos']));
+        usort($linhas, fn ($a, $b) => ($ordem[$a[0]] <=> $ordem[$b[0]]) ?: strcmp($a[1], $b[1]));
+        $grupos = [];
+        foreach ($linhas as [$tec, $produto, $situacao, $avisos]) {
+            $grupos["$tec|$situacao"] ??= ['tecnologia' => $tec, 'situacao' => $situacao, 'produtos' => [], 'advisories' => []];
+            foreach ($consulta['nomes_curtos'] as $longo => $curto) {
+                if (str_starts_with($produto, $longo)) {
+                    $produto = $curto . substr($produto, strlen($longo));
+                    break;
+                }
+            }
+            sort($avisos, SORT_STRING);
+            $grupos["$tec|$situacao"]['produtos'][] = $produto;
+            $grupos["$tec|$situacao"]['advisories'] = array_values(array_unique(array_merge($grupos["$tec|$situacao"]['advisories'], $avisos)));
+        }
+        return array_values($grupos);
+    }
+
+    /** Consulta a API e devolve a lista de hoje, no formato que cve_validar() confere. */
+    function cve_consultar(): array
+    {
+        $api = cve_api();
+        if ($api === '') {
+            erro(409, 'A consulta à Red Hat está desligada nesta instalação (MC_CVES_API). Use "Importar arquivo".', 'consulta_desligada');
+        }
+        $limite = microtime(true) + CVE_PRAZO_SEGUNDOS;
+        $criterio = dados()['mitigacao'];
+        $consulta = $criterio['consulta'];
+        $hoje = gmdate('Y-m-d');
+        $inicio = gmdate('Y-m-d', time() - $criterio['janela_dias'] * 86400);
+        $candidatas = [];
+        $pagina = 1;
+        do {
+            $parametros = http_build_query(['after' => $inicio, 'cvss3_score' => $consulta['nota_consulta'], 'per_page' => $consulta['por_pagina'], 'page' => $pagina++]);
+            $lote = cve_buscar(["$api/cve.json?$parametros"], $limite)[0];
+            if (!array_is_list($lote)) {
+                cve_falha('a API devolveu uma resposta inesperada');
+            }
+            $candidatas = array_merge($candidatas, $lote);
+            if (count($candidatas) > CVE_CANDIDATAS_MAXIMO) {
+                cve_falha('a API devolveu CVEs demais');
+            }
+        } while (count($lote) >= $consulta['por_pagina']);
+        // Nenhuma CVE em toda a janela é sinal de problema na API, e apagaria a lista em uso.
+        if (!$candidatas) {
+            cve_falha('a API não devolveu nenhuma CVE');
+        }
+
+        $cves = [];
+        foreach ($candidatas as $item) {
+            $id = is_array($item) ? ($item['CVE'] ?? null) : null;
+            $nota = $item['cvss3_score'] ?? null;
+            $publicada = substr(is_string($item['public_date'] ?? null) ? $item['public_date'] : '', 0, 10);
+            if (is_string($id) && preg_match('/\ACVE-\d{4}-\d{4,7}\z/', $id) && is_numeric($nota) && $nota >= $criterio['nota_minima']
+                && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $publicada) && $publicada >= $inicio) {
+                $descricao = cve_limpar($item['bugzilla_description'] ?? null);
+                $cves[$id] = ['id' => $id, 'nota' => round((float) $nota, 1), 'publicada' => $publicada, 'descricao' => $descricao !== '' ? $descricao : 'Sem descrição na API'];
+            }
+        }
+        $lista = [];
+        foreach (cve_buscar(array_map(fn ($c) => "$api/cve/{$c['id']}.json", $cves), $limite) as $id => $detalhe) {
+            $grupos = cve_grupos($detalhe, $consulta);
+            if ($grupos) {
+                $lista[] = $cves[$id] + ['tecnologias' => array_values(array_unique(array_column($grupos, 'tecnologia'))), 'grupos' => $grupos];
+            }
+        }
+        usort($lista, fn ($a, $b) => strcmp($b['publicada'], $a['publicada']) ?: strcmp($b['id'], $a['id']));
+        return ['formato' => CVE_FORMATO, 'versao' => 1, 'gerada' => $hoje, 'janela_dias' => $criterio['janela_dias'], 'nota_minima' => $criterio['nota_minima'], 'cves' => $lista];
+    }
+
+    /** POST /api/cves/consultar: renova a lista a partir da API da Red Hat. Os registros das CVEs não são tocados. */
+    function cve_atualizar(PDO $pdo, string $usuario, bool $automatica): never
+    {
+        cve_guardar($pdo, cve_validar(cve_consultar()), $automatica ? 'consulta automática' : $usuario);
+    }
+
+    function cve_guardar(PDO $pdo, array $lista, string $por): never
+    {
+        $atual = cve_dados($pdo)['mitigacao']['gerada'];
+        if ($lista['gerada'] < $atual) {
+            erro(409, "A lista enviada é de {$lista['gerada']} e a lista em uso é mais nova, de $atual. Nada foi alterado.", 'lista_antiga');
+        }
+        $pdo->prepare('REPLACE INTO mc_cves (id, gerada, conteudo, atualizado_em, atualizado_por) VALUES (1, ?, ?, ?, ?)')
+            ->execute([$lista['gerada'], json_encode($lista, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), agora(), $por]);
+        responder(200, cve_instalada($pdo) ?? []);
+    }
+
+    /** PUT /api/cves: instala uma lista trazida em arquivo. Os registros das CVEs não são tocados. */
     function cve_instalar(PDO $pdo, string $usuario): never
     {
         $corpo = (string) file_get_contents('php://input', false, null, 0, CVE_TAMANHO_MAXIMO + 1);
@@ -7037,21 +7303,14 @@ data:
         if (!is_array($entrada)) {
             cve_recusar('o conteúdo não é um JSON válido');
         }
-        $lista = cve_validar($entrada);
-        $atual = cve_dados($pdo)['mitigacao']['gerada'];
-        if ($lista['gerada'] < $atual) {
-            erro(409, "A lista enviada é de {$lista['gerada']} e a lista em uso é mais nova, de $atual. Nada foi alterado.", 'lista_antiga');
-        }
-        $pdo->prepare('REPLACE INTO mc_cves (id, gerada, conteudo, atualizado_em, atualizado_por) VALUES (1, ?, ?, ?, ?)')
-            ->execute([$lista['gerada'], json_encode($lista, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), agora(), $usuario]);
-        responder(200, cve_instalada($pdo) ?? []);
+        cve_guardar($pdo, cve_validar($entrada), $usuario);
     }
   cves.js: |
     // Mission Control do LateralShield: seção "Mitigação imediata".
     //
-    // Mostra a lista de CVEs críticas com filtros e instala uma lista mais nova, baixada
-    // pelo navegador ou trazida em arquivo. No servidor, quem valida e guarda é o cves.php;
-    // a validação daqui serve ao modo local e dá a mensagem antes do envio.
+    // Mostra a lista de CVEs críticas com filtros e a atualiza. Quem consulta a API da
+    // Red Hat, valida e guarda é o servidor, no cves.php; daqui sai só o pedido. A validação
+    // deste arquivo vale para a lista importada: serve ao modo local e avisa antes do envio.
     (function () {
       'use strict';
       const FORMATO = 'lateralshield-cves', CORRIGIDO = 'Correção publicada', SEM_COMPONENTE = 'Sem componente informado';
@@ -7143,47 +7402,45 @@ data:
 
       // ---------------------------------------------------------------- atualização da lista
       function desenharFonte() {
-        const M = C.MIT, dias = M.gerada ? C.diasDesde(M.gerada) : 0;
-        const quem = M.instalada_em ? ' Instalada em ' + C.dataBR(M.instalada_em) + (M.instalada_por ? ' por ' + C.esc(M.instalada_por) : '') + '.' : '';
+        const M = C.MIT, dias = M.gerada ? C.diasDesde(M.gerada) : 0, ligada = !!M.consulta_ligada, parado = ocupado ? ' disabled' : '';
+        const quem = M.instalada_em && M.instalada_por ? ' (' + C.esc(M.instalada_por) + ')' : '';
         C.el.querySelector('#cv-fonte').innerHTML = '<div class="card" style="margin-bottom:16px">'
           + (dias > 10 ? '<div class="aviso"><b>A lista tem ' + dias + ' dias.</b> A Red Hat publica e revisa CVEs todos os dias: atualize a lista.</div>' : '')
-          + '<p class="sub">Lista gerada em <b>' + C.dataBR(M.gerada) + '</b> a partir da API de segurança da Red Hat.' + quem + ' É uma fotografia dessa data, e a página de cada CVE no portal da Red Hat é a referência que vale.</p>'
-          + '<div class="btns"><button type="button" class="btn pri" data-cve-acao="atualizar"' + (ocupado ? ' disabled' : '') + '>' + (ocupado ? 'Atualizando…' : 'Atualizar lista') + '</button>'
-          + '<button type="button" class="btn" data-cve-acao="arquivo"' + (ocupado ? ' disabled' : '') + '>Importar arquivo</button><input type="file" id="cv-arquivo" accept="application/json,.json" hidden></div>'
-          + '<p class="muted" style="margin:10px 0 0">"Atualizar lista" baixa, pelo seu navegador, a lista que o projeto publica no GitHub. Sem acesso à internet, traga o ' + C.link(M.lista_url, 'arquivo da lista') + ' e use "Importar arquivo". O que já foi registrado não muda.</p>'
+          + (M.falha ? '<div class="aviso"><b>A consulta automática de hoje falhou.</b> ' + C.esc(M.falha) + '</div>' : '')
+          + '<p class="sub">Última consulta à base da Red Hat: <b>' + C.dataBR(M.gerada) + '</b>' + quem + '. '
+          + (ligada ? 'O Mission Control consulta a API de segurança da Red Hat sozinho, uma vez por dia, quando alguém abre o painel. O botão consulta na hora.'
+            : 'Esta instalação não consulta a Red Hat. Para atualizar, importe um arquivo salvo por um Mission Control com acesso à internet.')
+          + ' O que já foi registrado não muda.</p><div class="btns">'
+          + (ligada ? '<button type="button" class="btn pri" data-cve-acao="consultar"' + parado + '>' + (ocupado ? 'Consultando…' : 'Consultar a Red Hat agora') + '</button>' : '')
+          + '<button type="button" class="btn" data-cve-acao="arquivo"' + parado + '>Importar arquivo</button><button type="button" class="btn" data-cve-acao="salvar"' + parado + '>Salvar em arquivo</button>'
+          + '<input type="file" id="cv-arquivo" accept="application/json,.json" hidden></div>'
+          + (ligada ? '<p class="muted" style="margin:10px 0 0">Os arquivos servem para ambientes sem internet: salve a lista aqui e importe lá.</p>' : '')
           + '<p role="status" style="margin:10px 0 0;font-weight:700">' + (aviso ? C.esc(aviso) : '') + '</p></div>';
       }
-      async function executar(obter) {
+      const mudanca = (novas, sairam) => novas + (novas === 1 ? ' CVE nova' : ' CVEs novas') + ' e ' + sairam + (sairam === 1 ? ' que saiu' : ' que saíram') + ' da lista.';
+      // Uma ação por vez. O texto devolvido, ou o erro, aparece no cartão.
+      async function executar(acao) {
         if (ocupado) return;
         ocupado = true; aviso = null; desenharFonte();
-        try {
-          const nova = await obter(), v = validar(nova, C.produtos), M = C.MIT;
-          if (v.gerada < M.gerada) {
-            aviso = 'A lista em uso, de ' + C.dataBR(M.gerada) + ', é mais nova que essa, de ' + C.dataBR(v.gerada) + '. Nada foi alterado.';
-          } else if (v.gerada === M.gerada && JSON.stringify(v.cves) === JSON.stringify(validar(Object.assign({ formato: FORMATO, versao: 1 }, M), C.produtos).cves)) {
-            aviso = 'A lista em uso já é essa, de ' + C.dataBR(M.gerada) + '.';
-          } else {
-            const antes = M.cves.map(x => x.id), depois = v.cves.map(x => x.id);
-            const novas = depois.filter(id => !antes.includes(id)).length, sairam = antes.filter(id => !depois.includes(id)).length;
-            await C.instalar(Object.assign({ formato: FORMATO, versao: 1 }, v));
-            aviso = 'Lista de ' + C.dataBR(v.gerada) + ' instalada: ' + novas + (novas === 1 ? ' CVE nova' : ' CVEs novas') + ' e ' + sairam + (sairam === 1 ? ' que saiu' : ' que saíram') + ' da lista.';
-          }
-        } catch (e) {
-          aviso = e.message;
-        }
+        try { aviso = await acao(); } catch (e) { aviso = e.message; }
         ocupado = false;
         // A seção pode ter sido trocada durante a espera: redesenhá-la escondida não atrapalha.
         desenhar(C);
       }
-      async function baixar() {
-        let r;
-        try {
-          r = await fetch(C.MIT.lista_url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-cache', signal: AbortSignal.timeout(30000) });
-        } catch (e) {
-          throw new Error('Este navegador não conseguiu baixar a lista. Traga o arquivo da lista e use "Importar arquivo". Nada foi alterado.');
-        }
-        if (!r.ok) throw new Error('O GitHub não entregou a lista (HTTP ' + r.status + '). Nada foi alterado.');
-        return lerJson(await r.text());
+      async function consultar() {
+        const r = await C.consultar(false);
+        return 'Lista atualizada com a base da Red Hat: ' + mudanca(r.novas, r.sairam);
+      }
+      async function importar(arquivo) {
+        const v = validar(lerJson(await arquivo.text()), C.produtos), M = C.MIT;
+        if (v.gerada < M.gerada) return 'A lista em uso, de ' + C.dataBR(M.gerada) + ', é mais nova que essa, de ' + C.dataBR(v.gerada) + '. Nada foi alterado.';
+        const antes = M.cves.map(x => x.id), depois = v.cves.map(x => x.id);
+        await C.instalar(Object.assign({ formato: FORMATO, versao: 1 }, v));
+        return 'Lista de ' + C.dataBR(v.gerada) + ' instalada: ' + mudanca(depois.filter(id => !antes.includes(id)).length, antes.filter(id => !depois.includes(id)).length);
+      }
+      function salvar() {
+        const M = C.MIT;
+        C.baixar('lateralshield-cves-' + M.gerada + '.json', 'application/json', JSON.stringify({ formato: FORMATO, versao: 1, gerada: M.gerada, janela_dias: M.janela_dias, nota_minima: M.nota_minima, cves: M.cves }, null, 1) + '\n');
       }
       function lerJson(texto) {
         try { return JSON.parse(texto); } catch (e) { throw new Error('O conteúdo não é um JSON válido. Nada foi alterado.'); }
@@ -7224,12 +7481,13 @@ data:
           }
           if (!acao) return;
           if (acao.dataset.cveAcao === 'limpar') { limpar(); desenharFiltros(); desenharLista(); }
-          if (acao.dataset.cveAcao === 'atualizar') executar(baixar);
+          if (acao.dataset.cveAcao === 'consultar') executar(consultar);
+          if (acao.dataset.cveAcao === 'salvar') salvar();
           if (acao.dataset.cveAcao === 'arquivo') el.querySelector('#cv-arquivo').click();
         });
         el.addEventListener('change', ev => {
           if (ev.target.id === 'cv-comp') { F.comp = ev.target.value; desenharLista(); }
-          if (ev.target.id === 'cv-arquivo' && ev.target.files[0]) { const f = ev.target.files[0]; executar(async () => lerJson(await f.text())); }
+          if (ev.target.id === 'cv-arquivo' && ev.target.files[0]) { const f = ev.target.files[0]; executar(() => importar(f)); }
         });
         el.addEventListener('input', ev => {
           if (ev.target.id === 'cv-q') { F.q = ev.target.value; desenharLista(); }

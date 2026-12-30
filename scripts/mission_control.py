@@ -8,12 +8,10 @@ A partir do catálogo, dos documentos e da lista de CVEs críticas, gera:
     mission-control/web/data-crise.js               dados da sala de crise (incidentes,
                                                     guia de crise, mitigação imediata e
                                                     Emergency Shield)
-    mission-control/cves-criticas.json              lista de CVEs que uma instalação baixa,
-                                                    ou importa, para se atualizar
     mission-control/openshift/mission-control.yaml  manifesto pronto para "oc apply"
 
 Uso:
-    python3 scripts/mission_control.py           gera os quatro arquivos
+    python3 scripts/mission_control.py           gera os três arquivos
     python3 scripts/mission_control.py --check   falha se algum estiver desatualizado
 """
 import json
@@ -34,14 +32,10 @@ DADOS_CRISE = WEB / "data-crise.js"
 # nos ConfigMaps: a página e a API juntam os dois arquivos em um objeto só.
 CHAVES_CRISE = ("incidentes", "crise", "mitigacao", "shield")
 BASE = MC / "openshift" / "base.yaml"
-# A lista de CVEs em um arquivo só: é o que a página baixa, ou importa, para se atualizar.
-LISTA_CVES = MC / "cves-criticas.json"
 MANIFESTO = MC / "openshift" / "mission-control.yaml"
 
 # Endereço público do repositório, usado nos links da página quando ela roda em servidor.
 REPOSITORIO = "https://github.com/LucianoRed/lateralshield"
-
-LISTA_CVES_URL = REPOSITORIO.replace("github.com", "raw.githubusercontent.com") + "/main/mission-control/cves-criticas.json"
 
 NOMES_CURTOS = {"openshift": "OpenShift", "rhel": "RHEL", "jboss-eap": "JBoss EAP", "aap": "AAP", "geral": "Geral"}
 
@@ -377,11 +371,17 @@ def ler_mitigacao():
         if not sec.get(titulo):
             falhar(f"{pagina}: seção '{titulo}' ausente")
     return {
-        "arquivo": arquivo, "pagina": pagina, "lista_url": LISTA_CVES_URL, "gerada": lista["gerada"],
+        "arquivo": arquivo, "pagina": pagina, "gerada": lista["gerada"],
         "janela_dias": cves_criticas.JANELA_DIAS, "nota_minima": cves_criticas.NOTA_MINIMA,
         "como_usar": links_para_raiz(sec["Como usar"], pagina),
         "sem_correcao": links_para_raiz(sec["Quando não há correção"], pagina),
         "verificar": verificar, "cves": cves,
+        # O que o cves.php precisa para fazer a mesma consulta que scripts/cves_criticas.py.
+        "consulta": {
+            "api": cves_criticas.API, "nota_consulta": cves_criticas.NOTA_CONSULTA, "por_pagina": cves_criticas.POR_PAGINA,
+            "produtos": cves_criticas.PRODUTOS, "corrigido": cves_criticas.CORRIGIDO, "sem_correcao": cves_criticas.SEM_CORRECAO,
+            "nomes_curtos": dict(PRODUTOS_CURTOS),
+        },
     }
 
 
@@ -403,9 +403,6 @@ def gerar_dados():
         "shield": ler_shield(),
         "ameacas": ler_ameacas(controles),
     }
-    # O mesmo conteúdo de data-crise.js, no formato que cves.php e cves.js validam.
-    lista = {"formato": "lateralshield-cves", "versao": 1,
-             **{k: dados["mitigacao"][k] for k in ("gerada", "janela_dias", "nota_minima", "cves")}}
     crise = {"aviso": dados["aviso"], **{k: dados.pop(k) for k in CHAVES_CRISE}}
 
     def js(obj):
@@ -416,7 +413,7 @@ def gerar_dados():
     principal = "// " + dados["aviso"] + "\nwindow.LS_DADOS = " + js(dados) + ";\n"
     # Carregado depois de data.js: completa o mesmo objeto.
     complemento = "// " + dados["aviso"] + "\nObject.assign(window.LS_DADOS, " + js(crise) + ");\n"
-    return principal, complemento, json.dumps(lista, ensure_ascii=False, indent=1) + "\n"
+    return principal, complemento
 
 
 def bloco_yaml(nome, conteudo, recuo="    "):
@@ -470,9 +467,9 @@ def gerar_manifesto(gerados):
 
 
 def main():
-    dados_js, crise_js, lista_json = gerar_dados()
+    dados_js, crise_js = gerar_dados()
     gerados = {DADOS.name: dados_js, DADOS_CRISE.name: crise_js}
-    saidas = {DADOS: dados_js, DADOS_CRISE: crise_js, LISTA_CVES: lista_json, MANIFESTO: gerar_manifesto(gerados)}
+    saidas = {DADOS: dados_js, DADOS_CRISE: crise_js, MANIFESTO: gerar_manifesto(gerados)}
     if "--check" in sys.argv:
         velhos = [c for c, t in saidas.items() if not c.exists() or c.read_text(encoding="utf-8") != t]
         for caminho in velhos:

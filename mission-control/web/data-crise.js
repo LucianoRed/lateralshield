@@ -469,7 +469,6 @@ Object.assign(window.LS_DADOS, {
  "mitigacao": {
   "arquivo": "docs/cves-criticas.md",
   "pagina": "docs/mitigacao-imediata.md",
-  "lista_url": "https://raw.githubusercontent.com/LucianoRed/lateralshield/main/mission-control/cves-criticas.json",
   "gerada": "2026-12-28",
   "janela_dias": 60,
   "nota_minima": 9.5,
@@ -1862,7 +1861,33 @@ Object.assign(window.LS_DADOS, {
      }
     ]
    }
-  ]
+  ],
+  "consulta": {
+   "api": "https://access.redhat.com/hydra/rest/securitydata",
+   "nota_consulta": 9.0,
+   "por_pagina": 500,
+   "produtos": {
+    "rhel": "Red Hat Enterprise Linux \\d",
+    "openshift": "Red Hat OpenShift Container Platform \\d",
+    "jboss-eap": "Red Hat JBoss Enterprise Application Platform|(Red Hat )?JBoss Core Services",
+    "aap": "Red Hat Ansible Automation Platform"
+   },
+   "corrigido": "Correção publicada",
+   "sem_correcao": {
+    "Affected": "Afetado, sem correção publicada",
+    "Under investigation": "Em investigação",
+    "Fix deferred": "Correção adiada",
+    "Will not fix": "Sem correção prevista",
+    "Out of support scope": "Fora do escopo de suporte"
+   },
+   "nomes_curtos": {
+    "Red Hat Enterprise Linux": "RHEL",
+    "Red Hat OpenShift Container Platform": "OpenShift",
+    "Red Hat JBoss Enterprise Application Platform": "JBoss EAP",
+    "Red Hat Ansible Automation Platform": "AAP",
+    "Red Hat JBoss Core Services": "JBoss Core Services"
+   }
+  }
  },
  "shield": {
   "arquivo": "docs/emergency-shield.md",

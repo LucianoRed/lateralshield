@@ -226,19 +226,27 @@ O relatório mostra onde o ambiente é mais frágil. **Guarde-o com acesso restr
 
 ## Lista de CVEs
 
-A instalação começa com a lista de CVEs que veio no manifesto. A seção "Mitigação imediata" instala uma mais nova, sem reaplicar o manifesto, de duas formas:
+O próprio Mission Control consulta a [API Red Hat Security Data](https://docs.redhat.com/en/documentation/red_hat_security_data_api/1.0/html/red_hat_security_data_api/index), que é pública e não pede credencial, e guarda o resultado no banco:
 
-| Botão | O que faz |
+| Quando | O que acontece |
 |---|---|
-| **Atualizar lista** | O **navegador** baixa o [cves-criticas.json](cves-criticas.json) publicado na `main` do GitHub e o envia ao servidor. O pod não precisa de saída para a internet |
-| **Importar arquivo** | Instala o mesmo arquivo, levado por alguém para um ambiente sem acesso à internet |
+| **Uma vez por dia, sozinho** | Na primeira vez em que alguém abre o painel no dia (em UTC), o servidor consulta a Red Hat. Sem ninguém usando o painel, não há consulta |
+| **Consultar a Red Hat agora** | O botão, na seção "Mitigação imediata", faz a mesma consulta na hora |
+| **Importar arquivo** | Para ambientes isolados: instala uma lista salva com **Salvar em arquivo** em outro Mission Control, que tenha acesso à internet |
 
-- A página só faz essa conexão externa quando alguém clica no botão. Nenhum dado da avaliação é enviado, mas o GitHub recebe o endereço IP de quem clicou, como em qualquer acesso.
-- O servidor valida cada campo e recusa o arquivo inteiro se algo estiver fora do formato. A validação confere a forma, e não a origem: importe só o arquivo publicado pelo projeto.
-- Vale sempre a lista mais recente, entre a instalada e a que veio no manifesto. Uma lista mais antiga que a em uso é recusada.
+- O pod precisa de saída HTTPS para `access.redhat.com`. Atrás de um proxy, defina `HTTPS_PROXY` e `NO_PROXY` no Deployment. Sem esse acesso, o painel avisa que a consulta falhou e continua com a lista que tem; a que veio no manifesto é o ponto de partida.
+- A consulta leva só o critério (data, nota e identificador das CVEs). Nenhum dado da avaliação sai do ambiente. A Red Hat recebe o endereço IP de saída do cluster, como em qualquer acesso.
+- O critério é o de [docs/mitigacao-imediata.md](../docs/mitigacao-imediata.md), e o resultado é o mesmo de `scripts/cves_criticas.py`: um teste compara os dois.
+- Se uma parte da consulta falhar, nada muda: a lista não é gravada pela metade.
+- O servidor valida cada campo, na consulta e na importação. A validação confere a forma, e não a origem: importe só um arquivo de origem conhecida.
+- Vale sempre a lista mais recente. Uma lista mais antiga que a em uso é recusada.
 - Os registros não mudam. Uma CVE que sai da lista com registro continua em "Fora da janela, com registro".
-- A lista instalada vale para todos os usuários e para os relatórios em PDF e Excel. Ela não faz parte da cópia de segurança em JSON, e a importação da cópia não a apaga.
-- Em modo local, a lista fica guardada no navegador.
+- A lista vale para todos os usuários e para os relatórios em PDF e Excel. Ela não faz parte da cópia de segurança em JSON, e a importação da cópia não a apaga.
+- Em modo local não há servidor para consultar: use "Importar arquivo". A lista fica guardada no navegador.
+
+| Variável | Padrão | Efeito |
+|---|---|---|
+| `MC_CVES_API` | `https://access.redhat.com/hydra/rest/securitydata` | Endereço da API, para quem usa um espelho interno. `off` desliga a consulta |
 
 Os filtros da seção (tecnologia, situação no ambiente, correção, componente e busca por texto) se combinam e mudam só o que aparece na tela, e não o relatório. "Com produto sem correção" mostra as CVEs em que ao menos um produto afetado não tem correção publicada; com uma tecnologia escolhida, só os produtos dela são considerados. O componente é o começo da descrição dada pela Red Hat.
 
@@ -270,7 +278,6 @@ Estes arquivos são **gerados** e não devem ser editados à mão:
 |---|---|
 | `web/data.js` | `catalogo/`, `docs/avaliacao-de-processos.md`, a tabela de logs de `docs/metodologia.md` e a tabela de caminhos de `docs/modelo-de-ameaca.md` |
 | `web/data-crise.js` | `docs/guia-de-crise.md`, `docs/recomendacoes-para-incidentes.md`, `docs/cves-criticas.md`, `docs/mitigacao-imediata.md` e `docs/emergency-shield.md`. Fica separado de `data.js` só para caber nos ConfigMaps; a página carrega os dois |
-| `cves-criticas.json` | `docs/cves-criticas.md`. É o arquivo que as instalações baixam ou importam para atualizar a [lista de CVEs](#lista-de-cves) |
 | `openshift/mission-control.yaml` | `openshift/base.yaml` e os arquivos de `web/` e `httpd/`, em oito ConfigMaps: página e código, relatório, dados, dados da sala de crise, lista de CVEs, DNS Intelligence, métricas de sucesso e configuração do httpd |
 
 ```bash
@@ -313,7 +320,7 @@ A situação `no plano de ação` do guia de crise (página, PDF e planilha), o 
 
 A seção de mitigação imediata, o plano de ação e os relatórios com CVEs, e a cópia de segurança (exportar, aviso de sobrescrita, restauração com data e autor, recusa de arquivos inválidos) foram conferidos no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, e também em modo local. A lista de CVEs foi gerada com uma consulta real à API da Red Hat.
 
-A atualização da lista de CVEs (sem internet, mesma lista, lista nova, lista mais antiga, arquivo errado) e os filtros foram conferidos no Chrome, em modo local e contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, com a resposta do GitHub simulada. A validação da API tem testes automatizados. O download do arquivo publicado de verdade e a atualização em um cluster OpenShift não foram conferidos.
+A consulta das CVEs direto na API da Red Hat (automática, pelo botão e sem internet), a importação e os filtros foram conferidos no Chrome, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, com a API de verdade. Os testes automatizados usam uma API simulada e comparam o resultado com o de `scripts/cves_criticas.py`. A consulta a partir de um cluster OpenShift e atrás de um proxy não foi conferida.
 
 A seção DNS Intelligence foi conferida no Chrome e pela API, contra a imagem `ubi9/php-82` e o MySQL 8.0 em contêineres locais, com amostras enviadas pelo sensor de verdade (em contêiner e sob o systemd) e com amostras derivadas das fixtures. Os testes automatizados da API rodam com o servidor PHP local e SQLite. Não foi conferida com dezenas de sensores nem com meses de histórico.
 

@@ -383,9 +383,7 @@ function entregar_arquivo(string $nome, string $tipo): never
     header("Content-Type: $tipo");
     header('Cache-Control: no-cache');
     if ($tipo === 'text/html; charset=utf-8') {
-        // A única conexão externa da página é a que baixa a lista de CVEs, quando alguém pede.
-        $lista = dados()['mitigacao']['lista_url'];
-        header("Content-Security-Policy: default-src 'self'; connect-src 'self' $lista; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'");
+        header("Content-Security-Policy: default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'");
     }
     readfile(__DIR__ . '/' . $nome);
     exit;
@@ -485,11 +483,14 @@ try {
     }
 
     if ($metodo === 'GET' && $rota === '/api/estado') {
-        responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas, 'cves' => cve_instalada($pdo)]);
+        responder(200, estado($pdo) + ['usuario' => $sessao['usuario'], 'deve_trocar' => false, 'senha_minima' => MC_SENHA_MINIMA, 'armazenamento' => armazenamento(), 'dns' => $dns, 'metricas' => $metricas, 'cves' => cve_instalada($pdo), 'cves_consulta' => cve_api() !== '']);
     }
 
     if ($metodo === 'PUT' && $rota === '/api/cves') {
         cve_instalar($pdo, $sessao['usuario']);
+    }
+    if ($metodo === 'POST' && $rota === '/api/cves/consultar') {
+        cve_atualizar($pdo, $sessao['usuario'], (corpo_json()['automatica'] ?? false) === true);
     }
 
     if ($metodo === 'PUT' && preg_match('#^/api/item/([A-Z]+(?:-[A-Z0-9]+)+)$#', $rota, $m)) {

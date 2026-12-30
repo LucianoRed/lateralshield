@@ -84,15 +84,18 @@ Se a falha já está sendo explorada no ambiente, o assunto deixa de ser mitiga�
 
 ## Como a lista é atualizada
 
+**No Mission Control, sozinha.** O painel consulta a API pública da Red Hat uma vez por dia, quando alguém o abre, e também pelo botão **Consultar a Red Hat agora**, na seção "Mitigação imediata". Não é preciso aplicar o manifesto de novo. Em um ambiente sem acesso à internet, salve a lista em arquivo em outro Mission Control e use **Importar arquivo**. Os detalhes estão no [README do Mission Control](../mission-control/README.md#lista-de-cves).
+
+**Neste repositório**, a lista de [cves-criticas.md](cves-criticas.md) é a que uma instalação nova traz de início:
+
 ```bash
 python3 scripts/cves_criticas.py      # consulta a API da Red Hat e regenera docs/cves-criticas.md
-python3 scripts/mission_control.py    # leva a lista para o Mission Control
+python3 scripts/mission_control.py    # leva a lista para o manifesto do Mission Control
 ```
 
-- A consulta usa apenas a API pública da Red Hat, sem credenciais, e não envia nenhuma informação do ambiente.
-- O workflow `.github/workflows/cves-criticas.yml` roda os dois comandos todos os dias e grava o resultado no repositório quando a lista muda, ou uma vez por semana para renovar a data.
-- Uma instalação do Mission Control começa com a lista que veio no manifesto. Para trazer a mais recente, use o botão **Atualizar lista**, na seção "Mitigação imediata": não é preciso aplicar o manifesto de novo. A página avisa quando a lista tem mais de dez dias.
-- Em um ambiente sem acesso à internet, leve o arquivo [cves-criticas.json](../mission-control/cves-criticas.json) para dentro e use o botão **Importar arquivo**. Os detalhes estão no [README do Mission Control](../mission-control/README.md#lista-de-cves).
+O workflow `.github/workflows/cves-criticas.yml` roda os dois comandos todos os dias e grava o resultado quando a lista muda, ou uma vez por semana para renovar a data. Nenhuma instalação depende dele para se atualizar.
+
+As duas consultas usam o mesmo critério e só a API pública, sem credenciais, e não enviam nenhuma informação do ambiente.
 
 ## O que este pilar não é
 

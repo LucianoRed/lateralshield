@@ -1,11 +1,13 @@
 <?php
-// Mission Control do LateralShield: lista de CVEs críticas instalada pela página.
+// Mission Control do LateralShield: atualização da lista de CVEs críticas.
 //
-// A lista do dia em que o manifesto foi gerado vem em data-crise.js. Este arquivo
-// recebe uma lista mais nova, a que o projeto publica em mission-control/cves-criticas.json,
-// valida cada campo e a guarda no banco. Vale sempre a mais recente das duas.
+// A lista do dia em que o manifesto foi gerado vem em data-crise.js. Este arquivo a
+// renova consultando direto a API pública Red Hat Security Data, com o mesmo critério
+// de scripts/cves_criticas.py, ou recebe a lista em arquivo, para ambientes isolados.
+// Nos dois casos cada campo é validado antes de ir para o banco, e vale a mais recente.
 //
-// Quem baixa a lista é o navegador, ou uma pessoa: o servidor não acessa a internet.
+// A consulta não leva credencial nem dado da avaliação. É a única conexão do servidor
+// com a internet: o endereço vem de MC_CVES_API, e nunca da requisição.
 declare(strict_types=1);
 
 const CVE_FORMATO = 'lateralshield-cves';
@@ -151,7 +153,216 @@ function cve_dados(PDO $pdo): array
     return $dados;
 }
 
-/** PUT /api/cves: instala uma lista. Os registros das CVEs não são tocados. */
+// ---------------------------------------------------------------- consulta à Red Hat
+
+// A rota do OpenShift encerra a requisição em 30 segundos, por padrão.
+const CVE_PRAZO_SEGUNDOS = 25;
+const CVE_CONEXOES = 6;
+const CVE_CANDIDATAS_MAXIMO = 2000;
+
+/** Endereço da API, ou '' quando a consulta está desligada. */
+function cve_api(): string
+{
+    $api = env('MC_CVES_API', dados()['mitigacao']['consulta']['api']);
+    return preg_match('#\Ahttps?://[^\s?\#]+\z#', $api) ? rtrim($api, '/') : '';
+}
+
+function cve_falha(string $motivo): never
+{
+    error_log("Mission Control: consulta de CVEs falhou: $motivo");
+    erro(502, "A consulta à Red Hat não funcionou: $motivo. A lista em uso continua valendo.", 'consulta_falhou');
+}
+
+/** Busca vários endereços ao mesmo tempo e devolve os JSONs, com as mesmas chaves. Falha se um deles falhar. */
+function cve_buscar(array $urls, float $limite): array
+{
+    $prontos = [];
+    $motivo = '';
+    // A segunda volta repete só o que falhou na primeira.
+    for ($volta = 0; $volta < 2 && count($prontos) < count($urls); $volta++) {
+        $resta = (int) (($limite - microtime(true)) * 1000);
+        if ($resta < 500) {
+            break;
+        }
+        $multi = curl_multi_init();
+        curl_multi_setopt($multi, CURLMOPT_MAX_TOTAL_CONNECTIONS, CVE_CONEXOES);
+        curl_multi_setopt($multi, CURLMOPT_MAX_CONCURRENT_STREAMS, CVE_CONEXOES);
+        $pedidos = [];
+        foreach (array_diff_key($urls, $prontos) as $chave => $url) {
+            $pedido = curl_init($url);
+            curl_setopt_array($pedido, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 8,
+                CURLOPT_TIMEOUT_MS => $resta,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                CURLOPT_ENCODING => '',
+                CURLOPT_HTTPHEADER => ['Accept: application/json', 'User-Agent: lateralshield-cves'],
+            ]);
+            curl_multi_add_handle($multi, $pedido);
+            $pedidos[$chave] = $pedido;
+        }
+        do {
+            $situacao = curl_multi_exec($multi, $ativos);
+            // O erro de cada transferência só aparece aqui.
+            while ($fim = curl_multi_info_read($multi)) {
+                $chave = array_search($fim['handle'], $pedidos, true);
+                $codigo = curl_getinfo($fim['handle'], CURLINFO_RESPONSE_CODE);
+                if ($fim['result'] !== CURLE_OK) {
+                    $motivo = 'sem conexão com a API (' . curl_strerror($fim['result']) . ')';
+                } elseif ($codigo !== 200) {
+                    $motivo = "a API respondeu HTTP $codigo";
+                } else {
+                    $json = json_decode((string) curl_multi_getcontent($fim['handle']), true);
+                    // Às vezes a API devolve o JSON dentro de uma string JSON.
+                    $json = is_string($json) ? json_decode($json, true) : $json;
+                    if (is_array($json)) {
+                        $prontos[$chave] = $json;
+                    } else {
+                        $motivo = 'a API devolveu uma resposta inesperada';
+                    }
+                }
+                curl_multi_remove_handle($multi, $fim['handle']);
+            }
+            if ($ativos) {
+                curl_multi_select($multi, 1.0);
+            }
+        } while ($ativos && $situacao === CURLM_OK);
+        curl_multi_close($multi);
+    }
+    if (count($prontos) < count($urls)) {
+        cve_falha($motivo !== '' ? $motivo : 'a API demorou demais para responder');
+    }
+    return $prontos;
+}
+
+/** Texto da API reduzido a texto simples, como limpar() em scripts/cves_criticas.py. */
+function cve_limpar(mixed $valor, int $maximo = 160): string
+{
+    $texto = is_string($valor) ? (string) preg_replace('/[\x00-\x1f|`*\[\]<>\\\\]/u', ' ', $valor) : '';
+    $texto = trim((string) preg_replace('/\s+/u', ' ', $texto));
+    return mb_strlen($texto) <= $maximo ? $texto : rtrim(mb_substr($texto, 0, $maximo - 1)) . '…';
+}
+
+/** Os produtos afetados de uma CVE, só das tecnologias do projeto, agrupados por tecnologia e situação. */
+function cve_grupos(array $detalhe, array $consulta): array
+{
+    $tecnologia_de = function (mixed $produto) use ($consulta): ?string {
+        foreach ($consulta['produtos'] as $tec => $expressao) {
+            if (is_string($produto) && preg_match('~\A(?:' . $expressao . ')~u', $produto)) {
+                return $tec;
+            }
+        }
+        return null;
+    };
+    $lista = fn (string $campo): array => array_filter(is_array($detalhe[$campo] ?? null) ? $detalhe[$campo] : [], 'is_array');
+    $linhas = [];
+    foreach ($lista('affected_release') as $item) {
+        $tec = $tecnologia_de($item['product_name'] ?? null);
+        $advisory = $item['advisory'] ?? null;
+        if ($tec !== null && is_string($advisory) && preg_match('/\ARH[SBE]A-\d{4}:\d+\z/', $advisory)) {
+            $produto = cve_limpar($item['product_name'], 90);
+            $linhas["$tec|$produto"] ??= [$tec, $produto, $consulta['corrigido'], []];
+            $linhas["$tec|$produto"][3][$advisory] = $advisory;
+        }
+    }
+    foreach ($lista('package_state') as $item) {
+        $tec = $tecnologia_de($item['product_name'] ?? null);
+        $situacao = is_string($item['fix_state'] ?? null) ? ($consulta['sem_correcao'][$item['fix_state']] ?? null) : null;
+        if ($tec !== null && $situacao !== null) {
+            $produto = cve_limpar($item['product_name'], 90);
+            // Um produto com correção publicada não volta como pendente.
+            $linhas["$tec|$produto"] ??= [$tec, $produto, $situacao, []];
+        }
+    }
+    $ordem = array_flip(array_keys($consulta['produtos']));
+    usort($linhas, fn ($a, $b) => ($ordem[$a[0]] <=> $ordem[$b[0]]) ?: strcmp($a[1], $b[1]));
+    $grupos = [];
+    foreach ($linhas as [$tec, $produto, $situacao, $avisos]) {
+        $grupos["$tec|$situacao"] ??= ['tecnologia' => $tec, 'situacao' => $situacao, 'produtos' => [], 'advisories' => []];
+        foreach ($consulta['nomes_curtos'] as $longo => $curto) {
+            if (str_starts_with($produto, $longo)) {
+                $produto = $curto . substr($produto, strlen($longo));
+                break;
+            }
+        }
+        sort($avisos, SORT_STRING);
+        $grupos["$tec|$situacao"]['produtos'][] = $produto;
+        $grupos["$tec|$situacao"]['advisories'] = array_values(array_unique(array_merge($grupos["$tec|$situacao"]['advisories'], $avisos)));
+    }
+    return array_values($grupos);
+}
+
+/** Consulta a API e devolve a lista de hoje, no formato que cve_validar() confere. */
+function cve_consultar(): array
+{
+    $api = cve_api();
+    if ($api === '') {
+        erro(409, 'A consulta à Red Hat está desligada nesta instalação (MC_CVES_API). Use "Importar arquivo".', 'consulta_desligada');
+    }
+    $limite = microtime(true) + CVE_PRAZO_SEGUNDOS;
+    $criterio = dados()['mitigacao'];
+    $consulta = $criterio['consulta'];
+    $hoje = gmdate('Y-m-d');
+    $inicio = gmdate('Y-m-d', time() - $criterio['janela_dias'] * 86400);
+    $candidatas = [];
+    $pagina = 1;
+    do {
+        $parametros = http_build_query(['after' => $inicio, 'cvss3_score' => $consulta['nota_consulta'], 'per_page' => $consulta['por_pagina'], 'page' => $pagina++]);
+        $lote = cve_buscar(["$api/cve.json?$parametros"], $limite)[0];
+        if (!array_is_list($lote)) {
+            cve_falha('a API devolveu uma resposta inesperada');
+        }
+        $candidatas = array_merge($candidatas, $lote);
+        if (count($candidatas) > CVE_CANDIDATAS_MAXIMO) {
+            cve_falha('a API devolveu CVEs demais');
+        }
+    } while (count($lote) >= $consulta['por_pagina']);
+    // Nenhuma CVE em toda a janela é sinal de problema na API, e apagaria a lista em uso.
+    if (!$candidatas) {
+        cve_falha('a API não devolveu nenhuma CVE');
+    }
+
+    $cves = [];
+    foreach ($candidatas as $item) {
+        $id = is_array($item) ? ($item['CVE'] ?? null) : null;
+        $nota = $item['cvss3_score'] ?? null;
+        $publicada = substr(is_string($item['public_date'] ?? null) ? $item['public_date'] : '', 0, 10);
+        if (is_string($id) && preg_match('/\ACVE-\d{4}-\d{4,7}\z/', $id) && is_numeric($nota) && $nota >= $criterio['nota_minima']
+            && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $publicada) && $publicada >= $inicio) {
+            $descricao = cve_limpar($item['bugzilla_description'] ?? null);
+            $cves[$id] = ['id' => $id, 'nota' => round((float) $nota, 1), 'publicada' => $publicada, 'descricao' => $descricao !== '' ? $descricao : 'Sem descrição na API'];
+        }
+    }
+    $lista = [];
+    foreach (cve_buscar(array_map(fn ($c) => "$api/cve/{$c['id']}.json", $cves), $limite) as $id => $detalhe) {
+        $grupos = cve_grupos($detalhe, $consulta);
+        if ($grupos) {
+            $lista[] = $cves[$id] + ['tecnologias' => array_values(array_unique(array_column($grupos, 'tecnologia'))), 'grupos' => $grupos];
+        }
+    }
+    usort($lista, fn ($a, $b) => strcmp($b['publicada'], $a['publicada']) ?: strcmp($b['id'], $a['id']));
+    return ['formato' => CVE_FORMATO, 'versao' => 1, 'gerada' => $hoje, 'janela_dias' => $criterio['janela_dias'], 'nota_minima' => $criterio['nota_minima'], 'cves' => $lista];
+}
+
+/** POST /api/cves/consultar: renova a lista a partir da API da Red Hat. Os registros das CVEs não são tocados. */
+function cve_atualizar(PDO $pdo, string $usuario, bool $automatica): never
+{
+    cve_guardar($pdo, cve_validar(cve_consultar()), $automatica ? 'consulta automática' : $usuario);
+}
+
+function cve_guardar(PDO $pdo, array $lista, string $por): never
+{
+    $atual = cve_dados($pdo)['mitigacao']['gerada'];
+    if ($lista['gerada'] < $atual) {
+        erro(409, "A lista enviada é de {$lista['gerada']} e a lista em uso é mais nova, de $atual. Nada foi alterado.", 'lista_antiga');
+    }
+    $pdo->prepare('REPLACE INTO mc_cves (id, gerada, conteudo, atualizado_em, atualizado_por) VALUES (1, ?, ?, ?, ?)')
+        ->execute([$lista['gerada'], json_encode($lista, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), agora(), $por]);
+    responder(200, cve_instalada($pdo) ?? []);
+}
+
+/** PUT /api/cves: instala uma lista trazida em arquivo. Os registros das CVEs não são tocados. */
 function cve_instalar(PDO $pdo, string $usuario): never
 {
     $corpo = (string) file_get_contents('php://input', false, null, 0, CVE_TAMANHO_MAXIMO + 1);
@@ -162,12 +373,5 @@ function cve_instalar(PDO $pdo, string $usuario): never
     if (!is_array($entrada)) {
         cve_recusar('o conteúdo não é um JSON válido');
     }
-    $lista = cve_validar($entrada);
-    $atual = cve_dados($pdo)['mitigacao']['gerada'];
-    if ($lista['gerada'] < $atual) {
-        erro(409, "A lista enviada é de {$lista['gerada']} e a lista em uso é mais nova, de $atual. Nada foi alterado.", 'lista_antiga');
-    }
-    $pdo->prepare('REPLACE INTO mc_cves (id, gerada, conteudo, atualizado_em, atualizado_por) VALUES (1, ?, ?, ?, ?)')
-        ->execute([$lista['gerada'], json_encode($lista, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), agora(), $usuario]);
-    responder(200, cve_instalada($pdo) ?? []);
+    cve_guardar($pdo, cve_validar($entrada), $usuario);
 }

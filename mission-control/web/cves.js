@@ -1,8 +1,8 @@
 // Mission Control do LateralShield: seção "Mitigação imediata".
 //
-// Mostra a lista de CVEs críticas com filtros e instala uma lista mais nova, baixada
-// pelo navegador ou trazida em arquivo. No servidor, quem valida e guarda é o cves.php;
-// a validação daqui serve ao modo local e dá a mensagem antes do envio.
+// Mostra a lista de CVEs críticas com filtros e a atualiza. Quem consulta a API da
+// Red Hat, valida e guarda é o servidor, no cves.php; daqui sai só o pedido. A validação
+// deste arquivo vale para a lista importada: serve ao modo local e avisa antes do envio.
 (function () {
   'use strict';
   const FORMATO = 'lateralshield-cves', CORRIGIDO = 'Correção publicada', SEM_COMPONENTE = 'Sem componente informado';
@@ -94,47 +94,45 @@
 
   // ---------------------------------------------------------------- atualização da lista
   function desenharFonte() {
-    const M = C.MIT, dias = M.gerada ? C.diasDesde(M.gerada) : 0;
-    const quem = M.instalada_em ? ' Instalada em ' + C.dataBR(M.instalada_em) + (M.instalada_por ? ' por ' + C.esc(M.instalada_por) : '') + '.' : '';
+    const M = C.MIT, dias = M.gerada ? C.diasDesde(M.gerada) : 0, ligada = !!M.consulta_ligada, parado = ocupado ? ' disabled' : '';
+    const quem = M.instalada_em && M.instalada_por ? ' (' + C.esc(M.instalada_por) + ')' : '';
     C.el.querySelector('#cv-fonte').innerHTML = '<div class="card" style="margin-bottom:16px">'
       + (dias > 10 ? '<div class="aviso"><b>A lista tem ' + dias + ' dias.</b> A Red Hat publica e revisa CVEs todos os dias: atualize a lista.</div>' : '')
-      + '<p class="sub">Lista gerada em <b>' + C.dataBR(M.gerada) + '</b> a partir da API de segurança da Red Hat.' + quem + ' É uma fotografia dessa data, e a página de cada CVE no portal da Red Hat é a referência que vale.</p>'
-      + '<div class="btns"><button type="button" class="btn pri" data-cve-acao="atualizar"' + (ocupado ? ' disabled' : '') + '>' + (ocupado ? 'Atualizando…' : 'Atualizar lista') + '</button>'
-      + '<button type="button" class="btn" data-cve-acao="arquivo"' + (ocupado ? ' disabled' : '') + '>Importar arquivo</button><input type="file" id="cv-arquivo" accept="application/json,.json" hidden></div>'
-      + '<p class="muted" style="margin:10px 0 0">"Atualizar lista" baixa, pelo seu navegador, a lista que o projeto publica no GitHub. Sem acesso à internet, traga o ' + C.link(M.lista_url, 'arquivo da lista') + ' e use "Importar arquivo". O que já foi registrado não muda.</p>'
+      + (M.falha ? '<div class="aviso"><b>A consulta automática de hoje falhou.</b> ' + C.esc(M.falha) + '</div>' : '')
+      + '<p class="sub">Última consulta à base da Red Hat: <b>' + C.dataBR(M.gerada) + '</b>' + quem + '. '
+      + (ligada ? 'O Mission Control consulta a API de segurança da Red Hat sozinho, uma vez por dia, quando alguém abre o painel. O botão consulta na hora.'
+        : 'Esta instalação não consulta a Red Hat. Para atualizar, importe um arquivo salvo por um Mission Control com acesso à internet.')
+      + ' O que já foi registrado não muda.</p><div class="btns">'
+      + (ligada ? '<button type="button" class="btn pri" data-cve-acao="consultar"' + parado + '>' + (ocupado ? 'Consultando…' : 'Consultar a Red Hat agora') + '</button>' : '')
+      + '<button type="button" class="btn" data-cve-acao="arquivo"' + parado + '>Importar arquivo</button><button type="button" class="btn" data-cve-acao="salvar"' + parado + '>Salvar em arquivo</button>'
+      + '<input type="file" id="cv-arquivo" accept="application/json,.json" hidden></div>'
+      + (ligada ? '<p class="muted" style="margin:10px 0 0">Os arquivos servem para ambientes sem internet: salve a lista aqui e importe lá.</p>' : '')
       + '<p role="status" style="margin:10px 0 0;font-weight:700">' + (aviso ? C.esc(aviso) : '') + '</p></div>';
   }
-  async function executar(obter) {
+  const mudanca = (novas, sairam) => novas + (novas === 1 ? ' CVE nova' : ' CVEs novas') + ' e ' + sairam + (sairam === 1 ? ' que saiu' : ' que saíram') + ' da lista.';
+  // Uma ação por vez. O texto devolvido, ou o erro, aparece no cartão.
+  async function executar(acao) {
     if (ocupado) return;
     ocupado = true; aviso = null; desenharFonte();
-    try {
-      const nova = await obter(), v = validar(nova, C.produtos), M = C.MIT;
-      if (v.gerada < M.gerada) {
-        aviso = 'A lista em uso, de ' + C.dataBR(M.gerada) + ', é mais nova que essa, de ' + C.dataBR(v.gerada) + '. Nada foi alterado.';
-      } else if (v.gerada === M.gerada && JSON.stringify(v.cves) === JSON.stringify(validar(Object.assign({ formato: FORMATO, versao: 1 }, M), C.produtos).cves)) {
-        aviso = 'A lista em uso já é essa, de ' + C.dataBR(M.gerada) + '.';
-      } else {
-        const antes = M.cves.map(x => x.id), depois = v.cves.map(x => x.id);
-        const novas = depois.filter(id => !antes.includes(id)).length, sairam = antes.filter(id => !depois.includes(id)).length;
-        await C.instalar(Object.assign({ formato: FORMATO, versao: 1 }, v));
-        aviso = 'Lista de ' + C.dataBR(v.gerada) + ' instalada: ' + novas + (novas === 1 ? ' CVE nova' : ' CVEs novas') + ' e ' + sairam + (sairam === 1 ? ' que saiu' : ' que saíram') + ' da lista.';
-      }
-    } catch (e) {
-      aviso = e.message;
-    }
+    try { aviso = await acao(); } catch (e) { aviso = e.message; }
     ocupado = false;
     // A seção pode ter sido trocada durante a espera: redesenhá-la escondida não atrapalha.
     desenhar(C);
   }
-  async function baixar() {
-    let r;
-    try {
-      r = await fetch(C.MIT.lista_url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-cache', signal: AbortSignal.timeout(30000) });
-    } catch (e) {
-      throw new Error('Este navegador não conseguiu baixar a lista. Traga o arquivo da lista e use "Importar arquivo". Nada foi alterado.');
-    }
-    if (!r.ok) throw new Error('O GitHub não entregou a lista (HTTP ' + r.status + '). Nada foi alterado.');
-    return lerJson(await r.text());
+  async function consultar() {
+    const r = await C.consultar(false);
+    return 'Lista atualizada com a base da Red Hat: ' + mudanca(r.novas, r.sairam);
+  }
+  async function importar(arquivo) {
+    const v = validar(lerJson(await arquivo.text()), C.produtos), M = C.MIT;
+    if (v.gerada < M.gerada) return 'A lista em uso, de ' + C.dataBR(M.gerada) + ', é mais nova que essa, de ' + C.dataBR(v.gerada) + '. Nada foi alterado.';
+    const antes = M.cves.map(x => x.id), depois = v.cves.map(x => x.id);
+    await C.instalar(Object.assign({ formato: FORMATO, versao: 1 }, v));
+    return 'Lista de ' + C.dataBR(v.gerada) + ' instalada: ' + mudanca(depois.filter(id => !antes.includes(id)).length, antes.filter(id => !depois.includes(id)).length);
+  }
+  function salvar() {
+    const M = C.MIT;
+    C.baixar('lateralshield-cves-' + M.gerada + '.json', 'application/json', JSON.stringify({ formato: FORMATO, versao: 1, gerada: M.gerada, janela_dias: M.janela_dias, nota_minima: M.nota_minima, cves: M.cves }, null, 1) + '\n');
   }
   function lerJson(texto) {
     try { return JSON.parse(texto); } catch (e) { throw new Error('O conteúdo não é um JSON válido. Nada foi alterado.'); }
@@ -175,12 +173,13 @@
       }
       if (!acao) return;
       if (acao.dataset.cveAcao === 'limpar') { limpar(); desenharFiltros(); desenharLista(); }
-      if (acao.dataset.cveAcao === 'atualizar') executar(baixar);
+      if (acao.dataset.cveAcao === 'consultar') executar(consultar);
+      if (acao.dataset.cveAcao === 'salvar') salvar();
       if (acao.dataset.cveAcao === 'arquivo') el.querySelector('#cv-arquivo').click();
     });
     el.addEventListener('change', ev => {
       if (ev.target.id === 'cv-comp') { F.comp = ev.target.value; desenharLista(); }
-      if (ev.target.id === 'cv-arquivo' && ev.target.files[0]) { const f = ev.target.files[0]; executar(async () => lerJson(await f.text())); }
+      if (ev.target.id === 'cv-arquivo' && ev.target.files[0]) { const f = ev.target.files[0]; executar(() => importar(f)); }
     });
     el.addEventListener('input', ev => {
       if (ev.target.id === 'cv-q') { F.q = ev.target.value; desenharLista(); }

@@ -456,6 +456,33 @@
     }
     menu();
   }
+  // O servidor consulta a API da Red Hat e guarda a lista. Devolve o que mudou.
+  let consultaDeCves = null;
+  function consultarCves(automatica) {
+    if (!consultaDeCves) {
+      consultaDeCves = (async () => {
+        const antes = MIT.cves.map(v => v.id);
+        adotarLista(await api('POST', 'cves/consultar', { automatica: !!automatica }));
+        MIT.falha = ''; menu();
+        const depois = MIT.cves.map(v => v.id);
+        return { novas: depois.filter(id => !antes.includes(id)).length, sairam: antes.filter(id => !depois.includes(id)).length };
+      })().finally(() => { consultaDeCves = null; });
+    }
+    return consultaDeCves;
+  }
+  // Uma vez por dia, na primeira vez em que alguém usa o painel. Se falhar, este navegador só tenta de novo no dia seguinte.
+  async function consultaDiaria() {
+    const dia = new Date().toISOString().slice(0, 10), chave = CHAVE + '-cves-falha';
+    if (modo !== 'servidor' || !MIT.consulta_ligada || MIT.gerada >= dia || consultaDeCves) return;
+    try { if (localStorage.getItem(chave) === dia) return; } catch (e) { /* sem armazenamento: tenta */ }
+    try { await consultarCves(true); } catch (e) {
+      MIT.falha = e.message;
+      try { localStorage.setItem(chave, dia); } catch (x) { /* sem armazenamento */ }
+    }
+    // Só redesenha se ninguém estiver com um item aberto ou preenchendo um campo.
+    const secao = location.hash.slice(1);
+    if (['', 'visao', 'mitigacao'].includes(secao) && !abertos.size && !pendentes.size && !document.querySelector('.sec input:focus,.sec textarea:focus,.sec select:focus')) DESENHAR[secao || 'visao']();
+  }
   function carregarCvesLocais() {
     try {
       const x = JSON.parse(localStorage.getItem(CHAVE_CVES) || 'null');
@@ -1326,7 +1353,7 @@
   function mitigacao() {
     window.LS_CVES.desenhar({
       el: $('#s-mitigacao'), MIT: MIT, CVE: CVE, TEC: TEC, ROT: ROT, produtos: PRODUTOS, situacoes: SITUACOES.cve,
-      item: item, linha: linha, naJanela: cvesDaJanela, antigas: cvesAntigas, contar: contarCrise, instalar: instalarCves,
+      item: item, linha: linha, naJanela: cvesDaJanela, antigas: cvesAntigas, contar: contarCrise, instalar: instalarCves, consultar: consultarCves, baixar: baixar,
       esc: esc, md: md, link: link, cabecalho: cabecalho, barra: barra, legenda: legenda, dataBR: dataBR, notaBR: notaBR, diasDesde: diasDesde
     });
   }
@@ -1799,7 +1826,7 @@
   document.addEventListener('scroll', () => { tip.style.display = 'none'; }, true);
   $('#pw').addEventListener('submit', trocarSenha);
   $('#pw-cancelar').addEventListener('click', () => $('#veu').classList.remove('on'));
-  window.addEventListener('hashchange', navegar);
+  window.addEventListener('hashchange', () => { navegar(); consultaDiaria(); });
   window.addEventListener('beforeunload', ev => { if (pendentes.size) { ev.preventDefault(); ev.returnValue = ''; } });
 
   // ---------------------------------------------------------------- início
@@ -1820,6 +1847,7 @@
           if (j.deve_trocar) { menu(); rodape(); abrirSenha(true); return; }
           E.meta = j.meta || {}; E.itens = j.itens || {};
           if (j.cves) adotarLista(j.cves);
+          MIT.consulta_ligada = !!j.cves_consulta;
         } else if (r.status !== 404) {
           // Página de erro de um roteador ou proxy, durante um reinício por exemplo. Cair em modo local aqui
           // mostraria a avaliação vazia e gravaria as respostas só no navegador.
@@ -1832,6 +1860,7 @@
     adotarItens();
     rodape();
     navegar();
+    consultaDiaria();
   }
   iniciar();
 })();
